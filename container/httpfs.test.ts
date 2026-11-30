@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 describe('DuckDB HTTPFS through an internal-style endpoint', () => {
@@ -12,10 +13,6 @@ describe('DuckDB HTTPFS through an internal-style endpoint', () => {
   const requests: Array<{ path: string; method: string; range: string | null }> = [];
   let activeRanges = 0;
   let maximumActiveRanges = 0;
-  let releaseFirstRange: () => void = () => {};
-  const secondRangeStarted = new Promise<void>((resolve) => {
-    releaseFirstRange = resolve;
-  });
 
   beforeAll(async () => {
     directory = await mkdtemp(join(tmpdir(), 'yresonance-httpfs-'));
@@ -64,8 +61,9 @@ describe('DuckDB HTTPFS through an internal-style endpoint', () => {
         }
         activeRanges += 1;
         maximumActiveRanges = Math.max(maximumActiveRanges, activeRanges);
-        if (activeRanges === 1) await waitForSecondRange(secondRangeStarted);
-        else releaseFirstRange();
+        // Hold each range briefly so parallel reads overlap visibly. Never fail a lone request:
+        // DuckDB reads the Parquet footer by itself first, and a forced error makes it retry.
+        await sleep(50);
         activeRanges -= 1;
         headers['content-length'] = String(range.end - range.start + 1);
         headers['content-range'] = `bytes ${range.start}-${range.end}/${size}`;
@@ -129,18 +127,4 @@ function parseRange(value: string | null, size: number) {
   const start = Number(match[1]);
   const end = match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
   return { start, end };
-}
-
-async function waitForSecondRange(secondRangeStarted: Promise<void>) {
-  let timeout: ReturnType<typeof setTimeout> | undefined;
-  try {
-    await Promise.race([
-      secondRangeStarted,
-      new Promise<never>((_, reject) => {
-        timeout = setTimeout(() => reject(new Error('DuckDB serialized its range reads.')), 1_000);
-      }),
-    ]);
-  } finally {
-    if (timeout) clearTimeout(timeout);
-  }
 }
