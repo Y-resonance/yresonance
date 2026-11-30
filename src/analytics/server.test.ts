@@ -80,7 +80,7 @@ describe('server analytics delivery', () => {
       });
       await Promise.all(state.pending);
 
-      const eventRequests = requests.filter((request) => request.url.startsWith('/batch/'));
+      const eventRequests = requests.filter((request) => request.url === '/i/v1/analytics/events');
       const events = eventRequests.flatMap(
         (request) =>
           z
@@ -89,6 +89,7 @@ describe('server analytics delivery', () => {
                 z.object({
                   event: z.string(),
                   distinct_id: z.string(),
+                  session_id: z.string().optional(),
                   properties: z.record(z.string(), z.unknown()),
                 }),
               ),
@@ -99,8 +100,9 @@ describe('server analytics delivery', () => {
         expect.objectContaining({
           event: 'product_action',
           distinct_id: 'user_authenticated',
+          // posthog-node 6 moves $session_id out of properties into the event's session_id.
+          session_id: 'session_123',
           properties: expect.objectContaining({
-            $session_id: 'session_123',
             workspace_id: 'org_123',
             action: 'getDashboard',
             source: 'webmcp',
@@ -153,7 +155,7 @@ describe('server analytics delivery', () => {
     });
     await Promise.all(state.pending);
 
-    const batch = requests.find((request) => request.url.startsWith('/batch/'));
+    const batch = requests.find((request) => request.url === '/i/v1/analytics/events');
     expect(JSON.parse(batch!.body).batch[0].properties.theme_fields).toEqual([
       'brandColor',
       'widgetDefaults.borderWidth',
@@ -182,7 +184,7 @@ describe('server analytics delivery', () => {
     });
     await Promise.all(state.pending);
 
-    const body = requests.find((request) => request.url.startsWith('/batch/'))!.body;
+    const body = requests.find((request) => request.url === '/i/v1/analytics/events')!.body;
     expect(JSON.parse(body).batch[0].properties).toMatchObject({
       action: 'updateWidget',
       widget_type: 'text',
@@ -204,7 +206,7 @@ describe('server analytics delivery', () => {
     });
     await Promise.all(state.pending);
 
-    const body = requests.find((request) => request.url.startsWith('/batch/'))!.body;
+    const body = requests.find((request) => request.url === '/i/v1/analytics/events')!.body;
     expect(JSON.parse(body).batch[0].properties).toMatchObject({ trigger: 'autosave' });
   });
 

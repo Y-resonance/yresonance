@@ -49,7 +49,7 @@ function exportApiRequest({
     fetchRetryCount: 0,
     disableGeoip: true,
     enableExceptionAutocapture: false,
-    before_send: (event) =>
+    beforeSend: (event) =>
       event
         ? {
             ...event,
@@ -109,7 +109,7 @@ function exportApiRequest({
     client.capture({ distinctId, event: 'product_action', properties });
   }
   if (status >= 500 && error)
-    client.captureException(analyticsException(error), distinctId, properties);
+    client.captureException(analyticsException(error), { distinctId, properties });
 
   const logs = new LoggerProvider({
     resource: resourceFromAttributes({
