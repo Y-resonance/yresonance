@@ -1,22 +1,28 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { Client } from 'pg';
+import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { Client, Pool } from 'pg';
 import { createDatabase } from '#/db/client';
+import * as schema from '#/db/schema';
+import type { Database } from '#/platform/config';
 
 type DatabaseScope = {
-  connectionString: string;
+  config: Database;
   client?: Client;
   closing?: boolean;
-  database?: ReturnType<typeof createDatabase>;
+  database?: NodePgDatabase<typeof schema>;
 };
 const scopes = new AsyncLocalStorage<DatabaseScope>();
+const pools = new Map<string, NodePgDatabase<typeof schema>>();
 
-// A Worker scope stays alive for streamed responses. Durable Object callers close explicitly.
+// Every request or Durable Object call runs in a scope. With `pool: false` the scope owns its
+// client: a Worker scope stays alive for streamed responses, Durable Object callers close
+// explicitly. Pooled connections outlive the scope and `close` does not apply to them.
 export async function withDatabaseScope<T>(
-  connectionString: string,
+  config: Database,
   operation: () => Promise<T>,
   close = false,
 ) {
-  const scope: DatabaseScope = { connectionString };
+  const scope: DatabaseScope = { config };
   return scopes.run(scope, async () => {
     try {
       return await operation();
@@ -33,15 +39,33 @@ export function database() {
   const scope = scopes.getStore();
   if (!scope) throw new Error('database() requires an invocation scope.');
   if (!scope.database) {
-    scope.client = new Client({ connectionString: scope.connectionString });
-    scope.client.on('error', () => {
-      // pg-cloudflare can emit a socket error during an intentional close. Query errors
-      // still reject their caller; idle failures need a listener to avoid an uncaught event.
-      if (!scope.closing) console.error('yresonance.database_connection_failed');
-    });
-    scope.database = createDatabase(scope.client);
+    const connectionString = scope.config.connectionString();
+    if (scope.config.pool === false) {
+      scope.client = new Client({ connectionString });
+      scope.client.on('error', () => {
+        // pg-cloudflare can emit a socket error during an intentional close. Query errors
+        // still reject their caller; idle failures need a listener to avoid an uncaught event.
+        if (!scope.closing) console.error('yresonance.database_connection_failed');
+      });
+      scope.database = createDatabase(scope.client);
+    } else {
+      scope.database = pooledDatabase(connectionString);
+    }
   }
   return scope.database;
+}
+
+function pooledDatabase(connectionString: string) {
+  let pooled = pools.get(connectionString);
+  if (!pooled) {
+    // pg's defaults: at most 10 connections, closed after 10 idle seconds.
+    const pool = new Pool({ connectionString });
+    // An idle connection that fails is dropped from the pool; without a listener it would crash.
+    pool.on('error', () => console.error('yresonance.database_connection_failed'));
+    pooled = drizzle(pool, { schema });
+    pools.set(connectionString, pooled);
+  }
+  return pooled;
 }
 
 export const UPLOAD_CLAIM_LEASE_MS = 60 * 60 * 1000;

@@ -31,9 +31,8 @@ credential forms and, with several workspaces, its workspace picker.
 
 ## Self-hosting with Keycloak or another OIDC provider
 
-The `oidc()` adapter speaks standard OpenID Connect. Keycloak is the verified provider. Hosting
-on Node or Bun does not exist yet, so the adapter is covered by tests and a manual run against
-Keycloak, not by a deployed installation.
+The `oidc()` adapter speaks standard OpenID Connect. Keycloak is the verified provider, in tests
+and in a self-hosted installation on Bun.
 
 ### Select the adapter
 
@@ -52,13 +51,14 @@ In Keycloak, create an OpenID Connect client in your realm:
 - Valid post logout redirect URI: `https://<your-host>/`
 
 yresonance derives both URIs from the address it is reached at, so a reverse proxy must pass the
-public scheme and host through.
+public scheme and host through. The [Bun server](self-hosting.md#build-and-run) takes the scheme
+from `X-Forwarded-Proto`.
 
 ### Settings
 
 | Setting | Value |
 | --- | --- |
-| `OIDC_ISSUER_URL` | Issuer, for Keycloak `https://<keycloak>/realms/<realm>` |
+| `OIDC_ISSUER_URL` | Issuer, for Keycloak `https://<keycloak>/realms/<realm>`. Keycloak before version 17 serves realms under `/auth`: `https://<keycloak>/auth/realms/<realm>` |
 | `OIDC_CLIENT_ID` | Client id |
 | `OIDC_CLIENT_SECRET` | Client secret |
 | `OIDC_SESSION_SECRET` | Long random value that encrypts the session cookie. Changing it signs everyone out. |
@@ -97,4 +97,7 @@ Users, passwords and roles are managed in the provider, not in yresonance.
 - Signed-out page visits are redirected to the login and return to the requested page.
   Unlisted share links (`/share/...`), the legal pages, health checks and API routes stay
   reachable; the API answers `401` on its own.
+- A failed sign-in logs one JSON line with `event: "yresonance.auth_login"` and
+  `result: "error"`. When the provider's ID token fails a check, such as a wrong issuer or
+  audience, it names the `claim`, the `expected` and the `received` value. Tokens are not logged.
 - Moving an existing Clerk installation's data to an OIDC provider is not supported.

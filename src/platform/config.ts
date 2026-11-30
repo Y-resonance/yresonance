@@ -55,8 +55,17 @@ export interface DirectoryUser {
   name: string | null;
   imageUrl: string | null;
 }
+export interface Database {
+  connectionString(): string;
+  /**
+   * Long-running servers share one pool of at most 10 connections per process. `false` opens a
+   * client per invocation instead, for runtimes whose sockets cannot outlive a request, such as
+   * Cloudflare Workers.
+   */
+  pool?: boolean;
+}
 export interface PlatformConfig {
-  database: { connectionString(): string };
+  database: Database;
   storage: Storage;
   cache: Cache;
   images: {

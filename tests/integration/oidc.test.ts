@@ -36,6 +36,7 @@ function identityProvider(person: Person) {
   const provider = {
     person,
     nonce: undefined as string | undefined,
+    audience: clientId,
     rejectRefresh: false,
     failRefresh: false,
     tokenRequests: [] as URLSearchParams[],
@@ -67,7 +68,7 @@ function identityProvider(person: Person) {
       refresh_token: 'refresh-token',
       id_token: jwt({
         iss: issuer,
-        aud: clientId,
+        aud: provider.audience,
         sub: provider.person.sub,
         email: provider.person.email,
         name: provider.person.name,
@@ -125,6 +126,7 @@ const uniqueSub = () => `sub-${crypto.randomUUID()}`;
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe('OIDC sign-in', () => {
@@ -183,6 +185,29 @@ describe('OIDC sign-in', () => {
     expect('response' in callback && callback.response.status).toBe(400);
     expect(provider.tokenRequests).toHaveLength(0);
     expect(await identity(visitor, '/api/yresonance')).toMatchObject({ userId: null });
+  });
+
+  test('logs which ID token claim failed as one JSON line, without tokens', async () => {
+    const provider = identityProvider({ sub: uniqueSub(), email: 'ada@example.test' });
+    provider.audience = 'another-client';
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const { callback } = await signIn(provider);
+
+    expect(callback.status).toBe(400);
+    expect(warn).toHaveBeenCalledOnce();
+    const [line, ...rest] = warn.mock.calls[0]!;
+    expect(rest).toEqual([]);
+    expect(JSON.parse(String(line))).toEqual({
+      event: 'yresonance.auth_login',
+      result: 'error',
+      reason: 'unexpected JWT claim value encountered',
+      detail: 'unexpected JWT "aud" (audience) claim value',
+      claim: 'aud',
+      expected: clientId,
+      received: 'another-client',
+    });
+    expect(String(line)).not.toMatch(/refresh-token|ada@example|unverified/);
   });
 
   test('treats a session cookie it did not seal as signed out', async () => {

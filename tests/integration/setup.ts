@@ -1,3 +1,4 @@
+import { hyperdrive } from '#/platform/adapters/hyperdrive';
 import { withDatabaseScope } from '#/server/database.server';
 import { env } from 'cloudflare:workers';
 import { afterEach, aroundEach, beforeEach, vi } from 'vitest';
@@ -5,7 +6,7 @@ import { resetAuth } from './doubles/auth';
 import { queryEngine } from './doubles/query-engine';
 
 aroundEach(async (run) => {
-  await withDatabaseScope(env.HYPERDRIVE.connectionString, run, true);
+  await withDatabaseScope(hyperdrive(), run, true);
 });
 
 beforeEach(async () => {
