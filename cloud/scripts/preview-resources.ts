@@ -1,5 +1,5 @@
 import { appendFile } from 'node:fs/promises';
-import { previewResourceName, previewClickhouseDatabase } from './preview-config';
+import { previewResourceName, previewClickhouseDatabase, previewSlug } from './preview-config';
 import { managePreviewPostgres } from './postgres-preview';
 import { managePreviewClickhouse } from './clickhouse-preview';
 import { readPreviewTemplate } from './preview-template';
@@ -106,6 +106,15 @@ for (const name of workerNames) {
 }
 if (cleanupFailures.length) throw new AggregateError(cleanupFailures, 'PR cleanup failed.');
 
+async function unclaimedPreviewSlug(workerName: string) {
+  const slug = previewSlug(branch);
+  const live = await list(
+    `/workers/workers/${workerName}/previews`,
+    z.object({ slug: z.string() }),
+  );
+  return live.some((item) => item.slug === slug) ? null : slug;
+}
+
 async function manageResources(workerName: string) {
   const resourceName = legacy
     ? `${workerName}-${previewName}`
@@ -174,36 +183,34 @@ async function manageResources(workerName: string) {
       .nullable()
       .parse(await api(previewPath));
     await cleanup(() => api(previewPath, 'DELETE'));
-    if (preview)
-      await cleanup(async () => {
-        const child = Bun.spawn(
-          ['bunx', 'wrangler', 'containers', 'list', '--config', 'cloud/wrangler.jsonc', '--json'],
-          {
-            stdout: 'pipe',
-            stderr: 'inherit',
-          },
+    // Container apps outlive their Preview. Cloudflare may already have removed the Preview with
+    // its branch, so fall back to the branch's slug when no other live Preview claims it.
+    await cleanup(async () => {
+      const slug = preview?.slug ?? (legacy ? null : await unclaimedPreviewSlug(workerName));
+      if (!slug) return;
+      const child = Bun.spawn(
+        ['bunx', 'wrangler', 'containers', 'list', '--config', 'cloud/wrangler.jsonc', '--json'],
+        { stdout: 'pipe', stderr: 'inherit' },
+      );
+      const output = await new Response(child.stdout).text();
+      if ((await child.exited) !== 0) throw new Error('Could not list container apps');
+      const apps = z
+        .array(z.object({ id: z.string(), name: z.string() }))
+        .parse(JSON.parse(output));
+      for (const app of apps.filter((item) => item.name.startsWith(`${workerName}_${slug}_`))) {
+        await cleanup(() =>
+          run([
+            'bunx',
+            'wrangler',
+            'containers',
+            'delete',
+            app.id,
+            '--config',
+            'cloud/wrangler.jsonc',
+          ]),
         );
-        const output = await new Response(child.stdout).text();
-        if ((await child.exited) !== 0) throw new Error('Could not list container apps');
-        const apps = z
-          .array(z.object({ id: z.string(), name: z.string() }))
-          .parse(JSON.parse(output));
-        for (const app of apps.filter((item) =>
-          item.name.startsWith(`${workerName}_${preview.slug}_`),
-        )) {
-          await cleanup(() =>
-            run([
-              'bunx',
-              'wrangler',
-              'containers',
-              'delete',
-              app.id,
-              '--config',
-              'cloud/wrangler.jsonc',
-            ]),
-          );
-        }
-      });
+      }
+    });
     if (database) await cleanup(() => api(`/d1/database/${database.uuid}`, 'DELETE'));
     if (namespace) await cleanup(() => api(`/storage/kv/namespaces/${namespace.id}`, 'DELETE'));
     if (!legacy) {

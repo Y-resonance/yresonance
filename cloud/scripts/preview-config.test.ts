@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { previewResourceName } from './preview-config';
+import { previewResourceName, previewSlug } from './preview-config';
 
 describe('branch preview storage isolation', () => {
   it('keeps distinct branches separate even when their URL slugs would collide', () => {
@@ -15,5 +15,13 @@ describe('branch preview storage isolation', () => {
 
   it.each(['main', 'HEAD', ''])('rejects an unsafe branch target: %s', (branch) => {
     expect(() => previewResourceName('yresonance', branch)).toThrow(Error);
+  });
+
+  // Container cleanup finds a branch's apps by this slug after Cloudflare deleted its Preview.
+  it.each([
+    ['renovate/clickhouse-clickhouse-server-26.x', 'renovate-clickhouse-clickhouse-server-26-x'],
+    ['t3/support-auth-providers', 't3-support-auth-providers'],
+  ])('derives the Cloudflare Preview slug of %s', (branch, slug) => {
+    expect(previewSlug(branch)).toBe(slug);
   });
 });

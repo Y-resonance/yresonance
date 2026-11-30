@@ -77,8 +77,8 @@
     "fmt:check": "oxfmt --check",
     "check": "bun run fmt:check && bun run lint && bun run typecheck && bun run types:check && bun run test",
     "prepare:preview-example": "bun run scripts/prepare-preview-example.ts",
-    "build:branch-preview": "bun run cloud/scripts/preview-resources.ts prepare && YRESONANCE_PREVIEW_CONFIG=cloud/.wrangler-branch.json bun run build",
-    "deploy:branch-preview": "wrangler preview --config dist/server/wrangler.json",
+    "build:branch-preview": "bun run cloud/scripts/branch-preview.ts build",
+    "deploy:branch-preview": "bun run cloud/scripts/branch-preview.ts deploy",
     "build:package": "bun run scripts/build-package.ts",
     "prepack": "bun run build:package",
     "test:package": "bun run scripts/check-package.ts"

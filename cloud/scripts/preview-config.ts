@@ -5,6 +5,12 @@ export function previewResourceName(workerName: string, branch: string) {
   return `${workerName}-branch-${branchHash(branch)}`;
 }
 
+// The URL slug Cloudflare gives a branch's Preview, e.g. renovate/bun-1.x -> renovate-bun-1-x.
+// Distinct branches can share a slug, so never use it to name isolated storage.
+export function previewSlug(branch: string) {
+  return branch.toLowerCase().replace(/[^a-z0-9-]/g, '-');
+}
+
 export function previewClickhouseDatabase(branch: string) {
   return `yresonance_preview_${branchHash(branch)}`;
 }

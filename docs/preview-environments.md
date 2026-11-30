@@ -73,7 +73,9 @@ cross-branch isolation verification remain mandatory before production cutover.
 Configure Cloudflare Workers Builds with `bun run build:branch-preview` as the preview build
 command and `bun run deploy:branch-preview` as the deploy command. Preparation requires
 `WORKERS_CI_BRANCH` from Cloudflare and rejects `main` or detached `HEAD`; plain `wrangler preview`
-against the checked-in template does not provision isolated storage.
+against the checked-in template does not provision isolated storage. Both commands skip
+`renovate/*` branches, which would otherwise fill the three Postgres preview slots; GitHub Actions
+still checks dependency updates.
 
 Use the Clerk development publishable key as `VITE_CLERK_PUBLISHABLE_KEY` in the preview build
 environment. Its `CLOUDFLARE_API_TOKEN` needs Worker/container deployment and Hyperdrive/KV/R2 creation,
@@ -129,9 +131,11 @@ since closure. Exact resource names do not distinguish the original Preview from
 by a later push; retrying can delete the new Preview and its data. Confirm another branch's preview
 still works after cleanup.
 
-Cloudflare can retain container apps after Preview deletion. If the Preview record is already
-gone, inspect `bunx wrangler containers list --config cloud/wrangler.jsonc` and delete only verified leftovers matched to the
-recorded Preview slug. Never delete by the parent Worker prefix.
+Cloudflare can retain container apps after Preview deletion, and can delete the Preview with its
+branch before cleanup runs. Cleanup then matches container apps by the slug derived from the
+branch name, and skips them when another live Preview uses the same slug. For manual recovery,
+inspect `bunx wrangler containers list --config cloud/wrangler.jsonc` and delete only verified
+leftovers matched to the Preview slug. Never delete by the parent Worker prefix.
 
 Branches without PRs need explicit cleanup after their builds stop:
 `bun run cloud/scripts/preview-resources.ts cleanup <branch>`, using the same account, API token, and
