@@ -24,7 +24,7 @@ describe('Postgres application storage', () => {
     const outer = database();
     expect(database()).toBe(outer);
     await withDatabaseScope(
-      env.HYPERDRIVE.connectionString,
+      platform.database,
       async () => {
         expect(database()).not.toBe(outer);
         await database().execute(sql`SELECT 1`);
@@ -206,7 +206,7 @@ describe('Postgres application storage', () => {
     );
     const read = () =>
       withDatabaseScope(
-        env.HYPERDRIVE.connectionString,
+        platform.database,
         () =>
           handleInternalR2Request(
             new Request(capabilityUrl(readToken), { headers: { range: 'bytes=0-3' } }),

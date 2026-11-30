@@ -1,6 +1,6 @@
-import { env } from 'cloudflare:workers';
 import { expect } from 'vitest';
 import { apiRequestSchema } from '#/api/contracts';
+import { hyperdrive } from '#/platform/adapters/hyperdrive';
 import { withDatabaseScope, database } from '#/server/database.server';
 import { dataSources, fields } from '#/db/schema';
 import type { SourceListing } from '#/data/source.server';
@@ -33,7 +33,7 @@ export interface SeededDataSource {
 /** Runs a request through the same schema the API route parses, so defaults apply. */
 export function callService(request: unknown) {
   return withDatabaseScope(
-    env.HYPERDRIVE.connectionString,
+    hyperdrive(),
     () => executeRequest(apiRequestSchema.parse(request)),
     true,
   );
@@ -46,7 +46,7 @@ export function postApiRequest(body: unknown) {
     throw new Error('The /api/yresonance route no longer exposes a POST handler.');
   const post = (handlers as { POST: (context: { request: Request }) => Promise<Response> }).POST;
   return withDatabaseScope(
-    env.HYPERDRIVE.connectionString,
+    hyperdrive(),
     () =>
       post({
         request: new Request('https://yresonance.test/api/yresonance', {

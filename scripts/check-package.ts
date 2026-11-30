@@ -1,13 +1,13 @@
 // Proves the npm package works for a self-hoster: packs it, installs the tarball into a fresh
 // project (tests/package), type-checks and builds that project, migrates a database with the
-// packaged command and requests data from the running app.
+// packaged command, requests data from the running app and counts its Postgres connections.
 //
 // Needs Postgres. Uses TEST_DATABASE_URL, by default the local test database.
 import { cp, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { $ } from 'bun';
+import { $, SQL } from 'bun';
 import { z } from 'zod';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -19,6 +19,11 @@ const databaseUrl =
 if (!new URL(databaseUrl).pathname.endsWith('_test'))
   throw new Error('TEST_DATABASE_URL must name a dedicated _test database.');
 const port = 3187;
+// Tags the app's connections, so the check can count them.
+const applicationName = 'yresonance-package-check';
+const appDatabaseUrl = new URL(databaseUrl);
+appDatabaseUrl.searchParams.set('application_name', applicationName);
+const postgres = new SQL(databaseUrl);
 
 const project = await mkdtemp(join(tmpdir(), 'yresonance-package-'));
 let app: Bun.Subprocess | undefined;
@@ -54,27 +59,40 @@ try {
 
   app = Bun.spawn(['bun', 'server.ts'], {
     cwd: project,
-    env: { ...process.env, DATABASE_URL: databaseUrl, PORT: `${port}` },
+    env: { ...process.env, DATABASE_URL: appDatabaseUrl.href, PORT: `${port}` },
     stdout: 'inherit',
     stderr: 'inherit',
   });
-  const response = await retry(() =>
-    fetch(`http://localhost:${port}/api/yresonance`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ action: 'listDashboards' }),
-    }),
-  );
-  const body = await response.text();
-  if (!response.ok || !z.object({ ok: z.literal(true) }).safeParse(JSON.parse(body)).success)
-    throw new Error(`The packaged app answered ${response.status}: ${body}`);
+  await retry(listDashboards);
   const page = await fetch(`http://localhost:${port}/datasources`);
   if (!page.ok || !(await page.text()).includes('<html'))
     throw new Error(`The packaged app answered ${page.status} for a page.`);
+
+  // A long-running server shares one pool, so request volume does not decide its connections.
+  await Promise.all(Array.from({ length: 30 }, listDashboards));
+  const [{ connections }] = await postgres`
+    SELECT count(*)::int AS connections FROM pg_stat_activity
+    WHERE application_name = ${applicationName}`;
+  if (connections > 10)
+    throw new Error(
+      `The packaged app holds ${connections} Postgres connections after 30 requests.`,
+    );
   console.log('The packaged app builds, migrates and serves pages and API requests.');
 } finally {
   app?.kill();
+  await postgres.close();
   await rm(project, { recursive: true, force: true });
+}
+
+async function listDashboards() {
+  const response = await fetch(`http://localhost:${port}/api/yresonance`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ action: 'listDashboards' }),
+  });
+  const body = await response.text();
+  if (!response.ok || !z.object({ ok: z.literal(true) }).safeParse(JSON.parse(body)).success)
+    throw new Error(`The packaged app answered ${response.status}: ${body}`);
 }
 
 async function retry<T>(operation: () => Promise<T>) {

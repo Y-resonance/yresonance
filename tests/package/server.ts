@@ -6,11 +6,16 @@ const client = join(import.meta.dir, 'dist/client');
 
 const server = Bun.serve({
   port: Number(process.env.PORT ?? 3000),
+  // Bun closes connections after 10 idle seconds by default; queries may take longer.
+  idleTimeout: 60,
   async fetch(request) {
-    const { pathname } = new URL(request.url);
-    const file = Bun.file(join(client, pathname));
-    if (pathname !== '/' && (await file.exists())) return new Response(file);
-    return app.fetch(request);
+    const url = new URL(request.url);
+    const file = Bun.file(join(client, url.pathname));
+    if (url.pathname !== '/' && (await file.exists())) return new Response(file);
+    // Behind a proxy that ends TLS, pass the public scheme on. The OIDC callback URL and
+    // Secure cookies are derived from the request URL.
+    if (request.headers.get('x-forwarded-proto') === 'https') url.protocol = 'https:';
+    return app.fetch(new Request(url, request));
   },
 });
 console.log(`yresonance listening on ${server.url}`);

@@ -12,10 +12,14 @@ an adapter: Clerk on hosted, with workspaces mapped to Clerk organizations, or O
 workspace on self-hosted installs. See [authentication](authentication.md). Application data lives in Postgres with
 Drizzle. Cloudflare reaches PlanetScale Postgres in Frankfurt through Hyperdrive, with query
 caching disabled. Local development uses the separately started Compose Postgres service.
-`database()` lazily creates one node-postgres client per AsyncLocalStorage invocation scope and
-throws outside a scope. Worker fetch scopes stay alive for streaming work; container outbound
-scopes close their clients in `finally`, because Durable Objects outlive requests. Clients never
-live on a Durable Object instance or at module scope.
+`database()` throws outside an AsyncLocalStorage invocation scope. On Cloudflare the `hyperdrive`
+adapter sets `pool: false`, so `database()` lazily creates one node-postgres client per scope,
+because Worker sockets cannot outlive a request. Worker fetch scopes stay alive for streaming
+work; container outbound scopes close their clients in `finally`, because Durable Objects outlive
+requests. Those clients never live on a Durable Object instance or at module scope. Any other
+database config, as on a self-hosted Node or Bun server, shares one module-level `pg.Pool` per
+connection string (at most 10 connections). Pooling is safe because no code holds session state;
+the one advisory lock is transaction-scoped.
 
 Read batches become ordinary queries and may observe concurrent metadata changes. Validation,
 hashing and compilation reuse exactly the returned context. Multi-statement writes use
@@ -132,9 +136,9 @@ text bindings under our `nodejs_compat` compatibility date, as described in
 [Cloudflare's environment-variable documentation](https://developers.cloudflare.com/workers/configuration/environment-variables/).
 
 Storage exposes the operations the application uses, including range reads and create-only
-writes. Cache listing exists for environment reset inventory. Database clients retain their
-invocation scopes; configuration supplies only a connection string. Image errors propagate
-unchanged so the original-image and quota fallbacks still apply.
+writes. Cache listing exists for environment reset inventory. The database configuration
+supplies a connection string and whether to pool, see above. Image errors propagate unchanged so
+the original-image and quota fallbacks still apply.
 
 The `cloud/` directory owns the composition and operations of our hosted service: its Wrangler
 resources, preview provisioning and cleanup, environment-reset CLI, and legacy D1 cutover tools.

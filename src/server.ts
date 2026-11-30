@@ -13,7 +13,7 @@ export default createServerEntry({
   async fetch(request) {
     const maintenance = maintenanceResponse(request, settings().MAINTENANCE_MODE);
     if (maintenance) return maintenance;
-    return withDatabaseScope(platform.database.connectionString(), async () => {
+    return withDatabaseScope(platform.database, async () => {
       const discoveryResponse = searchDiscoveryResponse(request, settings().APP_ENV);
       if (discoveryResponse) return discoveryResponse;
       const proxyResponse = proxyAnalyticsRequest(request);

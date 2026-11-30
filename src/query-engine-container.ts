@@ -41,7 +41,7 @@ export class QueryEngineContainer extends Container {
 QueryEngineContainer.outboundByHost = {
   [INTERNAL_R2_HOST]: (request) =>
     withDatabaseScope(
-      platform.database.connectionString(),
+      platform.database,
       () => handleInternalR2Request(request, { storage: platform.storage, settings: settings() }),
       true,
     ),

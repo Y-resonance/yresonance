@@ -55,7 +55,7 @@ adapters; values such as URLs and secrets come from environment variables at run
 
 | Slot | Purpose | Shipped adapters |
 | --- | --- | --- |
-| `database` | Postgres connection string | `hyperdrive` |
+| `database` | Postgres connection string, pooled unless `pool: false` | `hyperdrive` |
 | `storage` | Data files and dashboard images | `r2` |
 | `cache` | Query results | `workers-kv` |
 | `images` | Read dimensions, resize | `cloudflare-images` |
@@ -66,7 +66,8 @@ adapters; values such as URLs and secrets come from environment variables at run
 | `productAnalytics` | Optional usage data points | `analytics-engine` |
 
 Import them as `@yresonance-dev/core/adapters/<name>`. The Cloudflare adapters only work in a
-Worker.
+Worker. A database config of your own on Workers needs `pool: false`, because a Worker cannot
+reuse one request's connection in another.
 
 ## Your own adapters
 
@@ -120,11 +121,16 @@ const client = join(import.meta.dir, 'dist/client');
 
 Bun.serve({
   port: Number(process.env.PORT ?? 3000),
+  // Bun closes connections after 10 idle seconds by default; queries may take longer.
+  idleTimeout: 60,
   async fetch(request) {
-    const { pathname } = new URL(request.url);
-    const file = Bun.file(join(client, pathname));
-    if (pathname !== '/' && (await file.exists())) return new Response(file);
-    return app.fetch(request);
+    const url = new URL(request.url);
+    const file = Bun.file(join(client, url.pathname));
+    if (url.pathname !== '/' && (await file.exists())) return new Response(file);
+    // Behind a proxy that ends TLS, pass the public scheme on. The OIDC callback URL and
+    // Secure cookies are derived from the request URL.
+    if (request.headers.get('x-forwarded-proto') === 'https') url.protocol = 'https:';
+    return app.fetch(new Request(url, request));
   },
 });
 ```
@@ -157,8 +163,10 @@ The server imports its dependencies from `node_modules`, so the runtime stage ke
 
 ## Database migrations
 
-Postgres is the only application database. Apply migrations before starting a new version, for
-example as an init container or a job with the same image:
+Postgres is the only application database. Each server process shares one pool of at most 10
+connections, which close after 10 idle seconds, so allow 10 connections per replica. Apply
+migrations before starting a new version, for example as an init container or a job with the
+same image:
 
 ```sh
 DATABASE_URL=postgres://... bunx --bun yresonance migrate

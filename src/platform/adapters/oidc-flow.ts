@@ -273,7 +273,7 @@ async function callback(request: Request) {
     );
     const session = sessionFromTokens(tokens);
     await recordUser(session);
-    console.info('yresonance.auth_login', { result: 'success', isAdmin: session.isAdmin });
+    logEvent('info', 'yresonance.auth_login', { result: 'success', isAdmin: session.isAdmin });
     return redirect(pending.returnTo, [
       ...clearLogin,
       ...writeCookie(
@@ -284,10 +284,7 @@ async function callback(request: Request) {
       ),
     ]);
   } catch (error) {
-    console.warn('yresonance.auth_login', {
-      result: 'error',
-      reason: error instanceof Error ? error.message : 'unknown',
-    });
+    logEvent('warn', 'yresonance.auth_login', { result: 'error', ...loginFailure(error) });
     const headers = new Headers({ 'Content-Type': 'text/html; charset=utf-8' });
     for (const cookie of clearLogin) headers.append('Set-Cookie', cookie);
     return new Response(`<p>Sign-in failed. <a href="${LOGIN_PATH}">Try again</a></p>`, {
@@ -295,6 +292,40 @@ async function callback(request: Request) {
       headers,
     });
   }
+}
+
+// openid-client wraps the failed check of oauth4webapi, whose cause names the claim. The cause
+// also holds every ID token claim and sometimes the authorization code, so only the one claim
+// value is taken.
+const claimCheckSchema = z.object({
+  message: z.string(),
+  cause: z.object({
+    claim: z.string(),
+    // Absent for some checks, such as an extra audience without `azp` or an expired token.
+    expected: z.unknown().optional(),
+    claims: z.record(z.string(), z.unknown()),
+  }),
+});
+
+/** Why a sign-in failed, without tokens: the message and, for claim checks, the claim. */
+function loginFailure(error: unknown) {
+  if (!(error instanceof Error)) return { reason: 'unknown' };
+  const check = claimCheckSchema.safeParse(error.cause);
+  if (!check.success) return { reason: error.message };
+  const { claim, expected, claims } = check.data.cause;
+  return {
+    reason: error.message,
+    detail: check.data.message,
+    claim,
+    expected,
+    received: claims[claim],
+  };
+}
+
+// One JSON line per event. Bun prints an object argument across several lines, which log
+// collectors such as Loki split into separate entries.
+function logEvent(level: 'info' | 'warn', event: string, fields: Record<string, unknown>) {
+  console[level](JSON.stringify({ event, ...fields }));
 }
 
 async function logout(request: Request) {
@@ -320,10 +351,10 @@ async function logout(request: Request) {
         }).href;
     } catch {
       // The local session still ends when the provider is unreachable.
-      console.warn('yresonance.auth_logout', { result: 'provider_unavailable' });
+      logEvent('warn', 'yresonance.auth_logout', { result: 'provider_unavailable' });
     }
   }
-  console.info('yresonance.auth_logout', { result: 'success' });
+  logEvent('info', 'yresonance.auth_logout', { result: 'success' });
   return redirect(location, writeCookie(request, SESSION_COOKIE, '', 0));
 }
 
@@ -353,7 +384,9 @@ async function resolveSession(request: Request) {
     // A rejected refresh token ends the session. An unreachable or failing provider only
     // fails this request, so an outage does not sign everyone out.
     const rejected = error instanceof client.ResponseBodyError && error.error === 'invalid_grant';
-    console.warn('yresonance.auth_refresh', { result: rejected ? 'rejected' : 'unavailable' });
+    logEvent('warn', 'yresonance.auth_refresh', {
+      result: rejected ? 'rejected' : 'unavailable',
+    });
     return { session: null, cookies: rejected ? clear : [] };
   }
 }
