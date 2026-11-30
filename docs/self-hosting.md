@@ -66,7 +66,8 @@ adapters; values such as URLs and secrets come from environment variables at run
 | `productAnalytics` | Optional usage data points | `analytics-engine` |
 
 Import them as `@yresonance-dev/core/adapters/<name>`. The Cloudflare adapters only work in a
-Worker.
+Worker. A database config of your own on Workers needs `pool: false`, because a Worker cannot
+reuse one request's connection in another.
 
 ## Your own adapters
 

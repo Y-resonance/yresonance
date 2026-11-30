@@ -42,10 +42,10 @@ export function database() {
     const connectionString = scope.config.connectionString();
     if (scope.config.pool === false) {
       scope.client = new Client({ connectionString });
-      scope.client.on('error', () => {
+      scope.client.on('error', (error) => {
         // pg-cloudflare can emit a socket error during an intentional close. Query errors
         // still reject their caller; idle failures need a listener to avoid an uncaught event.
-        if (!scope.closing) console.error('yresonance.database_connection_failed');
+        if (!scope.closing) logConnectionFailure(error);
       });
       scope.database = createDatabase(scope.client);
     } else {
@@ -61,11 +61,22 @@ function pooledDatabase(connectionString: string) {
     // pg's defaults: at most 10 connections, closed after 10 idle seconds.
     const pool = new Pool({ connectionString });
     // An idle connection that fails is dropped from the pool; without a listener it would crash.
-    pool.on('error', () => console.error('yresonance.database_connection_failed'));
+    pool.on('error', logConnectionFailure);
     pooled = drizzle(pool, { schema });
     pools.set(connectionString, pooled);
   }
   return pooled;
+}
+
+// One JSON line with pg's message and SQLSTATE code, for example 53300 when slots run out.
+function logConnectionFailure(error: Error & { code?: string }) {
+  console.error(
+    JSON.stringify({
+      event: 'yresonance.database_connection_failed',
+      reason: error.message,
+      code: error.code,
+    }),
+  );
 }
 
 export const UPLOAD_CLAIM_LEASE_MS = 60 * 60 * 1000;
