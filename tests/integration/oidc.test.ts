@@ -36,7 +36,7 @@ function identityProvider(person: Person) {
   const provider = {
     person,
     nonce: undefined as string | undefined,
-    audience: clientId,
+    audience: clientId as string | string[],
     rejectRefresh: false,
     failRefresh: false,
     tokenRequests: [] as URLSearchParams[],
@@ -187,28 +187,42 @@ describe('OIDC sign-in', () => {
     expect(await identity(visitor, '/api/yresonance')).toMatchObject({ userId: null });
   });
 
-  test('logs which ID token claim failed as one JSON line, without tokens', async () => {
-    const provider = identityProvider({ sub: uniqueSub(), email: 'ada@example.test' });
-    provider.audience = 'another-client';
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  test.each([
+    {
+      audience: 'another-client',
+      expected: { detail: 'unexpected JWT "aud" (audience) claim value', expected: clientId },
+    },
+    {
+      // Several audiences without `azp`: the check has no single expected value.
+      audience: [clientId, 'another-client'],
+      expected: {
+        detail: 'ID Token "aud" (audience) claim includes additional untrusted audiences',
+      },
+    },
+  ])(
+    'logs which ID token claim failed as one JSON line, without tokens ($audience)',
+    async ({ audience, expected }) => {
+      const provider = identityProvider({ sub: uniqueSub(), email: 'ada@example.test' });
+      provider.audience = audience;
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-    const { callback } = await signIn(provider);
+      const { callback } = await signIn(provider);
 
-    expect(callback.status).toBe(400);
-    expect(warn).toHaveBeenCalledOnce();
-    const [line, ...rest] = warn.mock.calls[0]!;
-    expect(rest).toEqual([]);
-    expect(JSON.parse(String(line))).toEqual({
-      event: 'yresonance.auth_login',
-      result: 'error',
-      reason: 'unexpected JWT claim value encountered',
-      detail: 'unexpected JWT "aud" (audience) claim value',
-      claim: 'aud',
-      expected: clientId,
-      received: 'another-client',
-    });
-    expect(String(line)).not.toMatch(/refresh-token|ada@example|unverified/);
-  });
+      expect(callback.status).toBe(400);
+      expect(warn).toHaveBeenCalledOnce();
+      const [line, ...rest] = warn.mock.calls[0]!;
+      expect(rest).toEqual([]);
+      expect(JSON.parse(String(line))).toEqual({
+        event: 'yresonance.auth_login',
+        result: 'error',
+        reason: 'unexpected JWT claim value encountered',
+        claim: 'aud',
+        received: audience,
+        ...expected,
+      });
+      expect(String(line)).not.toMatch(/refresh-token|ada@example|unverified/);
+    },
+  );
 
   test('treats a session cookie it did not seal as signed out', async () => {
     const { visitor } = await signIn(identityProvider({ sub: uniqueSub() }));

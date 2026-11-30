@@ -68,7 +68,9 @@ function pooledDatabase(connectionString: string) {
   return pooled;
 }
 
-// One JSON line with pg's message and SQLSTATE code, for example 53300 when slots run out.
+// One JSON line with pg's message and SQLSTATE code, for example 57P01 when an administrator
+// ends the connection. Failures while connecting, such as 53300 when slots run out, reject the
+// query instead and reach its caller.
 function logConnectionFailure(error: Error & { code?: string }) {
   console.error(
     JSON.stringify({

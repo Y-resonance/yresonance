@@ -99,5 +99,6 @@ Users, passwords and roles are managed in the provider, not in yresonance.
   reachable; the API answers `401` on its own.
 - A failed sign-in logs one JSON line with `event: "yresonance.auth_login"` and
   `result: "error"`. When the provider's ID token fails a check, such as a wrong issuer or
-  audience, it names the `claim`, the `expected` and the `received` value. Tokens are not logged.
+  audience, it names the `claim`, the `received` value and, when the check has one, the
+  `expected` value. Tokens are not logged.
 - Moving an existing Clerk installation's data to an OIDC provider is not supported.

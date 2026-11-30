@@ -301,7 +301,8 @@ const claimCheckSchema = z.object({
   message: z.string(),
   cause: z.object({
     claim: z.string(),
-    expected: z.unknown(),
+    // Absent for some checks, such as an extra audience without `azp` or an expired token.
+    expected: z.unknown().optional(),
     claims: z.record(z.string(), z.unknown()),
   }),
 });
