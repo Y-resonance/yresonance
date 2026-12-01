@@ -19,7 +19,7 @@ before capturing or publishing evidence; it covers completion checks and product
 
 [Documentation index](docs/index.md) separates current guides from historical measurements.
 
-- Read [development tasks](docs/development.md) when working with local data files, landing assets, environment resets, D1 migration preflights, container HTTP checks, or telemetry.
+- Read [development tasks](docs/development.md) when running or changing browser tests, working with local data files, landing assets, environment resets, D1 migration preflights, container HTTP checks, or telemetry.
 - Read [architecture](docs/architecture.md) when changing query execution, storage, authentication, or preview example seeding.
 - Read [product and architecture decisions](docs/decisions.md) before changing product behavior or architecture.
 - Read [authentication](docs/authentication.md) when changing auth adapters, the auth UI, or OIDC self-hosting.

@@ -98,6 +98,10 @@ export default defineConfig(({ command, mode }) => ({
                     'GOOGLE_OAUTH_CLIENT_SECRET',
                     'GOOGLE_OAUTH_REDIRECT_URI',
                     'GOOGLE_OAUTH_HOSTED_DOMAIN',
+                    'OIDC_ISSUER_URL',
+                    'OIDC_CLIENT_ID',
+                    'OIDC_CLIENT_SECRET',
+                    'OIDC_SESSION_SECRET',
                   ].flatMap((name) => (process.env[name] ? [[name, process.env[name]]] : [])),
                 ),
                 ...(process.env.RESET_ADMIN_TOKEN
@@ -108,9 +112,13 @@ export default defineConfig(({ command, mode }) => ({
           : {}),
       }),
     }),
-    // The same app build a self-hoster runs, here with the hosted service's config file.
+    // The same app build a self-hoster runs, here with the hosted service's config file. The
+    // full-stack browser suite swaps in the self-hosting auth adapter; never in a build.
     yresonance({
-      config: 'cloud/yresonance.config.ts',
+      config:
+        command === 'serve' && mode === 'e2e-full-stack'
+          ? 'tests/e2e/support/yresonance.config.ts'
+          : 'cloud/yresonance.config.ts',
       authUi:
         command === 'serve' && mode === 'e2e-ui' ? 'tests/e2e/support/auth-ui.tsx' : undefined,
     }),

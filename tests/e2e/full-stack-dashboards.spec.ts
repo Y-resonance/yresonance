@@ -1,9 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { clerkCredentials, missingClerkCredentials } from './support/clerk-credentials';
-import { signInWithClerk } from './support/clerk-session';
 import { seedDashboard, seedDataSource, seedImpressionsDashboard } from './support/seed';
-
-const credentials = clerkCredentials();
 
 // The seeded CSV totals 445 across both regions and 320 in the north.
 const TOTAL_REVENUE = '445';
@@ -12,9 +8,6 @@ const TOTAL_IMPRESSIONS = '44,500';
 const NARROWED_IMPRESSIONS = '25,080';
 
 test.describe('signed-in dashboard flow', () => {
-  test.skip(!credentials, missingClerkCredentials);
-  test.describe.configure({ mode: 'serial' });
-
   test('an editor opens a seeded dashboard, edits it, filters it, and shares it', async ({
     page,
     browser,
@@ -22,7 +15,7 @@ test.describe('signed-in dashboard flow', () => {
     test.slow();
     await signIn(page);
 
-    const suffix = Date.now().toString(36);
+    const suffix = uniqueSuffix();
     const source = await seedDataSource(page, `e2e-report-${suffix}`);
     const dashboard = await seedDashboard(page, `E2E dashboard ${suffix}`, source);
 
@@ -106,7 +99,7 @@ test.describe('signed-in dashboard flow', () => {
   }) => {
     test.slow();
     await signIn(page);
-    const name = `E2E overview ${Date.now().toString(36)}`;
+    const name = `E2E overview ${uniqueSuffix()}`;
     await page.getByRole('button', { name: 'New dashboard', exact: true }).click();
     const createDialog = page.getByRole('dialog', { name: 'New dashboard' });
     await createDialog.getByLabel('Name', { exact: true }).fill(name);
@@ -173,7 +166,7 @@ test.describe('signed-in dashboard flow', () => {
     test.slow();
     await signIn(page);
 
-    const suffix = Date.now().toString(36);
+    const suffix = uniqueSuffix();
     const source = await seedDataSource(page, `e2e-impressions-${suffix}`);
     expect(source.fields.find((field) => field.columnName === 'Date')).toMatchObject({
       role: 'dimension',
@@ -208,6 +201,9 @@ test.describe('signed-in dashboard flow', () => {
   });
 });
 
+// Names stay unique when parallel tests start in the same millisecond.
+const uniqueSuffix = () => crypto.randomUUID().slice(0, 8);
+
 /** The builder item holding the widget with this title. */
 function widget(page: Page, title: string): Locator {
   return page
@@ -215,29 +211,13 @@ function widget(page: Page, title: string): Locator {
     .filter({ has: page.getByRole('button', { name: `Edit ${title}`, exact: true }) });
 }
 
-/** Signs the Clerk test user in and makes sure an organization is active. */
-async function signIn(page: Page) {
-  if (!credentials) throw new Error(missingClerkCredentials);
-  await signInWithClerk(page, credentials);
-  await activateWorkspace(page);
-}
-
 /**
- * The app requires an active Clerk organization. A test user that has one lands on the
- * dashboard index; otherwise the workspace gate offers a membership or a new workspace.
+ * Signs in through the stand-in OIDC provider, which answers without a prompt: a signed-out
+ * visit goes to the login, the provider and back to the dashboard index.
  */
-async function activateWorkspace(page: Page) {
-  const index = page.getByRole('heading', { level: 1, name: 'Dashboards' });
-  const gate = page.getByRole('heading', { level: 1, name: 'Choose where to continue' });
-  await expect(index.or(gate)).toBeVisible({ timeout: 20_000 });
-  if (await index.isVisible()) return;
-
-  const membership = page.getByRole('button', { name: 'Continue' }).first();
-  if (await membership.isVisible().catch(() => false)) {
-    await membership.click();
-  } else {
-    await page.getByLabel('Workspace name').fill('Playwright workspace');
-    await page.getByRole('button', { name: 'Create workspace' }).click();
-  }
-  await expect(index).toBeVisible();
+async function signIn(page: Page) {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1, name: 'Dashboards' })).toBeVisible({
+    timeout: 20_000,
+  });
 }
