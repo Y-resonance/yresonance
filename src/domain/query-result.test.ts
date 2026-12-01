@@ -96,7 +96,15 @@ describe('query result columns', () => {
     expect(columns.map((column) => column.label)).toEqual(['Channel', 'Month', 'Spend']);
   });
 
-  it('takes the currency of a currency metric from its field', () => {
+  it('formats field metrics by the current field type, not the one stored when picked', () => {
+    const metric = (
+      fieldId: string,
+      aggregation: 'sum' | 'count',
+      dataType: 'number' | 'currency',
+    ) => ({
+      source: { kind: 'field' as const, fieldId, aggregation },
+      dataType,
+    });
     const columns = queryResultColumns(
       {
         type: 'table',
@@ -105,14 +113,10 @@ describe('query result columns', () => {
         dateRangeFieldId: 'date',
         dimensions: [{ fieldId: 'channel' }],
         metrics: [
-          {
-            source: { kind: 'field', fieldId: 'spend_usd', aggregation: 'sum' },
-            dataType: 'currency',
-          },
-          {
-            source: { kind: 'field', fieldId: 'spend_usd', aggregation: 'sum' },
-            dataType: 'number',
-          },
+          // Picked while the field was still a count, then the field became a USD currency.
+          metric('spend_usd', 'sum', 'number'),
+          // Counting rows of a currency field is not money.
+          metric('spend_usd', 'count', 'currency'),
           {
             source: { kind: 'expression', expression: 'SUM(spend_usd)', formulaDialect: 'duckdb' },
             dataType: 'currency',
@@ -123,10 +127,10 @@ describe('query result columns', () => {
       metadata,
     );
 
-    expect(columns.slice(1).map((column) => column.currency)).toEqual([
-      'USD',
-      undefined,
-      undefined,
+    expect(columns.slice(1).map(({ dataType, currency }) => ({ dataType, currency }))).toEqual([
+      { dataType: 'currency', currency: 'USD' },
+      { dataType: 'number', currency: undefined },
+      { dataType: 'currency', currency: undefined },
     ]);
   });
 });

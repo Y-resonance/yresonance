@@ -1,6 +1,7 @@
 import { type WidgetDefinition } from '#/domain/schema';
 import { yearToDateRange } from '#/domain/dates';
 import { remapWidgetDefinition } from '#/domain/remap';
+import { metricDataType } from '#/domain/query-result';
 import type { ApiExecutor } from '#/api/query';
 import {
   type BuilderType,
@@ -45,12 +46,7 @@ export async function defaultDefinition(
       fieldId: field.id,
       aggregation: field.defaultAggregation ?? 'sum',
     },
-    dataType:
-      field.semanticType === 'currency'
-        ? ('currency' as const)
-        : field.semanticType === 'ratio'
-          ? ('percent' as const)
-          : ('number' as const),
+    dataType: metricDataType(field.semanticType, field.defaultAggregation ?? 'sum'),
   });
   const metric = metricFor(metricField);
   const base = { title: `New ${type}`, dataSourceId: source.id, dateRangeFieldId: date.id };
