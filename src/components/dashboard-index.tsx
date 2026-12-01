@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { PlusIcon, StarIcon } from 'lucide-react';
 import { useCallback, useRef, useState, type FormEvent } from 'react';
+import * as apiClient from '#/api/client';
 import { useApi, useApiQuery } from '#/api/query';
 import { DashboardOverviewActions } from '#/components/dashboard-overview-actions';
 import { DashboardCollaborators } from '#/components/dashboard-collaborators';
@@ -70,10 +71,11 @@ export default function DashboardIndex() {
     await refetch();
   }, [refetch]);
   useWebMcpTools({ canCreate: Boolean(data), isAdmin: data?.isAdmin, onMutation: refresh });
-  // Saves run one after another so the stored star always matches the last click.
+  // Saves run one after another so the stored star always matches the last click. They skip
+  // useApi's reload after each mutation: a reload between two quick clicks would undo the second
+  // click's optimistic star. The list reloads once the last save settles instead, which also puts
+  // an unstarred row back in its stored place.
   const favoriteSaves = useRef<Promise<unknown>>(Promise.resolve());
-  // Optimistic: the row moves at once. Each successful save reloads the list (useApi invalidates
-  // it), which puts an unstarred row back in place; a failed save reloads the stored state.
   async function toggleFavorite(dashboardId: string, favorite: boolean) {
     await cancel();
     setData(
@@ -87,15 +89,12 @@ export default function DashboardIndex() {
             .sort((a, b) => Number(b.favorite) - Number(a.favorite)),
         },
     );
-    const save = favoriteSaves.current.then(() =>
-      callApi({ action: 'setDashboardFavorite', dashboardId, favorite }),
-    );
-    favoriteSaves.current = save.catch(() => undefined);
-    try {
-      await save;
-    } catch {
-      await refresh();
-    }
+    const settled = favoriteSaves.current
+      .then(() => apiClient.callApi({ action: 'setDashboardFavorite', dashboardId, favorite }))
+      .catch(() => undefined);
+    favoriteSaves.current = settled;
+    await settled;
+    if (favoriteSaves.current === settled) await refresh();
   }
   async function create(event: FormEvent) {
     event.preventDefault();
