@@ -181,7 +181,8 @@ preserves asset cache headers. See [PostHog's proxy reference](https://posthog.c
   `webmcp`), resource IDs, and Clerk organization ID as `workspace_id`. Theme saves add
   `theme_fields` and widget writes add `appearance_fields`: the names of the styling fields set,
   never their values. Widget writes add `widget_type`, and `text_style_fields` with the names of
-  the title or text style options set; text widgets also add `text_has_links` and
+  the title or text style options set, plus `value_style_fields` for scorecard and gauge value
+  styles; text widgets also add `text_has_links` and
   `text_has_formatting`. Text editor saves made while typing add `trigger: 'autosave'`.
 - `dashboard_scheme_pinned` records a dashboard page view whose fixed canvas or widget backgrounds
   pin a colour mode: `canvas_scheme` (`light`, `dark`, or `follow`), `viewer_scheme`,

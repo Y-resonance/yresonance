@@ -63,7 +63,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '#/components/ui/popover
 import { Skeleton } from '#/components/ui/skeleton';
 import { widgetQueryRequest } from '#/domain/widget-query';
 import { cn } from '#/lib/utils';
-import { textBoxClasses, textStyleClasses } from '#/domain/text-style';
+import { textBoxClasses, textStyleClasses, valueStyleClasses } from '#/domain/text-style';
 import { RichText } from '#/components/rich-text';
 import { colorsPerCategory, paletteColor } from '#/domain/chart-colors';
 import {
@@ -932,10 +932,11 @@ export function Result({
       parsedMaximum !== undefined && Number.isFinite(parsedMaximum) && parsedMaximum > 0
         ? parsedMaximum
         : undefined;
+    const valueClasses = valueStyleClasses(definition.valueStyle);
     return (
-      <div className="@container space-y-2">
+      <div className={cn('@container space-y-2', valueClasses.box)}>
         {/* Fluid size: scales with tile width so long values don't get clipped on small screens */}
-        <p className="text-[clamp(1.25rem,13cqi,2.25rem)] font-semibold tracking-tight">
+        <p className={cn('font-semibold tracking-tight', valueClasses.value)}>
           {formatValue(value, metric)}
         </p>
         {previous !== undefined ? (

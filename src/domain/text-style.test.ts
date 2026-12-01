@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { textBoxClasses, textStyleClasses } from './text-style';
+import { textBoxClasses, textStyleClasses, valueStyleClasses } from './text-style';
 
 describe('text style classes', () => {
   it('produces nothing when no style is stored so elements keep their own defaults', () => {
@@ -24,5 +24,16 @@ describe('text style classes', () => {
     expect(textBoxClasses({ verticalAlign: 'center' })).toBe('justify-center');
     expect(textBoxClasses({ verticalAlign: 'bottom' })).toBe('justify-end');
     expect(textBoxClasses({ size: 'lg' })).toBeUndefined();
+  });
+
+  it('keeps a value fluid at every size and aligns its box so the comparison line follows', () => {
+    expect(valueStyleClasses(undefined)).toEqual({
+      box: undefined,
+      value: 'text-[clamp(1.25rem,13cqi,2.25rem)]',
+    });
+    expect(valueStyleClasses({ size: 'lg', align: 'center', weight: 'bold' })).toEqual({
+      box: 'text-center',
+      value: 'text-[clamp(1.5rem,18cqi,3rem)] font-bold [&_:is(h1,h2,h3,h4,h5,h6)]:font-bold!',
+    });
   });
 });

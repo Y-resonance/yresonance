@@ -153,7 +153,11 @@ function widgetProperties(definition: WidgetDefinition) {
       : 'titleStyle' in definition
         ? definition.titleStyle
         : undefined;
-  const styles = style ? { text_style_fields: appearanceFieldNames(style) } : {};
+  const valueStyle = 'valueStyle' in definition ? definition.valueStyle : undefined;
+  const styles = {
+    ...(style ? { text_style_fields: appearanceFieldNames(style) } : {}),
+    ...(valueStyle ? { value_style_fields: appearanceFieldNames(valueStyle) } : {}),
+  };
   if (definition.type !== 'text') return { widget_type: definition.type, ...styles };
   const features = markdownFeatures(definition.content.document);
   return {

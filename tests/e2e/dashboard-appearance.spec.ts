@@ -139,6 +139,45 @@ test.describe('desktop', () => {
     await expect.poll(titleStyle).toBeUndefined();
   });
 
+  test('scorecard values take their own style, sized around the fluid default', async ({
+    page,
+  }) => {
+    test.skip(test.info().project.name !== 'desktop-ui', 'The inspector sits beside the canvas.');
+    const state = await mockYresonanceApi(page, { role: 'editor' });
+    await page.goto('/dashboards/dash_demo');
+    await expect(page.getByRole('status', { name: 'Changes saved' })).toBeVisible();
+    await page.getByRole('button', { name: 'Edit Media spend' }).click();
+
+    const valueStyle = () => {
+      const widget = state.dashboard.pages[0].widgets.find((item) => item.id === 'w_spend');
+      return widget?.definition.type === 'scorecard' ? widget.definition.valueStyle : undefined;
+    };
+    const settings = page.getByRole('complementary');
+    const size = settings.getByRole('group', { name: 'Value style: size' });
+    const align = settings.getByRole('group', { name: 'Value style: align' });
+    const value = page.locator('[data-widget-id="w_spend"] [data-slot="card-content"] p').first();
+    const fontSize = async () =>
+      Number.parseFloat(await value.evaluate((el) => getComputedStyle(el).fontSize));
+    const defaultSize = await fontSize();
+
+    await size.getByRole('button', { name: 'L', exact: true }).click();
+    await expect.poll(fontSize).toBeGreaterThan(defaultSize);
+    await align.getByRole('button', { name: 'Right' }).click();
+    await expect(value).toHaveCSS('text-align', 'right');
+    await expect.poll(valueStyle).toEqual({ size: 'lg', align: 'right' });
+    // The title keeps its own style.
+    await expect(
+      settings
+        .getByRole('group', { name: 'Title style: align' })
+        .getByRole('button', { name: 'Right' }),
+    ).toHaveAttribute('aria-pressed', 'false');
+
+    await size.getByRole('button', { name: 'L', exact: true }).click();
+    await align.getByRole('button', { name: 'Right' }).click();
+    await expect.poll(valueStyle).toBeUndefined();
+    await expect.poll(fontSize).toBe(defaultSize);
+  });
+
   test('format buttons combine, and a new line style replaces the other', async ({ page }) => {
     test.skip(test.info().project.name !== 'desktop-ui', 'The inspector sits beside the canvas.');
     const state = await mockYresonanceApi(page, { role: 'editor' });

@@ -1,4 +1,4 @@
-import type { TextStyle } from './schema';
+import type { TextStyle, ValueStyle } from './schema';
 
 // Every option maps to a literal class because Tailwind only ships classes it can find in source.
 const sizes = {
@@ -64,4 +64,23 @@ export function textStyleClasses(style: TextStyle | undefined) {
  */
 export function textBoxClasses(style: TextStyle | undefined) {
   return style?.verticalAlign ? verticalAlignments[style.verticalAlign] : undefined;
+}
+
+// Fluid like the default, so a bigger or smaller value still scales with its tile.
+const valueSizes = {
+  sm: 'text-[clamp(1rem,9cqi,1.75rem)]',
+  base: 'text-[clamp(1.25rem,13cqi,2.25rem)]',
+  lg: 'text-[clamp(1.5rem,18cqi,3rem)]',
+} as const;
+
+/**
+ * Classes for a scorecard or gauge value. Alignment goes on the box so the comparison line below
+ * the value follows it, while the rest only styles the value itself.
+ */
+export function valueStyleClasses(style: ValueStyle | undefined) {
+  const { size = 'base', align, ...text } = style ?? {};
+  return {
+    box: align && alignments[align],
+    value: [valueSizes[size], textStyleClasses(text)].filter(Boolean).join(' '),
+  };
 }

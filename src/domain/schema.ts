@@ -86,6 +86,13 @@ export const textStyleSchema = z.object({
 // into every widget variant.
 const optionalTextStyle = textStyleSchema.optional();
 
+// The big number on a scorecard or gauge. Its default size grows with the tile width, so its sizes
+// step around that default (base is the default) instead of using the fixed title sizes.
+export const valueStyleSchema = textStyleSchema
+  .omit({ size: true, verticalAlign: true })
+  .extend({ size: z.enum(['sm', 'base', 'lg']).optional() });
+const optionalValueStyle = valueStyleSchema.optional();
+
 // A theme reference or a fixed colour. Theme references follow the dashboard brand and dark mode;
 // hex values render as stored in both modes.
 export const themeColorSchema = z.enum([
@@ -297,12 +304,14 @@ export const widgetDefinitionSchema = z.discriminatedUnion('type', [
     ...cardBase,
     type: z.literal('scorecard'),
     metric: metricSchema,
+    valueStyle: optionalValueStyle,
     comparison: comparisonSchema.optional(),
   }),
   z.object({
     ...cardBase,
     type: z.literal('gauge'),
     metric: metricSchema,
+    valueStyle: optionalValueStyle,
     comparison: comparisonSchema.optional(),
     upperLimit: z
       .discriminatedUnion('kind', [
@@ -565,6 +574,7 @@ export type Currency = z.infer<typeof currencySchema>;
 export type Aggregation = z.infer<typeof aggregationSchema>;
 export type DataSourceLocation = z.infer<typeof dataSourceLocationSchema>;
 export type TextStyle = z.infer<typeof textStyleSchema>;
+export type ValueStyle = z.infer<typeof valueStyleSchema>;
 export type BarColorBy = z.infer<typeof barColorBySchema>;
 export type Appearance = z.infer<typeof appearanceSchema>;
 export type DashboardTheme = z.infer<typeof dashboardThemeSchema>;
