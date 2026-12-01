@@ -27,6 +27,8 @@ interface WebMcpOptions {
   canCreate?: boolean;
   canEdit?: boolean;
   canManageDataSources?: boolean;
+  // Admins and dashboard editors. Viewers cannot rename a datasource or change its caching.
+  isEditor?: boolean;
   isAdmin?: boolean;
   onToolUse?: (action: ApiRequest['action']) => void;
   onMutation?: () => void | Promise<void>;
@@ -345,12 +347,16 @@ export function useWebMcpTools(options: WebMcpOptions) {
             description: 'List R2 objects only under the active workspace prefix.',
             readOnly: true,
           },
-          {
-            action: 'updateDatasource',
-            description:
-              'Rename a datasource and/or update its caching policy for all dashboards using it. Pass only the fields to change. Names are unique per workspace. Caching is default, disabled, or a duration in seconds. Returns the saved datasource.',
-            readOnly: false,
-          },
+          ...(options.isEditor
+            ? [
+                {
+                  action: 'updateDatasource',
+                  description:
+                    'Rename a datasource and/or update its caching policy for all dashboards using it. Pass only the fields to change. Names are unique per workspace. Caching is default, disabled, or a duration in seconds. Returns the saved datasource.',
+                  readOnly: false,
+                } satisfies ToolSpec,
+              ]
+            : []),
           {
             action: 'registerDatasource',
             description:
@@ -437,6 +443,7 @@ export function useWebMcpTools(options: WebMcpOptions) {
     options.canCreate,
     options.canEdit,
     options.canManageDataSources,
+    options.isEditor,
     options.isAdmin,
     options.onToolUse,
     options.onMutation,

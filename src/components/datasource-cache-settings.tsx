@@ -5,14 +5,17 @@ import { DatasourceCacheFields } from './datasource-cache-fields';
 import { Button } from './ui/button';
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from './ui/popover';
 
+// Shows a datasource's query caching. Editors change it in a popover; viewers only read it.
 export function DatasourceCacheSettings({
   dataSourceId,
   initialPolicy,
+  editable,
   onSaved,
   defaultTtlSeconds,
 }: {
   dataSourceId: string;
   initialPolicy: DatasourceCachePolicy;
+  editable: boolean;
   onSaved: () => Promise<void>;
   defaultTtlSeconds: number;
 }) {
@@ -49,6 +52,12 @@ export function DatasourceCacheSettings({
       setBusy(false);
     }
   }
+  if (!editable)
+    return (
+      <p className="text-sm">
+        <span className="text-muted-foreground">Query caching:</span> {label}
+      </p>
+    );
   return (
     <div className="flex items-center gap-1 text-sm">
       <span className="text-muted-foreground">Query caching:</span>

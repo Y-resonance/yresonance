@@ -1,5 +1,15 @@
 import { describe, expect, test } from 'vitest';
-import { callService, expectApiError, seedDataSource, signInToNewWorkspace } from './fixtures';
+import { setDirectory } from './doubles/auth';
+import {
+  callService,
+  createDashboard,
+  expectApiError,
+  newUserId,
+  seedDataSource,
+  signInAsOwner,
+  signInAsUser,
+  signInToNewWorkspace,
+} from './fixtures';
 
 async function listedSources() {
   return (await callService({ action: 'listDataSources' })) as Array<{
@@ -65,6 +75,42 @@ describe('datasource rename', () => {
       status: 400,
       code: 'datasource_update_empty',
     });
+  });
+
+  test('dashboard viewers cannot rename a datasource or change its caching, editors can', async () => {
+    const workspace = await signInToNewWorkspace();
+    const source = await seedDataSource(workspace);
+    const dashboard = await createDashboard('Client report');
+    const [viewer, editor] = [newUserId(), newUserId()];
+    setDirectory([
+      { id: workspace.userId, email: 'owner@example.com', name: 'Owner' },
+      { id: viewer, email: 'client@example.com', name: 'Client' },
+      { id: editor, email: 'manager@example.com', name: 'Manager' },
+    ]);
+    for (const [userEmail, role] of [
+      ['client@example.com', 'viewer'],
+      ['manager@example.com', 'editor'],
+    ] as const)
+      await callService({
+        action: 'shareDashboard',
+        dashboardId: dashboard.id,
+        operation: { kind: 'grant', userEmail, role },
+      });
+
+    signInAsUser(workspace, viewer);
+    expect(await callService({ action: 'bootstrap' })).toMatchObject({ isEditor: false });
+    for (const change of [{ name: 'Renamed' }, { cachePolicy: { mode: 'disabled' } }] as const)
+      await expectApiError(
+        callService({ action: 'updateDatasource', dataSourceId: source.id, ...change }),
+        { status: 403, code: 'datasource_edit_denied' },
+      );
+
+    signInAsUser(workspace, editor);
+    expect(await callService({ action: 'bootstrap' })).toMatchObject({ isEditor: true });
+    await callService({ action: 'updateDatasource', dataSourceId: source.id, name: 'Renamed' });
+
+    signInAsOwner(workspace);
+    expect((await listedSources()).find((row) => row.id === source.id)?.name).toBe('Renamed');
   });
 
   test('another workspace may use the same name', async () => {

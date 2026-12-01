@@ -36,7 +36,11 @@ import {
   libraryMetricApplies,
   seedField,
 } from './datasource-operations.server';
-import { authorizeDashboard, dashboardUsesDataSource } from './dashboard-access.server';
+import {
+  authorizeDashboard,
+  dashboardUsesDataSource,
+  isWorkspaceEditor,
+} from './dashboard-access.server';
 
 export async function listDatasourceProviders() {
   await requireSession();
@@ -69,10 +73,17 @@ export async function listDataSources() {
 }
 
 // Renames a datasource and/or changes its caching policy. Only the given fields change.
+// Viewers cannot do either.
 export async function updateDatasource(
   request: Extract<ApiRequest, { action: 'updateDatasource' }>,
 ) {
   const session = await requireSession();
+  if (!(await isWorkspaceEditor(session)))
+    throw new ApiError(
+      403,
+      'datasource_edit_denied',
+      'Only dashboard editors and admins can rename a datasource or change its caching.',
+    );
   const workspaceId = session.workspace.id;
   const source = await loadDataSource(request.dataSourceId, workspaceId);
   const { name, cachePolicy } = request;

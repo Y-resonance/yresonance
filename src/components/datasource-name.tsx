@@ -4,14 +4,16 @@ import { useApi } from '#/api/query';
 import { Button } from './ui/button';
 
 // Datasource page title that turns into an input for renaming. Enter or blur saves,
-// Escape cancels.
+// Escape cancels. Viewers get the plain title.
 export function DatasourceName({
   dataSourceId,
   name,
+  editable,
   onSaved,
 }: {
   dataSourceId: string;
   name: string;
+  editable: boolean;
   onSaved: () => Promise<void>;
 }) {
   const callApi = useApi();
@@ -49,18 +51,20 @@ export function DatasourceName({
     return (
       <div className="flex items-center gap-1">
         <h1 className="text-3xl font-semibold tracking-tight">{name}</h1>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Rename datasource"
-          className="text-muted-foreground"
-          onClick={() => {
-            closed.current = false;
-            setDraft(name);
-          }}
-        >
-          <PencilIcon />
-        </Button>
+        {editable ? (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Rename datasource"
+            className="text-muted-foreground"
+            onClick={() => {
+              closed.current = false;
+              setDraft(name);
+            }}
+          >
+            <PencilIcon />
+          </Button>
+        ) : null}
       </div>
     );
 

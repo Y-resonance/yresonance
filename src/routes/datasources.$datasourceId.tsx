@@ -143,9 +143,12 @@ function DatasourceContent() {
     action: 'describeDatasource',
     dataSourceId: datasourceId,
   });
-  const bootstrapQuery = useApiQuery<{ isAdmin: boolean }>({ action: 'bootstrap' });
+  const bootstrapQuery = useApiQuery<{ isAdmin: boolean; isEditor: boolean }>({
+    action: 'bootstrap',
+  });
   const description = sourceQuery.data;
   const isAdmin = bootstrapQuery.data?.isAdmin ?? false;
+  const isEditor = bootstrapQuery.data?.isEditor ?? false;
   const error = (sourceQuery.error ?? bootstrapQuery.error)?.message;
   const [search, setSearch] = useState('');
   // The session counter remounts the dialog per opening without swapping its
@@ -166,6 +169,7 @@ function DatasourceContent() {
   usePageTitle(description?.name ?? 'Datasource');
   useWebMcpTools({
     canManageDataSources: Boolean(description),
+    isEditor,
     isAdmin,
     onMutation: refresh,
   });
@@ -206,6 +210,7 @@ function DatasourceContent() {
                   key={description.name}
                   dataSourceId={datasourceId}
                   name={description.name}
+                  editable={isEditor}
                   onSaved={refresh}
                 />
                 <p className="mt-1 font-mono text-xs text-muted-foreground">
@@ -237,6 +242,7 @@ function DatasourceContent() {
               dataSourceId={datasourceId}
               defaultTtlSeconds={description.defaultCacheTtlSeconds}
               initialPolicy={description.cachePolicy ?? { mode: 'default' }}
+              editable={isEditor}
               onSaved={refresh}
             />
             <DataTableSearch

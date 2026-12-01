@@ -96,6 +96,25 @@ export async function visibleDashboardRows(session: SessionContext) {
     );
 }
 
+// Viewers only look at dashboards. Workspace-wide changes, such as renaming a datasource, take an
+// admin or a member who edits at least one dashboard in the workspace.
+export async function isWorkspaceEditor(session: SessionContext) {
+  if (session.isAdmin) return true;
+  const [grant] = await database()
+    .select({ dashboardId: dashboardGrants.dashboardId })
+    .from(dashboardGrants)
+    .innerJoin(dashboards, eq(dashboards.id, dashboardGrants.dashboardId))
+    .where(
+      and(
+        eq(dashboards.workspaceId, session.workspace.id),
+        eq(dashboardGrants.clerkUserId, session.userId),
+        eq(dashboardGrants.role, 'editor'),
+      ),
+    )
+    .limit(1);
+  return Boolean(grant);
+}
+
 export function dashboardUsesDataSource(dashboard: DashboardDocument, dataSourceId: string) {
   return dashboardWidgets(dashboard).some(
     (widget) =>

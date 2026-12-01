@@ -70,6 +70,8 @@ export async function bootstrap() {
     userId: session.userId,
     workspace: { id: session.workspace.id, name: session.workspace.name },
     isAdmin: session.isAdmin,
+    // Same rule as isWorkspaceEditor: the rows already hold the user's dashboard roles.
+    isEditor: session.isAdmin || dashboardRows.some((row) => row.role === 'editor'),
     dashboards: favoritesFirst(
       dashboardRows.map((row) => ({
         ...summary(row),

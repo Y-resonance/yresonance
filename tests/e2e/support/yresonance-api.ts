@@ -249,6 +249,7 @@ export async function mockYresonanceApi(page: Page, options: MockOptions = {}) {
         return ok(route, {
           workspace: { id: 'ws_demo', name: 'Demo workspace' },
           isAdmin: options.isAdmin ?? true,
+          isEditor: (options.isAdmin ?? true) || (options.role ?? 'editor') !== 'viewer',
           dashboards: [
             {
               id: state.dashboard.id,
