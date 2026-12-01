@@ -1013,3 +1013,22 @@ test('the mobile builder canvas uses the dashboard theme', async ({ page }) => {
     .poll(() => card.evaluate((element) => getComputedStyle(element).getPropertyValue('--chart-1')))
     .toMatch(/^oklch\(/);
 });
+
+// A fixed background pins the card's colour mode, which re-applies that mode's chart tokens.
+test('a widget with a fixed background keeps the brand chart palette', async ({ page }) => {
+  test.skip(test.info().project.name !== 'desktop-ui', 'The card styling is the same on mobile.');
+  const state = await mockYresonanceApi(page, { role: 'editor' });
+  state.dashboard.theme = {
+    brandColor: '#7c3aed',
+    chartPalette: 'brand',
+    widgetDefaults: { background: '#ffffff' },
+  };
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('/dashboards/dash_demo');
+
+  const card = page.locator('[data-widget-id="w_spend"] [data-slot="card"]');
+  await expect(card).toHaveAttribute('data-scheme', 'light');
+  await expect
+    .poll(() => card.evaluate((element) => getComputedStyle(element).getPropertyValue('--chart-1')))
+    .toMatch(/^oklch\(/);
+});

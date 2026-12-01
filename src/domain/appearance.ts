@@ -85,9 +85,13 @@ export function widgetBoxStyle(
 /** Props for a widget's card: its box style and the colour mode its background pins. */
 export function widgetBox(theme: DashboardTheme | undefined, appearance: Appearance | undefined) {
   const { background, backgroundOpacity } = resolveAppearance(theme, appearance);
+  const scheme = backgroundScheme(background, theme, backgroundOpacity);
+  const style = widgetBoxStyle(theme, appearance);
   return {
-    style: widgetBoxStyle(theme, appearance),
-    'data-scheme': backgroundScheme(background, theme, backgroundOpacity),
+    // A pinned mode re-applies that mode's default --chart-* tokens, so the brand palette the canvas
+    // sets has to be repeated on the card.
+    style: scheme ? { ...style, ...chartPaletteStyle(theme) } : style,
+    'data-scheme': scheme,
   };
 }
 
@@ -129,15 +133,19 @@ export function dashboardCanvasScheme(theme: DashboardTheme | undefined) {
 
 /** Canvas background and chart palette for the element that holds a dashboard page's widgets. */
 export function dashboardCanvasStyle(theme: DashboardTheme | undefined): CSSProperties {
-  const palette =
-    theme?.chartPalette === 'brand' && theme.brandColor ? brandPalette(theme.brandColor) : [];
   return {
     ...(theme?.canvasBackground
       ? { backgroundColor: cssColor(theme.canvasBackground, theme) }
       : {}),
-    // Charts read --chart-1..8, so overriding them here recolours every series below.
-    ...Object.fromEntries(palette.map((color, index) => [`--chart-${index + 1}`, color])),
+    ...chartPaletteStyle(theme),
   };
+}
+
+// Charts read --chart-1..8, so overriding them on an element recolours every series below it.
+function chartPaletteStyle(theme: DashboardTheme | undefined): CSSProperties {
+  const palette =
+    theme?.chartPalette === 'brand' && theme.brandColor ? brandPalette(theme.brandColor) : [];
+  return Object.fromEntries(palette.map((color, index) => [`--chart-${index + 1}`, color]));
 }
 
 // Golden-angle steps keep neighbouring series far apart on the colour wheel.
