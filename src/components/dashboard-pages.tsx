@@ -268,7 +268,26 @@ export function DashboardPages({
               </Button>
             </DialogFooter>
           ) : (
-            <>
+            // `contents` keeps the dialog's own spacing while Enter in the name field submits.
+            <form
+              className="contents"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (saving || !name.trim()) return;
+                void mutate(
+                  () =>
+                    adding
+                      ? callApi({ action: 'addPage', dashboardId: dashboard.id, name, hidden })
+                      : callApi({
+                          action: 'updatePage',
+                          dashboardId: dashboard.id,
+                          pageId: page!.id,
+                          name,
+                        }),
+                  adding,
+                );
+              }}
+            >
               <FieldGroup>
                 <Field>
                   <FieldLabel htmlFor="page-name">Page name</FieldLabel>
@@ -292,27 +311,11 @@ export function DashboardPages({
                 ) : null}
               </FieldGroup>
               <DialogFooter>
-                <Button
-                  disabled={saving || !name.trim()}
-                  onClick={() =>
-                    void mutate(
-                      () =>
-                        adding
-                          ? callApi({ action: 'addPage', dashboardId: dashboard.id, name, hidden })
-                          : callApi({
-                              action: 'updatePage',
-                              dashboardId: dashboard.id,
-                              pageId: page!.id,
-                              name,
-                            }),
-                      adding,
-                    )
-                  }
-                >
+                <Button type="submit" disabled={saving || !name.trim()}>
                   {saving ? 'Saving...' : adding ? 'Add page' : 'Save'}
                 </Button>
               </DialogFooter>
-            </>
+            </form>
           )}
         </DialogContent>
       </Dialog>

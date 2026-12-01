@@ -60,7 +60,7 @@ test('editors create, rename, reorder, hide, publish, and remove pages through t
   await expect(page.getByRole('tab', { name: 'Overview', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Add page', exact: true }).click();
   await page.getByLabel('Page name').fill('Channels');
-  await page.getByRole('dialog').getByRole('button', { name: 'Add page', exact: true }).click();
+  await page.getByLabel('Page name').press('Enter');
   await expect(page.getByRole('tab', { name: 'Channels', exact: true })).toHaveAttribute(
     'aria-selected',
     'true',
