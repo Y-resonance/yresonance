@@ -284,9 +284,6 @@ function DatasourceContent() {
               </div>
             )}
           />
-          <p className="text-sm text-muted-foreground">
-            Column names come from the database and stay fixed so dashboards keep resolving them.
-          </p>
           {/* Inside the loaded branch so a route change unmounts the dialog
               instead of leaving one datasource's field over another's page. */}
           {dialog.field?.origin === 'raw' ? (
