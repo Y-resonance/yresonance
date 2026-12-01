@@ -5,6 +5,12 @@ const metadata = {
   fields: [
     { id: 'channel', label: 'Channel', semanticType: 'text' as const },
     { id: 'spend', label: 'Spend', semanticType: 'currency' as const },
+    {
+      id: 'spend_usd',
+      label: 'Spend USD',
+      semanticType: 'currency' as const,
+      currency: 'USD' as const,
+    },
   ],
   calculatedFields: [],
   libraryMetrics: [],
@@ -88,5 +94,39 @@ describe('query result columns', () => {
     );
 
     expect(columns.map((column) => column.label)).toEqual(['Channel', 'Month', 'Spend']);
+  });
+
+  it('takes the currency of a currency metric from its field', () => {
+    const columns = queryResultColumns(
+      {
+        type: 'table',
+        title: 'Spend',
+        dataSourceId: 'source',
+        dateRangeFieldId: 'date',
+        dimensions: [{ fieldId: 'channel' }],
+        metrics: [
+          {
+            source: { kind: 'field', fieldId: 'spend_usd', aggregation: 'sum' },
+            dataType: 'currency',
+          },
+          {
+            source: { kind: 'field', fieldId: 'spend_usd', aggregation: 'sum' },
+            dataType: 'number',
+          },
+          {
+            source: { kind: 'expression', expression: 'SUM(spend_usd)', formulaDialect: 'duckdb' },
+            dataType: 'currency',
+          },
+        ],
+        resultLimit: { mode: 'top', amount: 20 },
+      },
+      metadata,
+    );
+
+    expect(columns.slice(1).map((column) => column.currency)).toEqual([
+      'USD',
+      undefined,
+      undefined,
+    ]);
   });
 });

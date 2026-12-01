@@ -5,6 +5,7 @@ import {
   dashboardDocumentSchema,
   dataSourceLocationSchema,
   datasourceCachePolicySchema,
+  currencySchema,
   fieldRoleSchema,
   semanticTypeSchema,
 } from '#/domain/schema';
@@ -93,6 +94,7 @@ function parseQueryMetadata(
     ...field,
     role: fieldRoleSchema.parse(field.role),
     semanticType: semanticTypeSchema.parse(field.semanticType),
+    currency: currencySchema.parse(field.currency),
     sampleValues: Array.isArray(field.sampleValues) ? field.sampleValues : null,
   }));
   const parsedCalculated: CalculatedFieldRecord[] = calculatedRows.map((field) => ({

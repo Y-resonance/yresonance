@@ -1,5 +1,5 @@
 import type { SqlDialect } from '#/query/dialect';
-import type { Aggregation, FieldRole, SemanticType } from '#/domain/schema';
+import type { Aggregation, Currency, FieldRole, SemanticType } from '#/domain/schema';
 
 export interface DatasourceDescription {
   id: string;
@@ -13,6 +13,7 @@ export interface DatasourceDescription {
     label: string;
     role: FieldRole;
     semanticType: SemanticType;
+    currency?: Currency;
     defaultAggregation: Aggregation | null;
     description: string | null;
     castTo?: string | null;
@@ -53,6 +54,8 @@ export interface DatasourceFieldRow {
   label: string;
   role: FieldRole;
   semanticType: SemanticType;
+  /** Raw fields only; calculated fields and library metrics show currency in EUR. */
+  currency?: Currency;
   defaultAggregation: Aggregation | null;
   description: string;
   expression: string;
@@ -85,6 +88,7 @@ export function datasourceFieldRows(description: DatasourceDescription): Datasou
       label: field.label,
       role: field.role,
       semanticType: field.semanticType,
+      currency: field.currency,
       defaultAggregation: field.defaultAggregation,
       description: field.description ?? '',
       expression: '',

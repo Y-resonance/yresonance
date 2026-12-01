@@ -21,6 +21,8 @@ export const timezoneSchema = z
 
 export const fieldRoleSchema = z.enum(['dimension', 'metric']);
 export const semanticTypeSchema = z.enum(['currency', 'count', 'ratio', 'text', 'date', 'id']);
+// ISO 4217 code a currency field is shown in. Fields default to EUR.
+export const currencySchema = z.enum(['EUR', 'USD']);
 export const aggregationSchema = z.enum([
   'sum',
   'average',
@@ -559,6 +561,7 @@ export type DrillPath = z.infer<typeof drillPathSchema>;
 export type DateRange = z.infer<typeof dateRangeSchema>;
 export type FieldRole = z.infer<typeof fieldRoleSchema>;
 export type SemanticType = z.infer<typeof semanticTypeSchema>;
+export type Currency = z.infer<typeof currencySchema>;
 export type Aggregation = z.infer<typeof aggregationSchema>;
 export type DataSourceLocation = z.infer<typeof dataSourceLocationSchema>;
 export type TextStyle = z.infer<typeof textStyleSchema>;

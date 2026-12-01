@@ -13,6 +13,7 @@ import {
   fieldRoleSchema,
   gridPlacementSchema,
   semanticTypeSchema,
+  currencySchema,
   timezoneSchema,
   widgetDefinitionSchema,
 } from '#/domain/schema';
@@ -247,6 +248,7 @@ export const apiRequestSchema = z.discriminatedUnion('action', [
       label: z.string().min(1).optional(),
       role: fieldRoleSchema.optional(),
       semanticType: semanticTypeSchema.optional(),
+      currency: currencySchema.optional(),
       defaultAggregation: aggregationSchema.nullable().optional(),
       description: z.string().nullable().optional(),
       hidden: z.boolean().optional(),

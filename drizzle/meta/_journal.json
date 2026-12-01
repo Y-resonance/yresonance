@@ -29,6 +29,13 @@
       "when": 1796115942896,
       "tag": "0003_dashboard_favorites",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796116532903,
+      "tag": "0004_field_currency",
+      "breakpoints": true
     }
   ]
 }

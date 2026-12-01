@@ -156,6 +156,7 @@ export const fields = pgTable(
     label: text().notNull(),
     role: text().notNull(),
     semanticType: text('semantic_type').notNull(),
+    currency: text().notNull().default('EUR'),
     defaultAggregation: text('default_aggregation'),
     description: text(),
     hidden: boolean().notNull().default(false),

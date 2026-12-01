@@ -384,7 +384,7 @@ export function useWebMcpTools(options: WebMcpOptions) {
                 {
                   action: 'updateFieldMetadata',
                   description:
-                    'Update field semantics, label, canonical name, visibility, description, default aggregation, or cast override.',
+                    'Update field semantics, currency (EUR or USD), label, canonical name, visibility, description, default aggregation, or cast override.',
                   readOnly: false,
                 },
                 {

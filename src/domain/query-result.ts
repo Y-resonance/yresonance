@@ -1,9 +1,10 @@
-import type { SemanticType, WidgetDefinition, WidgetMetric } from './schema';
+import type { Currency, SemanticType, WidgetDefinition, WidgetMetric } from './schema';
 
 interface NamedField {
   id: string;
   label: string;
   semanticType: SemanticType;
+  currency?: Currency;
 }
 
 interface NamedLibraryMetric {
@@ -22,6 +23,8 @@ export interface QueryResultColumn {
   label: string;
   kind: 'dimension' | 'metric';
   dataType: SemanticType | 'number' | 'percent' | 'duration';
+  /** Set for currency metrics read straight from a field; formatting falls back to EUR. */
+  currency?: Currency;
   radix?: number;
   conditionalFormat?: Array<
     | {
@@ -57,6 +60,7 @@ export function queryResultColumns(
     label: metric.userDefinedName ?? metricSourceName(metric.source, metadata),
     kind: 'metric' as const,
     dataType: metric.dataType,
+    ...metricCurrency(metric, metadata),
     ...(metric.displayFormat?.radix === undefined ? {} : { radix: metric.displayFormat.radix }),
     ...(metric.conditionalFormat ? { conditionalFormat: metric.conditionalFormat } : {}),
     ...(metric.colorScale ? { colorScale: metric.colorScale } : {}),
@@ -88,6 +92,13 @@ function widgetMetrics(definition: WidgetDefinition) {
   return definition.type === 'line' || definition.type === 'combo' || definition.type === 'table'
     ? definition.metrics
     : [];
+}
+
+// The currency belongs to the field, so changing it on the datasource updates every widget at once.
+function metricCurrency(metric: WidgetMetric, metadata: QueryResultMetadata) {
+  if (metric.dataType !== 'currency' || metric.source.kind !== 'field') return {};
+  const currency = fieldById(metric.source.fieldId, metadata).currency;
+  return currency ? { currency } : {};
 }
 
 function fieldById(fieldId: string, metadata: QueryResultMetadata) {

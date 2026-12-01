@@ -1640,7 +1640,7 @@ export function formatValue(value: unknown, column: QueryResultColumn) {
   if (column.dataType === 'currency')
     return new Intl.NumberFormat(undefined, {
       style: 'currency',
-      currency: 'EUR',
+      currency: column.currency ?? 'EUR',
       maximumFractionDigits: radix,
       minimumFractionDigits: radix,
     }).format(number);
