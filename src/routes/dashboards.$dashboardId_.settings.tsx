@@ -24,7 +24,7 @@ export const Route = createFileRoute('/dashboards/$dashboardId_/settings')({
   head: () => ({
     meta: [
       { title: pageTitle('Dashboard settings') },
-      { name: 'description', content: `Set the theme of a ${appName} dashboard.` },
+      { name: 'description', content: `Set the theme of a dashboard in ${appName}.` },
     ],
   }),
 });

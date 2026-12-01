@@ -11,7 +11,7 @@ export const Route = createFileRoute('/sign-up/$')({
       { title: pageTitle('Sign up') },
       {
         name: 'description',
-        content: `Create a ${appName} account to build and share client reporting dashboards.`,
+        content: `Create your ${appName} account to build and share client reporting dashboards.`,
       },
     ],
   }),
