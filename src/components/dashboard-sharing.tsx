@@ -17,6 +17,7 @@ import { Separator } from '#/components/ui/separator';
 import { Tooltip, TooltipContent, TooltipTrigger } from '#/components/ui/tooltip';
 import { sharedUserLabel } from '#/domain/sharing';
 import type { DashboardCollaborator } from '#/domain/sharing';
+import { appName } from '#/lib/app-name';
 import { DashboardCollaborators, CollaboratorAvatar } from '#/components/dashboard-collaborators';
 
 export interface SharingState {
@@ -121,7 +122,7 @@ export function DashboardSharing({
           <DialogDescription>
             {linksOnly
               ? 'Anyone with a link can view this dashboard.'
-              : 'Links are read-only. User grants require a yresonance account.'}
+              : `Links are read-only. User grants require a ${appName} account.`}
           </DialogDescription>
         </DialogHeader>
         <DashboardCollaborators users={sharing.grants} />

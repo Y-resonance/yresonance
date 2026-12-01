@@ -7,6 +7,7 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from '#/components/ui
 import { Input } from '#/components/ui/input';
 import { Separator } from '#/components/ui/separator';
 import { browserAnalytics } from '#/analytics/browser';
+import { appName } from '#/lib/app-name';
 
 type PendingAction =
   | { kind: 'invitation'; id: string }
@@ -58,7 +59,7 @@ export function ClerkWorkspaceSetup({ fallback }: { fallback: ReactNode }) {
     } catch (error) {
       browserAnalytics()?.capture('workspace_action', { action: action.kind, result: 'error' });
       setActionError(
-        error instanceof Error ? error.message : 'yresonance could not update the workspace.',
+        error instanceof Error ? error.message : `${appName} could not update the workspace.`,
       );
       setPendingAction(undefined);
     }

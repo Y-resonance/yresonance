@@ -1,5 +1,6 @@
 import { Alert, AlertDescription, AlertTitle } from '#/components/ui/alert';
 import { Skeleton } from '#/components/ui/skeleton';
+import { appName } from '#/lib/app-name';
 
 export function LoadingState() {
   return (
@@ -14,7 +15,7 @@ export function LoadingState() {
 export function ErrorState({ error }: { error: string }) {
   return (
     <Alert variant="destructive">
-      <AlertTitle>Could not load yresonance</AlertTitle>
+      <AlertTitle>Could not load {appName}</AlertTitle>
       <AlertDescription>{error}</AlertDescription>
     </Alert>
   );

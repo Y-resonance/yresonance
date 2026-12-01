@@ -15,6 +15,7 @@ import {
   SheetTrigger,
 } from '#/components/ui/sheet';
 import { WorkspaceGate } from '#/components/workspace-gate';
+import { appName } from '#/lib/app-name';
 import { GlobalSearch } from '#/components/global-search';
 import { UserMenu } from '#/components/user-menu';
 
@@ -51,7 +52,7 @@ export function AppShell({
             <MobileNavigation />
           </SignedIn>
           <Link className="font-semibold tracking-tight" to="/">
-            yresonance
+            {appName}
           </Link>
           {/* Links collapse into the sheet below sm so the bar still fits a 320 px screen. */}
           <nav

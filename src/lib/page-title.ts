@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
+import { appName } from '#/lib/app-name';
 
 export function pageTitle(page?: string) {
-  return page ? `${page} | yresonance` : 'yresonance';
+  return page ? `${page} | ${appName}` : appName;
 }
 
 // Detail page names arrive through the existing client-side requests, after
