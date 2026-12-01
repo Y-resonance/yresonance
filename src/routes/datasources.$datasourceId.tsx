@@ -4,6 +4,7 @@ import { ArrowLeftIcon, PlusIcon } from 'lucide-react';
 import { useCallback, useMemo, useState, type FormEvent } from 'react';
 import { useApi, useApiQuery } from '#/api/query';
 import { DatasourceCacheSettings } from '#/components/datasource-cache-settings';
+import { DatasourceName } from '#/components/datasource-name';
 import { DatasourceConnectionFields } from '#/components/datasource-connection-fields';
 import { AppShell } from '#/components/app-shell';
 import { CalculatedFieldDialog } from '#/components/calculated-field-dialog';
@@ -53,7 +54,7 @@ export const Route = createFileRoute('/datasources/$datasourceId')({
       {
         name: 'description',
         content:
-          'Manage datasource fields, labels, calculated fields and query caching in yresonance.',
+          'Rename datasources and manage their fields, labels, calculated fields and query caching in yresonance.',
       },
     ],
   }),
@@ -191,8 +192,13 @@ function DatasourceContent() {
               Datasources
             </Button>
             <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
-              <div>
-                <h1 className="text-3xl font-semibold tracking-tight">{description.name}</h1>
+              <div className="min-w-0 grow basis-80">
+                <DatasourceName
+                  key={description.name}
+                  dataSourceId={datasourceId}
+                  name={description.name}
+                  onSaved={refresh}
+                />
                 <p className="mt-1 font-mono text-xs text-muted-foreground">
                   {description.location.kind === 'bigquery'
                     ? `BigQuery · ${description.location.project}.${description.location.dataset}.${description.location.table}`

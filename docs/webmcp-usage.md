@@ -76,7 +76,9 @@ URL and opens in a new tab. `alt` is required with an `assetId`. Without an `ass
 placeholder that editors fill in later and viewers do not see.
 
 `registerDatasource` accepts an optional `cachePolicy`; `updateDatasource` changes it for an
-existing datasource. Policies are `default`, `disabled`, or `duration` with `ttlSeconds` from
+existing datasource. `updateDatasource` also accepts `name` to rename a datasource; names are unique
+per workspace and a taken name returns `datasource_name_taken`. Pass only the fields to change.
+Policies are `default`, `disabled`, or `duration` with `ttlSeconds` from
 1 to 86400. `queryWidget` accepts `refresh: true` to bypass and replace a cached result, including
 on shared links. Expiry alone does not request data or refresh an open dashboard.
 

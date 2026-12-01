@@ -68,21 +68,42 @@ export async function listDataSources() {
   return sourceRows.map((row) => ({ ...row, fieldCount: totals.get(row.id) ?? 0 }));
 }
 
+// Renames a datasource and/or changes its caching policy. Only the given fields change.
 export async function updateDatasource(
   request: Extract<ApiRequest, { action: 'updateDatasource' }>,
 ) {
   const session = await requireSession();
-  const source = await loadDataSource(request.dataSourceId, session.workspace.id);
-  await database()
+  const workspaceId = session.workspace.id;
+  const source = await loadDataSource(request.dataSourceId, workspaceId);
+  const { name, cachePolicy } = request;
+  const db = database();
+  const renamed = name !== undefined && name !== source.name;
+  if (renamed) {
+    const [taken] = await db
+      .select({ id: dataSources.id })
+      .from(dataSources)
+      .where(and(eq(dataSources.workspaceId, workspaceId), eq(dataSources.name, name)))
+      .limit(1);
+    if (taken)
+      throw new ApiError(
+        409,
+        'datasource_name_taken',
+        `A datasource named "${name}" already exists.`,
+      );
+  }
+  await db
     .update(dataSources)
-    .set({ cachePolicy: request.cachePolicy, updatedAt: new Date().toISOString() })
-    .where(and(eq(dataSources.id, source.id), eq(dataSources.workspaceId, session.workspace.id)));
-  console.info('yresonance.datasource_cache_policy', {
-    datasourceId: source.id,
-    workspaceId: session.workspace.id,
-    cachePolicy: request.cachePolicy,
-  });
-  return { ...source, cachePolicy: request.cachePolicy };
+    .set({ name, cachePolicy, updatedAt: new Date().toISOString() })
+    .where(and(eq(dataSources.id, source.id), eq(dataSources.workspaceId, workspaceId)));
+  if (renamed)
+    console.info('yresonance.datasource_rename', { datasourceId: source.id, workspaceId });
+  if (cachePolicy)
+    console.info('yresonance.datasource_cache_policy', {
+      datasourceId: source.id,
+      workspaceId,
+      cachePolicy,
+    });
+  return { ...source, name: name ?? source.name, cachePolicy: cachePolicy ?? source.cachePolicy };
 }
 
 export async function describeDatasource(

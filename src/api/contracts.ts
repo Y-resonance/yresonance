@@ -229,7 +229,8 @@ export const apiRequestSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('updateDatasource'),
     dataSourceId: z.string().min(1),
-    cachePolicy: datasourceCachePolicySchema,
+    name: z.string().trim().min(1).optional(),
+    cachePolicy: datasourceCachePolicySchema.optional(),
   }),
   z.object({
     action: z.literal('updateFieldMetadata'),

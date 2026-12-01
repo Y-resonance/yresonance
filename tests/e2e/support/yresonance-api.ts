@@ -300,7 +300,8 @@ export async function mockYresonanceApi(page: Page, options: MockOptions = {}) {
       case 'describeDatasource':
         return ok(route, state.source);
       case 'updateDatasource':
-        state.source.cachePolicy = request.cachePolicy!;
+        if (request.name) state.source.name = request.name;
+        if (request.cachePolicy) state.source.cachePolicy = request.cachePolicy;
         return ok(route, state.source);
       case 'getSharedDashboard':
         return ok(route, { dashboard: state.dashboard });

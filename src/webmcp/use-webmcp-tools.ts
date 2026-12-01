@@ -342,7 +342,7 @@ export function useWebMcpTools(options: WebMcpOptions) {
           {
             action: 'updateDatasource',
             description:
-              'Update a datasource caching policy for all dashboards using it. Choose default, disabled, or a duration in seconds. Returns the saved datasource.',
+              'Rename a datasource and/or update its caching policy for all dashboards using it. Pass only the fields to change. Names are unique per workspace. Caching is default, disabled, or a duration in seconds. Returns the saved datasource.',
             readOnly: false,
           },
           {
