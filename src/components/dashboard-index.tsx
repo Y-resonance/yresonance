@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { PlusIcon, StarIcon } from 'lucide-react';
-import { useCallback, useState, type FormEvent } from 'react';
+import { useCallback, useRef, useState, type FormEvent } from 'react';
 import { useApi, useApiQuery } from '#/api/query';
 import { DashboardOverviewActions } from '#/components/dashboard-overview-actions';
 import { DashboardCollaborators } from '#/components/dashboard-collaborators';
@@ -70,7 +70,10 @@ export default function DashboardIndex() {
     await refetch();
   }, [refetch]);
   useWebMcpTools({ canCreate: Boolean(data), isAdmin: data?.isAdmin, onMutation: refresh });
-  // Optimistic: the row moves at once; a failed save reloads the stored state.
+  // Saves run one after another so the stored star always matches the last click.
+  const favoriteSaves = useRef<Promise<unknown>>(Promise.resolve());
+  // Optimistic: the row moves at once. Each successful save reloads the list (useApi invalidates
+  // it), which puts an unstarred row back in place; a failed save reloads the stored state.
   async function toggleFavorite(dashboardId: string, favorite: boolean) {
     await cancel();
     setData(
@@ -84,8 +87,12 @@ export default function DashboardIndex() {
             .sort((a, b) => Number(b.favorite) - Number(a.favorite)),
         },
     );
+    const save = favoriteSaves.current.then(() =>
+      callApi({ action: 'setDashboardFavorite', dashboardId, favorite }),
+    );
+    favoriteSaves.current = save.catch(() => undefined);
     try {
-      await callApi({ action: 'setDashboardFavorite', dashboardId, favorite });
+      await save;
     } catch {
       await refresh();
     }

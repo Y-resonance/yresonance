@@ -51,7 +51,7 @@ export function AppShell({
           <SignedIn>
             <MobileNavigation />
           </SignedIn>
-          <Link className="font-semibold tracking-tight" to="/">
+          <Link className="min-w-0 truncate font-semibold tracking-tight" to="/">
             {appName}
           </Link>
           {/* Links collapse into the sheet below sm so the bar still fits a 320 px screen. */}

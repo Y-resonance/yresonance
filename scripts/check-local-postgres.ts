@@ -24,7 +24,8 @@ try {
 
 function nextStep(hostname: string) {
   const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(hostname);
-  if (isLocal && !dockerIsRunning()) {
+  if (!isLocal) return `Check that the database at ${hostname} is reachable, then retry.`;
+  if (!dockerIsRunning()) {
     return 'Docker is not running. Start Docker Desktop, then run docker compose up -d && bun run db:migrate:local.';
   }
   return 'Run docker compose up -d, then bun run db:migrate:local.';

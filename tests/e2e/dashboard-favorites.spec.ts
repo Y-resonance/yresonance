@@ -52,4 +52,11 @@ test('starring a dashboard moves it to the top and saves it for the user', async
     await page.screenshot({
       path: `${process.env.EVIDENCE_DIR}/favorites-${test.info().project.name}.png`,
     });
+
+  // Unstarring puts Beta back where it was, as a reload would. Moving the pointer away closes the
+  // star's tooltip, which stays open over the row that moved.
+  await page.mouse.move(0, 0);
+  await page.getByRole('row', { name: /Beta/ }).getByRole('button', { name: 'Unstar' }).click();
+  await expect(names).toHaveText(['Alpha', 'Beta']);
+  expect(saved).toHaveLength(2);
 });

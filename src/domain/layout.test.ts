@@ -197,6 +197,15 @@ describe('dashboard layout', () => {
       expect(ys(pushDownBelow(widgets, 'grown', before))).toEqual(ys(widgets));
     });
 
+    it('keeps widgets that were already stacked together while the cascade moves them', () => {
+      const widgets = [at('grown', 0, 0, 6, 5), at('front', 0, 3, 6, 2), at('behind', 0, 4, 6, 2)];
+      expect(ys(pushDownBelow(widgets, 'grown', { x: 0, y: 0, width: 6, height: 3 }))).toEqual({
+        grown: 0,
+        front: 5,
+        behind: 5,
+      });
+    });
+
     it('moves nothing when the widget shrinks', () => {
       const widgets = [at('shrunk', 0, 0, 6, 2), at('below', 0, 4, 6, 2)];
       const result = pushDownBelow(widgets, 'shrunk', { x: 0, y: 0, width: 6, height: 4 });

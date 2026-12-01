@@ -228,6 +228,8 @@ export function pushDownBelow<T extends { id: string; layout: DashboardWidget['l
   previous: DashboardWidget['layout'],
 ) {
   const placements = new Map(widgets.map((widget) => [widget.id, widget.layout]));
+  // Overlap checks use the layout before the resize, so a cascade never separates a stacked pair.
+  const original = new Map(placements).set(resizedId, previous);
   const pushers = [{ id: resizedId, before: previous }];
   for (let pusher = pushers.shift(); pusher; pusher = pushers.shift()) {
     const after = placements.get(pusher.id)!;
@@ -236,7 +238,7 @@ export function pushDownBelow<T extends { id: string; layout: DashboardWidget['l
         id === pusher.id ||
         id === resizedId ||
         placement.y < pusher.before.y + pusher.before.height ||
-        placementsOverlap(placement, pusher.before) ||
+        placementsOverlap(original.get(id)!, original.get(pusher.id)!) ||
         !placementsOverlap(placement, after)
       )
         continue;

@@ -122,7 +122,7 @@ export function DashboardSharing({
           <DialogDescription>
             {linksOnly
               ? 'Anyone with a link can view this dashboard.'
-              : `Links are read-only. User grants require a ${appName} account.`}
+              : `Links are read-only. User grants require an account on ${appName}.`}
           </DialogDescription>
         </DialogHeader>
         <DashboardCollaborators users={sharing.grants} />
