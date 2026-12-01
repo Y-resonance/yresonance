@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   appendPlacement,
   checkPlacement,
+  clampGroupOffset,
   defaultCanvasRows,
   insertRow,
   isRowEmpty,
@@ -201,5 +202,14 @@ describe('dashboard layout', () => {
       const result = pushDownBelow(widgets, 'shrunk', { x: 0, y: 0, width: 6, height: 4 });
       expect(result).toEqual(widgets);
     });
+  });
+
+  it('stops a selected group at the edge its outermost widget reaches first', () => {
+    const group = [
+      { x: 1, y: 2, width: 4, height: 2 },
+      { x: 6, y: 5, width: 4, height: 2 },
+    ];
+    expect(clampGroupOffset(group, -3, -4)).toEqual({ dx: -1, dy: -2 });
+    expect(clampGroupOffset(group, 5, 3)).toEqual({ dx: 2, dy: 3 });
   });
 });

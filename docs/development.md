@@ -187,6 +187,8 @@ preserves asset cache headers. See [PostHog's proxy reference](https://posthog.c
 - `dashboard_scheme_pinned` records a dashboard page view whose fixed canvas or widget backgrounds
   pin a colour mode: `canvas_scheme` (`light`, `dark`, or `follow`), `viewer_scheme`,
   `pinned_widget_count`, `shared`, and `dashboard_id`.
+- `widget_selection_action` records builder actions on selected widgets: `drag` and `remove` for
+  two or more, and every arrow-key `nudge`, with `widget_count`.
 - `workspace_action` records onboarding actions and their outcomes. `account_menu_action` records
   `manage_account` and `sign_out` from the user menu.
 - Auth provider user IDs identify signed-in visitors. Logout and account switches reset the browser identity.

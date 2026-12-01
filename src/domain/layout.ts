@@ -175,6 +175,22 @@ export function validateLayoutUpdate(
   return { ok: true };
 }
 
+/**
+ * Shrinks an offset for a group of selected widgets so none of them leaves the grid's left, right,
+ * or top edge. The group moves as one block, so a member at the edge stops all of them.
+ */
+export function clampGroupOffset(
+  placements: DashboardWidget['layout'][],
+  dx: number,
+  dy: number,
+  columns = 12,
+) {
+  const left = Math.min(...placements.map((placement) => placement.x));
+  const right = Math.max(...placements.map((placement) => placement.x + placement.width));
+  const top = Math.min(...placements.map((placement) => placement.y));
+  return { dx: Math.min(Math.max(dx, -left), columns - right), dy: Math.max(dy, -top) };
+}
+
 /** Moves one widget to the top (`front`) or bottom (`back`) of the paint order. */
 export function restack<T extends { id: string }>(
   widgets: T[],

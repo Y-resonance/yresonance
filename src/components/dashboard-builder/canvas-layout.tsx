@@ -9,13 +9,15 @@ import {
   type Dispatch,
   type SetStateAction,
   type RefObject,
+  type MouseEvent as ReactMouseEvent,
 } from 'react';
-import GridLayout, { useContainerWidth, type LayoutItem } from 'react-grid-layout';
+import GridLayout, { useContainerWidth, type Compactor, type LayoutItem } from 'react-grid-layout';
 import { noOverlapCompactor } from 'react-grid-layout/core';
 import { GridBackground } from 'react-grid-layout/extras';
 import { DashboardWidgetView } from '#/components/dashboard-view';
 import type { ControlState, DashboardTheme } from '#/domain/schema';
-import { isRowEmpty, pushDownBelow, rowInsertionCuts } from '#/domain/layout';
+import { clampGroupOffset, isRowEmpty, pushDownBelow, rowInsertionCuts } from '#/domain/layout';
+import { browserAnalytics } from '#/analytics/browser';
 import { widgetLabel } from '#/domain/widget-label';
 import { dashboardCanvasScheme, dashboardCanvasStyle, widgetBoxStyle } from '#/domain/appearance';
 import { cn } from '#/lib/utils';
@@ -61,6 +63,14 @@ function widgetFrame(theme: DashboardTheme | undefined, widget: DashboardWidget)
       backgroundColor: dashboardCanvasStyle(theme).backgroundColor ?? 'var(--background)',
     },
   };
+}
+
+/** Shift, Cmd or Ctrl adds a widget to the selection, or takes it out again. */
+export function toggledSelection(selectedIds: string[], widgetId: string, event: MouseEvent) {
+  if (!(event.shiftKey || event.metaKey || event.ctrlKey)) return [widgetId];
+  return selectedIds.includes(widgetId)
+    ? selectedIds.filter((id) => id !== widgetId)
+    : [...selectedIds, widgetId];
 }
 
 export function layoutFor(widgets: DashboardWidget[]): Layout {
@@ -163,10 +173,10 @@ export function BuilderCanvas({
   dashboard,
   desktop,
   saving,
-  selectedId,
-  setSelectedId,
+  selectedIds,
+  setSelectedIds,
   setMobileOpen,
-  setRemoveTarget,
+  setRemoveTargets,
   pendingWidgets,
   pendingAddition,
   controlState,
@@ -181,10 +191,10 @@ export function BuilderCanvas({
   dashboard: DashboardCanvas;
   desktop: boolean | undefined;
   saving: boolean;
-  selectedId: string | undefined;
-  setSelectedId: Dispatch<SetStateAction<string | undefined>>;
+  selectedIds: string[];
+  setSelectedIds: Dispatch<SetStateAction<string[]>>;
   setMobileOpen: Dispatch<SetStateAction<boolean>>;
-  setRemoveTarget: Dispatch<SetStateAction<DashboardWidget | undefined>>;
+  setRemoveTargets: Dispatch<SetStateAction<DashboardWidget[]>>;
   pendingWidgets: Record<string, number>;
   pendingAddition?: PendingCanvasWidget;
   controlState: ControlState;
@@ -201,6 +211,42 @@ export function BuilderCanvas({
   // lands on the canvas background and must not be read as a deselect.
   const gridGestureRef = useRef(false);
   const { width, containerRef, mounted } = useContainerWidth({ measureBeforeMount: true });
+  // Set while one widget of a multi-selection is dragged. The grid only moves the dragged widget,
+  // and it ignores layout props mid-drag, so the compactor it runs on every drag step moves the
+  // rest of the selection by the same offset. The saved layout then holds the whole group.
+  const groupDragRef = useRef<{ id: string; origins: Map<string, DashboardWidget['layout']> }>(
+    undefined,
+  );
+  function selectFromClick(widgetId: string, event: ReactMouseEvent) {
+    // Keeps the canvas background click from deselecting again, and the frame from handling a
+    // click on its drag handle a second time.
+    event.stopPropagation();
+    // The click that ends a drag or resize keeps a selection the widget already belongs to.
+    if (gridGestureRef.current && selectedIds.includes(widgetId)) return;
+    setSelectedIds((current) => toggledSelection(current, widgetId, event.nativeEvent));
+  }
+  const compactor = useMemo<Compactor>(
+    () => ({
+      ...noOverlapCompactor,
+      compact(layout, cols) {
+        const drag = groupDragRef.current;
+        const dragged = layout.find((item) => item.i === drag?.id);
+        const origin = drag?.origins.get(drag.id);
+        if (!drag || !dragged || !origin) return noOverlapCompactor.compact(layout, cols);
+        const offset = clampGroupOffset(
+          [...drag.origins.values()],
+          dragged.x - origin.x,
+          dragged.y - origin.y,
+          cols,
+        );
+        return layout.map((item) => {
+          const start = drag.origins.get(item.i);
+          return start ? { ...item, x: start.x + offset.dx, y: start.y + offset.dy } : item;
+        });
+      },
+    }),
+    [],
+  );
   const layout = useMemo<Layout>(
     () => [
       ...dashboard.widgets.map((widget) => {
@@ -260,7 +306,7 @@ export function BuilderCanvas({
               gridGestureRef.current = false;
               return;
             }
-            setSelectedId(undefined);
+            setSelectedIds([]);
           }}
         >
           {mounted ? (
@@ -305,7 +351,7 @@ export function BuilderCanvas({
                 // Widgets stay where they are dropped and may overlap; children render in stored
                 // order, so later widgets paint on top. Resizing pushes covered widgets down
                 // once the gesture ends.
-                compactor={noOverlapCompactor}
+                compactor={compactor}
                 gridConfig={DASHBOARD_GRID}
                 dragConfig={{ enabled: !saving, handle: '.widget-drag-handle', threshold: 8 }}
                 resizeConfig={{
@@ -325,13 +371,34 @@ export function BuilderCanvas({
                   const entry = catalog.find((item) => item.type === draggedType.current);
                   return entry ? { w: entry.size.width, h: entry.size.height } : false;
                 }}
-                onDragStart={() => {
+                onDragStart={(current, item) => {
                   gridGestureRef.current = true;
+                  if (!item || selectedIds.length < 2 || !selectedIds.includes(item.i)) return;
+                  groupDragRef.current = {
+                    id: item.i,
+                    origins: new Map(
+                      current
+                        .filter((entry) => selectedIds.includes(entry.i))
+                        .map((entry) => [
+                          entry.i,
+                          { x: entry.x, y: entry.y, width: entry.w, height: entry.h },
+                        ]),
+                    ),
+                  };
                 }}
                 onResizeStart={() => {
                   gridGestureRef.current = true;
                 }}
-                onDragStop={(next) => void saveLayout(next)}
+                onDragStop={(next) => {
+                  const group = groupDragRef.current;
+                  groupDragRef.current = undefined;
+                  if (group)
+                    browserAnalytics()?.capture('widget_selection_action', {
+                      action: 'drag',
+                      widget_count: group.origins.size,
+                    });
+                  void saveLayout(next);
+                }}
                 onResizeStop={(next, before) => {
                   setChartRevision((value) => value + 1);
                   void saveLayout(before ? pushDownGridItems(next, before) : next);
@@ -344,14 +411,10 @@ export function BuilderCanvas({
                     className={cn(
                       'group overflow-hidden rounded-xl focus-within:ring-2 focus-within:ring-ring',
                       frames.get(widget.id)?.className,
-                      selectedId === widget.id && 'ring-2 ring-primary',
+                      selectedIds.includes(widget.id) && 'ring-2 ring-primary',
                     )}
                     style={frames.get(widget.id)?.style}
-                    onClick={(event) => {
-                      // Keeps the canvas background click from deselecting again.
-                      event.stopPropagation();
-                      setSelectedId(widget.id);
-                    }}
+                    onClick={(event) => selectFromClick(widget.id, event)}
                   >
                     {/* Pointer users drag it; Enter selects the widget for the settings form. */}
                     <Button
@@ -359,7 +422,7 @@ export function BuilderCanvas({
                       variant="ghost"
                       size="icon-sm"
                       aria-label={`Edit ${widgetLabel(widget)}`}
-                      onClick={() => setSelectedId(widget.id)}
+                      onClick={(event) => selectFromClick(widget.id, event)}
                     >
                       <GripVerticalIcon />
                     </Button>
@@ -370,7 +433,7 @@ export function BuilderCanvas({
                       aria-label={`Remove ${widgetLabel(widget)}`}
                       onClick={(event) => {
                         event.stopPropagation();
-                        setRemoveTarget(widget);
+                        setRemoveTargets([widget]);
                       }}
                     >
                       <Trash2Icon />
@@ -429,7 +492,7 @@ export function BuilderCanvas({
                     size="sm"
                     aria-label={`Edit ${widgetLabel(widget)}`}
                     onClick={() => {
-                      setSelectedId(widget.id);
+                      setSelectedIds([widget.id]);
                       setMobileOpen(true);
                     }}
                   >
@@ -439,7 +502,7 @@ export function BuilderCanvas({
                     variant="outline"
                     size="icon-sm"
                     aria-label={`Remove ${widgetLabel(widget)}`}
-                    onClick={() => setRemoveTarget(widget)}
+                    onClick={() => setRemoveTargets([widget])}
                   >
                     <Trash2Icon />
                   </Button>

@@ -161,7 +161,9 @@ explain. Update it when a decision changes, not when an implementation detail do
 - Widgets may overlap, so editors can layer a text widget behind a group of charts. Paint order is
   the order of `page.widgets`: later widgets sit on top. Overlap is allowed for every widget type,
   and a widget underneath is a pure background; moving it does not move the widgets on top.
-  Grouping is a separate topic. The stacked phone layout keeps reading order (top to bottom, left
+  Shift, Cmd or Ctrl clicks select several widgets, which then drag, nudge with the arrow keys, and
+  delete together. The selection is not stored, so there are no saved groups; agents move several
+  widgets with one `updateLayout`. The stacked phone layout keeps reading order (top to bottom, left
   to right) and ignores overlap.
 - Resizing a widget pushes the widgets below it that it now covers further down, and those push
   the ones under them. Overlaps that existed before the resize stay, and widgets above or beside it

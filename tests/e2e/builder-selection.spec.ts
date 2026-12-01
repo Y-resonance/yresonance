@@ -81,6 +81,58 @@ test('finishing a widget drag keeps the widget selected', async ({ page }) => {
   await expect(settings.getByRole('heading', { name: 'Media spend' })).toBeVisible();
 });
 
+test('shift-clicked widgets move together by drag and arrow keys', async ({ page }) => {
+  const state = await mockYresonanceApi(page, { role: 'editor' });
+  await page.goto('/dashboards/dash_demo');
+  await expect(page.getByRole('status', { name: 'Changes saved' })).toBeVisible();
+  const placement = (id: string) =>
+    state.dashboard.pages[0].widgets.find((widget) => widget.id === id)?.layout;
+
+  await page.getByRole('button', { name: 'Edit Media spend' }).click();
+  await page.getByRole('button', { name: 'Edit Campaigns' }).click({ modifiers: ['Shift'] });
+  const settings = page.getByRole('complementary');
+  await expect(settings.getByRole('heading', { name: '2 widgets selected' })).toBeVisible();
+
+  // Dragging one of them carries the other along by the same rows.
+  const card = page.locator('.react-grid-item').filter({ hasText: 'Media spend' });
+  await card.hover();
+  const box = (await card.locator('.widget-drag-handle').boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + 200, { steps: 12 });
+  await page.mouse.up();
+  await expect.poll(() => placement('w_spend')?.y).toBeGreaterThan(2);
+  const moved = placement('w_spend')!.y - 2;
+  expect(placement('w_campaigns')).toEqual({ x: 4, y: 2 + moved, width: 8, height: 5 });
+  await expect(settings.getByRole('heading', { name: '2 widgets selected' })).toBeVisible();
+
+  // Campaigns already touches the right edge, so the group stays put; up moves both one row.
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowUp');
+  await expect.poll(() => placement('w_spend')?.y).toBe(1 + moved);
+  expect(placement('w_spend')?.x).toBe(0);
+  expect(placement('w_campaigns')).toEqual({ x: 4, y: 1 + moved, width: 8, height: 5 });
+});
+
+test('Delete removes every selected widget after one confirmation', async ({ page }) => {
+  const state = await mockYresonanceApi(page, { role: 'editor' });
+  await page.goto('/dashboards/dash_demo');
+  await expect(page.getByRole('status', { name: 'Changes saved' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Edit Media spend' }).click();
+  await page.getByRole('button', { name: 'Edit Campaigns' }).click({ modifiers: ['Shift'] });
+  await page.keyboard.press('Delete');
+  const confirmation = page.getByRole('dialog');
+  await expect(confirmation.getByText('Remove 2 widgets?')).toBeVisible();
+  await confirmation.getByRole('button', { name: 'Remove 2 widgets' }).click();
+
+  await expect(confirmation).toBeHidden();
+  expect(state.dashboard.pages[0].widgets.map((widget) => widget.id)).toEqual([
+    'w_date',
+    'w_platform',
+  ]);
+});
+
 test('a widget resizes from anywhere along its border', async ({ page }) => {
   const state = await mockYresonanceApi(page, { role: 'editor' });
   await page.goto('/dashboards/dash_demo');
