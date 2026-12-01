@@ -232,6 +232,6 @@ breakdowns in combo charts. Manual axis ranges. Per-workspace R2 buckets.
   changing other datasources. Both OAuth endpoints enforce admin access; the callback atomically
   saves the new grant and reference only if the original reference is unchanged.
 - Registration inspects metadata without scanning data. Nested/repeated fields require a scalar
-  view. Query jobs have a configurable billed-byte ceiling, default 1 GB, a 30-second job timeout,
-  and result limits of 20,000 rows / 10 MiB. Failed requests attempt cancellation; Google cancellation
-  and job timeout are best effort, while the billed-byte ceiling bounds each query.
+  view. Query jobs have no billed-byte ceiling, a 30-second job timeout, and result limits of
+  20,000 rows / 10 MiB. Failed requests attempt cancellation; Google cancellation and job timeout
+  are best effort.

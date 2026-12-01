@@ -72,7 +72,7 @@ export async function bigqueryRequest(
     if (reasons.includes('billingTierLimitExceeded') || reasons.includes('resourcesExceeded'))
       throw new DatasourceError(
         'datasource_source_too_large',
-        'BigQuery exceeded the query cost or resource limit. Narrow the date range or raise the datasource byte limit.',
+        'BigQuery exceeded a resource limit. Narrow the date range.',
       );
     if (response.status === 401 || response.status === 403)
       throw new DatasourceError(
@@ -89,7 +89,7 @@ export async function bigqueryRequest(
         'invalid_query',
         error.success && error.data.error.message
           ? error.data.error.message.slice(0, 1200)
-          : 'BigQuery rejected the query. Check field types, partition filter requirements, and the query byte limit.',
+          : 'BigQuery rejected the query. Check field types and partition filter requirements.',
       );
     throw new DatasourceError('datasource_connector_failed', 'BigQuery is unavailable.');
   }
@@ -98,7 +98,7 @@ export async function bigqueryRequest(
 
 export async function executeBigquery(
   token: string,
-  source: { project: string; location: string; maximumBytesBilled: string },
+  source: { project: string; location: string },
   query: { sql: string; parameters: unknown[] },
   workspaceId: string,
 ) {
@@ -125,7 +125,6 @@ export async function executeBigquery(
               query: query.sql,
               useLegacySql: false,
               useQueryCache: true,
-              maximumBytesBilled: source.maximumBytesBilled,
               parameterMode: 'POSITIONAL',
               queryParameters: query.parameters.map(parameter),
             },
@@ -151,7 +150,7 @@ export async function executeBigquery(
       if (result.errors?.length)
         throw new DatasourceError(
           'invalid_query',
-          'BigQuery could not execute the query. Check field types, partition filters, and the datasource byte limit.',
+          'BigQuery could not execute the query. Check field types and partition filters.',
         );
       if (!result.jobComplete) {
         await new Promise((resolve) => setTimeout(resolve, 250));

@@ -545,10 +545,6 @@ export const dataSourceLocationSchema = z.union([
       .trim()
       .regex(/^[A-Za-z0-9-]{2,64}$/u)
       .default('EU'),
-    maximumBytesBilled: z
-      .string()
-      .regex(/^[1-9][0-9]{0,12}$/u)
-      .default('1000000000'),
   }),
 ]);
 
