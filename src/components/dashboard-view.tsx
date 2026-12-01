@@ -1627,9 +1627,18 @@ export function dashboardDateControlRange(dashboard: DashboardDocument) {
     : undefined;
 }
 
-export function formatValue(value: unknown, column: QueryResultColumn) {
+// Missing metric values render as an explicit marker rather than blank or 0, so a gap in the data
+// (no rows, or a KPI that cannot be computed such as division by 0) is not misread as a real value.
+export function formatValue(value: unknown, column: QueryResultColumn): ReactNode {
   const number = numericMetricValue(value, column);
-  if (number === undefined) return value == null ? '' : String(value);
+  if (number === undefined) {
+    if (value != null) return String(value);
+    return column.kind === 'metric' ? (
+      <span className="italic text-muted-foreground">null</span>
+    ) : (
+      ''
+    );
+  }
   const radix = column.radix ?? 2;
   if (column.dataType === 'duration') return formatDuration(number, radix);
   if (column.dataType === 'percent')
