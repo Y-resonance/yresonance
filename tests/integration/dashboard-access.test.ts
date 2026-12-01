@@ -430,3 +430,49 @@ describe('date controls', () => {
     ).resolves.toMatchObject({ widget: { id: dateControl.id } });
   });
 });
+
+describe('dashboard favorites', () => {
+  test('stars are personal, listed first, and need view access', async () => {
+    const workspace = await signInToNewWorkspace();
+    const first = await createDashboard('First');
+    const second = await createDashboard('Second');
+    const listedIds = async () =>
+      ((await callService({ action: 'listDashboards' })) as Array<{ id: string }>).map(
+        (dashboard) => dashboard.id,
+      );
+    const unstarredOrder = await listedIds();
+    const starredId = unstarredOrder.at(-1)!;
+
+    await callService({ action: 'setDashboardFavorite', dashboardId: starredId, favorite: true });
+    expect(await listedIds()).toEqual([starredId, ...unstarredOrder.slice(0, -1)]);
+    expect(await callService({ action: 'bootstrap' })).toMatchObject({
+      dashboards: [{ id: starredId, favorite: true }, { favorite: false }],
+    });
+
+    const colleagueId = newUserId();
+    setDirectory([
+      { id: workspace.userId, email: 'owner@example.com', name: 'Owner' },
+      { id: colleagueId, email: 'colleague@example.com', name: 'Colleague' },
+    ]);
+    for (const dashboard of [first, second])
+      await callService({
+        action: 'shareDashboard',
+        dashboardId: dashboard.id,
+        operation: { kind: 'grant', userEmail: 'colleague@example.com', role: 'viewer' },
+      });
+    signInAsUser(workspace, colleagueId);
+    expect(await callService({ action: 'listDashboards' })).toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: starredId, favorite: false })]),
+    );
+
+    signInAsColleague(workspace);
+    await expectApiError(
+      callService({ action: 'setDashboardFavorite', dashboardId: first.id, favorite: true }),
+      { status: 403, code: 'dashboard_access_denied' },
+    );
+
+    signInAsOwner(workspace);
+    await callService({ action: 'setDashboardFavorite', dashboardId: starredId, favorite: false });
+    expect(await listedIds()).toEqual(unstarredOrder);
+  });
+});

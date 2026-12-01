@@ -21,6 +21,8 @@ export const timezoneSchema = z
 
 export const fieldRoleSchema = z.enum(['dimension', 'metric']);
 export const semanticTypeSchema = z.enum(['currency', 'count', 'ratio', 'text', 'date', 'id']);
+// ISO 4217 code a currency field is shown in. Fields default to EUR.
+export const currencySchema = z.enum(['EUR', 'USD']);
 export const aggregationSchema = z.enum([
   'sum',
   'average',
@@ -83,6 +85,13 @@ export const textStyleSchema = z.object({
 // One shared instance so the emitted WebMCP JSON Schema references it instead of inlining a copy
 // into every widget variant.
 const optionalTextStyle = textStyleSchema.optional();
+
+// The big number on a scorecard or gauge. Its default size grows with the tile width, so its sizes
+// step around that default (base is the default) instead of using the fixed title sizes.
+export const valueStyleSchema = textStyleSchema
+  .omit({ size: true, verticalAlign: true })
+  .extend({ size: z.enum(['sm', 'base', 'lg']).optional() });
+const optionalValueStyle = valueStyleSchema.optional();
 
 // A theme reference or a fixed colour. Theme references follow the dashboard brand and dark mode;
 // hex values render as stored in both modes.
@@ -295,12 +304,14 @@ export const widgetDefinitionSchema = z.discriminatedUnion('type', [
     ...cardBase,
     type: z.literal('scorecard'),
     metric: metricSchema,
+    valueStyle: optionalValueStyle,
     comparison: comparisonSchema.optional(),
   }),
   z.object({
     ...cardBase,
     type: z.literal('gauge'),
     metric: metricSchema,
+    valueStyle: optionalValueStyle,
     comparison: comparisonSchema.optional(),
     upperLimit: z
       .discriminatedUnion('kind', [
@@ -545,10 +556,6 @@ export const dataSourceLocationSchema = z.union([
       .trim()
       .regex(/^[A-Za-z0-9-]{2,64}$/u)
       .default('EU'),
-    maximumBytesBilled: z
-      .string()
-      .regex(/^[1-9][0-9]{0,12}$/u)
-      .default('1000000000'),
   }),
 ]);
 
@@ -563,9 +570,11 @@ export type DrillPath = z.infer<typeof drillPathSchema>;
 export type DateRange = z.infer<typeof dateRangeSchema>;
 export type FieldRole = z.infer<typeof fieldRoleSchema>;
 export type SemanticType = z.infer<typeof semanticTypeSchema>;
+export type Currency = z.infer<typeof currencySchema>;
 export type Aggregation = z.infer<typeof aggregationSchema>;
 export type DataSourceLocation = z.infer<typeof dataSourceLocationSchema>;
 export type TextStyle = z.infer<typeof textStyleSchema>;
+export type ValueStyle = z.infer<typeof valueStyleSchema>;
 export type BarColorBy = z.infer<typeof barColorBySchema>;
 export type Appearance = z.infer<typeof appearanceSchema>;
 export type DashboardTheme = z.infer<typeof dashboardThemeSchema>;

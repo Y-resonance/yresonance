@@ -90,6 +90,25 @@ function exportApiRequest({
     ...(input?.action === 'updateLayout'
       ? { widget_restacks: input.placements.filter((entry) => entry.stacking).length }
       : {}),
+    // Whether starring is used, and how often stars are taken back.
+    ...(input?.action === 'setDashboardFavorite' ? { favorite: input.favorite } : {}),
+    // Renames, caching changes and field edits such as a currency switch share two actions, so
+    // record which parts each request changes. Never the new name itself.
+    ...(input?.action === 'updateDatasource'
+      ? {
+          datasource_changes: [
+            ...(input.name === undefined ? [] : ['name']),
+            ...(input.cachePolicy ? ['cache_policy'] : []),
+          ],
+          ...(input.cachePolicy ? { cache_mode: input.cachePolicy.mode } : {}),
+        }
+      : {}),
+    ...(input?.action === 'updateFieldMetadata'
+      ? {
+          field_changes: Object.keys(input.patch),
+          ...(input.patch.currency ? { currency: input.patch.currency } : {}),
+        }
+      : {}),
     ...(input?.action === 'registerDatasource'
       ? { datasource_provider: input.provider ?? input.backend ?? 'duckdb-file' }
       : {}),
@@ -151,7 +170,11 @@ function widgetProperties(definition: WidgetDefinition) {
       : 'titleStyle' in definition
         ? definition.titleStyle
         : undefined;
-  const styles = style ? { text_style_fields: appearanceFieldNames(style) } : {};
+  const valueStyle = 'valueStyle' in definition ? definition.valueStyle : undefined;
+  const styles = {
+    ...(style ? { text_style_fields: appearanceFieldNames(style) } : {}),
+    ...(valueStyle ? { value_style_fields: appearanceFieldNames(valueStyle) } : {}),
+  };
   if (definition.type !== 'text') return { widget_type: definition.type, ...styles };
   const features = markdownFeatures(definition.content.document);
   return {

@@ -118,12 +118,6 @@ export const datasourceProviders: readonly DatasourceProviderDefinition[] = [
       { name: 'dataset', label: 'Dataset' },
       { name: 'table', label: 'Table or view' },
       { name: 'location', label: 'Dataset location', defaultValue: 'EU' },
-      {
-        name: 'maximumBytesBilled',
-        label: 'Maximum bytes billed per query',
-        type: 'number',
-        defaultValue: '1000000000',
-      },
     ],
   },
 ];

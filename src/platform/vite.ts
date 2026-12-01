@@ -20,6 +20,8 @@ export interface YresonanceOptions {
    * adapters this package ships are found by the name in the config's `auth` entry.
    */
   authUi?: string;
+  /** Product name shown in page titles and the app header. Defaults to `yresonance`. */
+  appName?: string;
 }
 
 // Builds the yresonance app with the project's deployment config. The app sources stay in this
@@ -37,6 +39,10 @@ export function yresonance(options: YresonanceOptions = {}): PluginOption[] {
         root: packageRoot,
         envDir: project,
         cacheDir: resolve(project, 'node_modules/.vite'),
+        // Read by src/lib/app-name.ts.
+        define: options.appName
+          ? { 'import.meta.env.YRESONANCE_APP_NAME': JSON.stringify(options.appName) }
+          : {},
         // Vite only empties output directories inside the root by default.
         build: { outDir: resolve(project, 'dist'), emptyOutDir: true },
         resolve: {

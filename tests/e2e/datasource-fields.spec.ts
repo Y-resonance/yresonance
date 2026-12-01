@@ -42,8 +42,16 @@ test('a phone browses datasources and edits a field without scrolling sideways',
   await page.getByRole('button', { name: 'Edit Media cost' }).click();
   await expect(page.getByRole('heading', { name: 'Edit Media cost' })).toBeVisible();
   await page.getByLabel('Label', { exact: true }).fill('Spend');
+  await page.getByLabel('Type', { exact: true }).click();
+  await page.getByRole('option', { name: 'currency' }).click();
+  await page.getByLabel('Currency', { exact: true }).click();
+  await page.getByRole('option', { name: 'USD' }).click();
   await page.getByRole('button', { name: 'Save field' }).click();
-  await saved;
+  expect((await saved).request().postDataJSON().patch).toMatchObject({
+    label: 'Spend',
+    semanticType: 'currency',
+    currency: 'USD',
+  });
 
   // The dialog closes onto the saved value without dropping focus to the document.
   await expect(page.getByRole('button', { name: 'Save field' })).toBeHidden();

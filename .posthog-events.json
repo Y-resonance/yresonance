@@ -13,5 +13,15 @@
     "event_name": "image_upload",
     "event_description": "Records each dashboard image upload attempt: success, cancellation, failure, or rejection with its reason (svg, too_large, unsupported_format), plus content type and size.",
     "file": "src/components/dashboard-builder/image-asset-picker.tsx"
+  },
+  {
+    "event_name": "widget_selection_action",
+    "event_description": "Records builder actions on selected widgets: dragging or removing two or more together, and every arrow-key nudge, with the number of widgets.",
+    "file": "src/components/dashboard-builder.tsx"
+  },
+  {
+    "event_name": "dashboard_scheme_pinned",
+    "event_description": "Records a dashboard page view whose fixed canvas or widget backgrounds pin a colour mode, with the canvas and viewer schemes, the number of pinned widgets, and whether it was a shared view.",
+    "file": "src/components/dashboard-view.tsx"
   }
 ]

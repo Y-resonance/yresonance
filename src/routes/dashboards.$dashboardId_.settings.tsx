@@ -15,6 +15,7 @@ import { createSerialQueue } from '#/domain/serial-queue';
 import { pageTitle, usePageTitle } from '#/lib/page-title';
 import { cn } from '#/lib/utils';
 import { useWebMcpTools } from '#/webmcp/use-webmcp-tools';
+import { appName } from '#/lib/app-name';
 
 export const Route = createFileRoute('/dashboards/$dashboardId_/settings')({
   // The dashboard page the settings were opened from, so going back returns to it.
@@ -23,7 +24,7 @@ export const Route = createFileRoute('/dashboards/$dashboardId_/settings')({
   head: () => ({
     meta: [
       { title: pageTitle('Dashboard settings') },
-      { name: 'description', content: 'Set the theme of a yresonance dashboard.' },
+      { name: 'description', content: `Set the theme of a dashboard in ${appName}.` },
     ],
   }),
 });

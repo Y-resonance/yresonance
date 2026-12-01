@@ -1,6 +1,12 @@
 import { loadQueryContext } from './records.server';
 import { requireSession } from './auth.server';
-import { dataSources, shareLinks, dashboards, dashboardGrants } from '#/db/schema';
+import {
+  dataSources,
+  shareLinks,
+  dashboards,
+  dashboardGrants,
+  dashboardFavorites,
+} from '#/db/schema';
 import { eq, inArray, and, isNull } from 'drizzle-orm';
 import { ApiError } from './errors';
 import { type ApiRequest } from '#/api/contracts';
@@ -17,6 +23,7 @@ import {
   appendPlacement,
   checkPlacement,
   validateLayoutUpdate,
+  pushDownBelow,
   restack,
   requiredCanvasRows,
 } from '#/domain/layout';
@@ -54,16 +61,25 @@ export async function bootstrap() {
       .from(dataSources)
       .where(eq(dataSources.workspaceId, session.workspace.id)),
   ]);
-  const collaborators = await dashboardCollaborators(dashboardRows.map((row) => row.id));
+  const ids = dashboardRows.map((row) => row.id);
+  const [collaborators, favorites] = await Promise.all([
+    dashboardCollaborators(ids),
+    favoriteDashboardIds(session.userId, ids),
+  ]);
   return {
     userId: session.userId,
     workspace: { id: session.workspace.id, name: session.workspace.name },
     isAdmin: session.isAdmin,
-    dashboards: dashboardRows.map((row) => ({
-      ...summary(row),
-      collaborators: collaborators.get(row.id) ?? [],
-      canEdit: session.isAdmin || row.role === 'editor',
-    })),
+    // Same rule as isWorkspaceEditor: the rows already hold the user's dashboard roles.
+    isEditor: session.isAdmin || dashboardRows.some((row) => row.role === 'editor'),
+    dashboards: favoritesFirst(
+      dashboardRows.map((row) => ({
+        ...summary(row),
+        collaborators: collaborators.get(row.id) ?? [],
+        favorite: favorites.has(row.id),
+        canEdit: session.isAdmin || row.role === 'editor',
+      })),
+    ),
     dataSources: sourceRows,
   };
 }
@@ -71,8 +87,60 @@ export async function bootstrap() {
 export async function listDashboards() {
   const session = await requireSession();
   const rows = await visibleDashboardRows(session);
-  const collaborators = await dashboardCollaborators(rows.map((row) => row.id));
-  return rows.map((row) => ({ ...summary(row), collaborators: collaborators.get(row.id) ?? [] }));
+  const ids = rows.map((row) => row.id);
+  const [collaborators, favorites] = await Promise.all([
+    dashboardCollaborators(ids),
+    favoriteDashboardIds(session.userId, ids),
+  ]);
+  return favoritesFirst(
+    rows.map((row) => ({
+      ...summary(row),
+      collaborators: collaborators.get(row.id) ?? [],
+      favorite: favorites.has(row.id),
+    })),
+  );
+}
+
+// Stars or unstars a dashboard for the signed-in user only. Anyone who can view it may star it.
+export async function setDashboardFavorite(
+  request: Extract<ApiRequest, { action: 'setDashboardFavorite' }>,
+) {
+  const access = await authorizeDashboard(request.dashboardId, 'viewer');
+  const userId = access.session!.userId;
+  if (request.favorite)
+    await database()
+      .insert(dashboardFavorites)
+      .values({ userId, dashboardId: request.dashboardId, createdAt: new Date().toISOString() })
+      .onConflictDoNothing();
+  else
+    await database()
+      .delete(dashboardFavorites)
+      .where(
+        and(
+          eq(dashboardFavorites.userId, userId),
+          eq(dashboardFavorites.dashboardId, request.dashboardId),
+        ),
+      );
+  return { dashboardId: request.dashboardId, favorite: request.favorite };
+}
+
+async function favoriteDashboardIds(userId: string, dashboardIds: string[]) {
+  if (!dashboardIds.length) return new Set<string>();
+  const rows = await database()
+    .select({ dashboardId: dashboardFavorites.dashboardId })
+    .from(dashboardFavorites)
+    .where(
+      and(
+        eq(dashboardFavorites.userId, userId),
+        inArray(dashboardFavorites.dashboardId, dashboardIds),
+      ),
+    );
+  return new Set(rows.map((row) => row.dashboardId));
+}
+
+// Starred dashboards come first; each group keeps its order.
+function favoritesFirst<T extends { favorite: boolean }>(dashboards: T[]) {
+  return [...dashboards].sort((a, b) => Number(b.favorite) - Number(a.favorite));
 }
 
 export async function getDashboard(id: string, shareToken?: string, includeSharing = true) {
@@ -543,15 +611,23 @@ export async function moveWidget(request: Extract<ApiRequest, { action: 'moveWid
     pages: access.document.pages.map((item) => {
       if (item.id !== page.id)
         return { ...item, widgets: item.widgets.filter((widget) => widget.id !== existing.id) };
-      // On its own page the widget keeps its paint position; from another page it lands on top.
-      const widgets =
+      // On its own page the widget keeps its paint position and a resize pushes the widgets it
+      // now covers down, like on the canvas. From another page it lands on top.
+      const sameSize =
+        existing.layout.width === request.placement.width &&
+        existing.layout.height === request.placement.height;
+      const placed =
         item.id === sourcePage.id
           ? item.widgets.map((widget) => (widget.id === existing.id ? updatedWidget : widget))
           : [...item.widgets, updatedWidget];
+      const widgets =
+        item.id === sourcePage.id && !sameSize
+          ? pushDownBelow(placed, existing.id, existing.layout)
+          : placed;
       return {
         ...item,
         widgets: request.stacking ? restack(widgets, existing.id, request.stacking) : widgets,
-        canvasRows: Math.max(item.canvasRows, request.placement.y + request.placement.height),
+        canvasRows: Math.max(item.canvasRows, requiredCanvasRows(widgets)),
       };
     }),
     updatedAt: nextDashboardTimestamp(access.row.updatedAt),

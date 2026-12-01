@@ -42,6 +42,7 @@ import type { ControlState } from '#/domain/schema';
 import { pageTitle, usePageTitle } from '#/lib/page-title';
 import { cn } from '#/lib/utils';
 import { useWebMcpTools } from '#/webmcp/use-webmcp-tools';
+import { appName } from '#/lib/app-name';
 
 export const Route = createFileRoute('/dashboards/$dashboardId')({
   validateSearch: z.object({
@@ -57,8 +58,7 @@ export const Route = createFileRoute('/dashboards/$dashboardId')({
       { title: pageTitle('Dashboard') },
       {
         name: 'description',
-        content:
-          'View and edit dashboard charts, formulas, filters and sharing settings in yresonance.',
+        content: `View and edit dashboard charts, formulas, filters and sharing settings in ${appName}.`,
       },
     ],
   }),

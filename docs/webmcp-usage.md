@@ -15,7 +15,8 @@ Tools by page, read-only first, then writes. Dashboard settings registers the sa
 dashboard editor, so an agent can set the theme from either page:
 
 - Dashboards list: `listDashboards`, `listLibraryMetrics`. Writes: `createDashboard`,
-  `updateDashboard`, `duplicateDashboard`, `shareDashboard`, `deleteDashboard`.
+  `updateDashboard`, `duplicateDashboard`, `shareDashboard`, `deleteDashboard`,
+  `setDashboardFavorite`.
 - Dashboard editor: `listDashboards`, `listLibraryMetrics`, `getDashboard`, `queryWidget`,
   `explainWidget`, `getControlOptions`, `getDataAvailability`, `describeDatasource`,
   `previewWidget`, `listAssets`. Writes:
@@ -25,7 +26,8 @@ dashboard editor, so an agent can set the theme from either page:
   `shareDashboard`, `createDashboard`.
 - Unlisted link: `getDashboard`, `queryWidget`, `explainWidget`, `getControlOptions`,
   `getDataAvailability`, `describeDatasource`. No writes.
-- Datasources: `listDataSources`, `listR2Objects`. Writes: `registerDatasource`, `updateDatasource`.
+- Datasources: `listDataSources`, `listR2Objects`. Writes: `registerDatasource`, and
+  `updateDatasource` for admins and members who edit at least one dashboard.
 - Admins additionally get `updateFieldMetadata` and `upsertLibraryMetric` on the datasource and
   metrics pages.
 
@@ -62,6 +64,9 @@ stored one (`{}` clears it): `brandColor`, `canvasBackground`, `chartPalette` (`
 series colours from `brandColor`), and `widgetDefaults`. Every widget definition takes an optional
 `appearance` with the same fields as `widgetDefaults`, and each field it sets wins over the theme.
 Colours are `theme:brand`, `theme:surface`, `theme:muted`, `theme:foreground`, or `#rrggbb`.
+Theme references follow the viewer's light or dark mode. A hex background pins the mode whose text
+reads on it, so a white hex canvas renders as a light report for dark-mode viewers too; use
+`theme:surface` and `theme:muted` for neutral surfaces that should follow the viewer.
 
 Text widgets take Markdown in `content.document` with `schemaVersion: "markdown-v1"`: headings,
 bold, italic, bullet and numbered lists, links, and horizontal rules. Links must use https: or
@@ -76,7 +81,10 @@ URL and opens in a new tab. `alt` is required with an `assetId`. Without an `ass
 placeholder that editors fill in later and viewers do not see.
 
 `registerDatasource` accepts an optional `cachePolicy`; `updateDatasource` changes it for an
-existing datasource. Policies are `default`, `disabled`, or `duration` with `ttlSeconds` from
+existing datasource. `updateDatasource` also accepts `name` to rename a datasource; names are unique
+per workspace and a taken name returns `datasource_name_taken`. Pass only the fields to change.
+Members who only view dashboards get `datasource_edit_denied`.
+Policies are `default`, `disabled`, or `duration` with `ttlSeconds` from
 1 to 86400. `queryWidget` accepts `refresh: true` to bypass and replace a cached result, including
 on shared links. Expiry alone does not request data or refresh an open dashboard.
 

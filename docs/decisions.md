@@ -128,6 +128,8 @@ explain. Update it when a decision changes, not when an implementation detail do
   published pages. A dashboard may have no published pages. It must keep at least one stored page.
   Viewer navigation is omitted when only one page is available. Editors keep the page tab, its
   action menu, and a trailing add button available even with one stored page.
+- Stars are personal: each user stars dashboards for themselves, stored server-side so they follow
+  the account across devices. Starred dashboards are listed first; nobody else sees them.
 - Date and filter selections survive page navigation. Removing a populated page requires explicit
   confirmation, and widget IDs stay unique across the dashboard so query and control references
   remain stable when a widget moves.
@@ -143,7 +145,10 @@ explain. Update it when a decision changes, not when an implementation detail do
   axis is rejected.
 - Widget backgrounds and borders resolve field by field: the widget's `appearance`, then the
   dashboard theme's `widgetDefaults`, then the app default, which matches the plain card. Colours
-  are theme references that follow the brand and dark mode, or hex values rendered as stored. The
+  are theme references that follow the brand and dark mode, or hex values rendered as stored. A
+  surface with a fixed background (hex, or `theme:brand` with a brand colour) pins the colour mode
+  whose text contrasts more with it, so everything on it stays readable: a white report stays white
+  with dark text for a dark-mode viewer. Colours are never inverted. The
   brand chart palette leaves semantic colours alone. Themes belong to the dashboard; a later
   workspace theme should be copied into new dashboards, never inherited live, so finished client
   reports never restyle silently.
@@ -156,8 +161,17 @@ explain. Update it when a decision changes, not when an implementation detail do
 - Widgets may overlap, so editors can layer a text widget behind a group of charts. Paint order is
   the order of `page.widgets`: later widgets sit on top. Overlap is allowed for every widget type,
   and a widget underneath is a pure background; moving it does not move the widgets on top.
-  Grouping is a separate topic. The stacked phone layout keeps reading order (top to bottom, left
+  Shift, Cmd or Ctrl clicks select several widgets, which then drag, nudge with the arrow keys, and
+  delete together. The selection is not stored, so there are no saved groups; agents move several
+  widgets with one `updateLayout`. The stacked phone layout keeps reading order (top to bottom, left
   to right) and ignores overlap.
+- Resizing a widget pushes the widgets below it that it now covers further down, and those push
+  the ones under them. A widget never pushes one it already overlapped, so layering usually
+  survives. Widgets above the resized one never move; one beside it only moves when a pushed widget
+  lands on it. A stacked pair can still come apart
+  when the cascade pushes only one of them; grouping stacked widgets was judged not worth the
+  complexity for this rare case. Dragging still places freely, and shrinking pulls nothing up.
+  The canvas and `moveWidget` (when it changes size on the same page) share this rule.
 - Bar, pie and line charts drill down through editor-defined levels (`drillDimensions`). The
   viewer only supplies clicked values as `drillPath`, which `queryWidget` turns into equality
   filters, so the security model holds. Drill state stays inside one widget; cross-filtering other
@@ -232,6 +246,6 @@ breakdowns in combo charts. Manual axis ranges. Per-workspace R2 buckets.
   changing other datasources. Both OAuth endpoints enforce admin access; the callback atomically
   saves the new grant and reference only if the original reference is unchanged.
 - Registration inspects metadata without scanning data. Nested/repeated fields require a scalar
-  view. Query jobs have a configurable billed-byte ceiling, default 1 GB, a 30-second job timeout,
-  and result limits of 20,000 rows / 10 MiB. Failed requests attempt cancellation; Google cancellation
-  and job timeout are best effort, while the billed-byte ceiling bounds each query.
+  view. Query jobs have no billed-byte ceiling, a 30-second job timeout, and result limits of
+  20,000 rows / 10 MiB. Failed requests attempt cancellation; Google cancellation and job timeout
+  are best effort.

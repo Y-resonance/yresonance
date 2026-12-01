@@ -25,7 +25,6 @@ const location = {
   dataset: 'reporting',
   table: 'sales',
   location: 'EU',
-  maximumBytesBilled: '1000000000',
 };
 const googleScope = 'openid email https://www.googleapis.com/auth/bigquery';
 
@@ -267,7 +266,6 @@ test('Google consent is workspace-bound and single-use; queries refresh privatel
   expect(job.jobReference).toMatchObject({ projectId: 'customer-project', location: 'EU' });
   expect(job.configuration.query).toMatchObject({
     useLegacySql: false,
-    maximumBytesBilled: '1000000000',
     parameterMode: 'POSITIONAL',
   });
   expect(job.configuration.query.query).toContain('`customer-project.reporting.sales`');
@@ -342,7 +340,7 @@ test('oversized BigQuery results fail without partial rows and cancel the known 
   await expect(
     executeBigquery(
       'test-token',
-      { project: 'customer-project', location: 'EU', maximumBytesBilled: '1000' },
+      { project: 'customer-project', location: 'EU' },
       { sql: 'SELECT ?', parameters: ["value'; DROP TABLE sales; --"] },
       'workspace-test',
     ),
@@ -352,7 +350,6 @@ test('oversized BigQuery results fail without partial rows and cancel the known 
   );
   expect(submission.configuration.query).toMatchObject({
     query: 'SELECT ?',
-    maximumBytesBilled: '1000',
     queryParameters: [
       {
         parameterType: { type: 'STRING' },

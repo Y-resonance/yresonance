@@ -6,6 +6,7 @@ import {
   type Aggregation,
 } from '#/domain/schema';
 import { comboAxisFor } from '#/domain/widget-editing';
+import { metricDataType } from '#/domain/query-result';
 import { type LibraryMetricDraft, MetricFormulaDialog } from '#/components/metric-formula-dialog';
 import { useState } from 'react';
 import { Field, FieldLabel } from '#/components/ui/field';
@@ -130,12 +131,10 @@ export function MetricSettings({
             fieldId: id,
             aggregation: field?.defaultAggregation ?? 'sum',
           },
-      dataType:
-        (field?.semanticType ?? library?.semanticType) === 'currency'
-          ? 'currency'
-          : (field?.semanticType ?? library?.semanticType) === 'ratio'
-            ? 'percent'
-            : 'number',
+      dataType: metricDataType(
+        field?.semanticType ?? library?.semanticType ?? 'count',
+        library ? undefined : (field?.defaultAggregation ?? 'sum'),
+      ),
     };
   }
   return (

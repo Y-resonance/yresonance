@@ -10,8 +10,9 @@ bun run db:migrate:local
 bun run dev
 ```
 
-`bun run dev` checks connectivity and never starts a database. The default connection is
-`postgres://yresonance:yresonance@localhost:5432/yresonance`. Override the application connection
+`bun run dev` and the local migrate commands check connectivity first and never start a database.
+When Postgres is unreachable they print the cause, including whether Docker is running.
+The default connection is `postgres://yresonance:yresonance@localhost:5432/yresonance`. Override the application connection
 with `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE`. For a custom migration target,
 use `DATABASE_URL=<direct connection> bunx drizzle-kit migrate`.
 Compose uses Postgres 18, matching the verified PlanetScale preview branch major version.
@@ -181,8 +182,14 @@ preserves asset cache headers. See [PostHog's proxy reference](https://posthog.c
   `webmcp`), resource IDs, and Clerk organization ID as `workspace_id`. Theme saves add
   `theme_fields` and widget writes add `appearance_fields`: the names of the styling fields set,
   never their values. Widget writes add `widget_type`, and `text_style_fields` with the names of
-  the title or text style options set; text widgets also add `text_has_links` and
+  the title or text style options set, plus `value_style_fields` for scorecard and gauge value
+  styles; text widgets also add `text_has_links` and
   `text_has_formatting`. Text editor saves made while typing add `trigger: 'autosave'`.
+- `dashboard_scheme_pinned` records a dashboard page view whose fixed canvas or widget backgrounds
+  pin a colour mode: `canvas_scheme` (`light`, `dark`, or `follow`), `viewer_scheme`,
+  `pinned_widget_count`, `shared`, and `dashboard_id`.
+- `widget_selection_action` records builder actions on selected widgets: `drag` and `remove` for
+  two or more, and every arrow-key `nudge`, with `widget_count`.
 - `workspace_action` records onboarding actions and their outcomes. `account_menu_action` records
   `manage_account` and `sign_out` from the user menu.
 - Auth provider user IDs identify signed-in visitors. Logout and account switches reset the browser identity.

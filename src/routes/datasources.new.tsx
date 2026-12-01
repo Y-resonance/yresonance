@@ -8,7 +8,9 @@ import { DatasourceRegisterForm } from '#/components/datasource-register-form';
 import { LoadingState } from '#/components/request-state';
 import { pageTitle } from '#/lib/page-title';
 import { cn } from '#/lib/utils';
+import { useApiQuery } from '#/api/query';
 import { useWebMcpTools } from '#/webmcp/use-webmcp-tools';
+import { appName } from '#/lib/app-name';
 
 export const Route = createFileRoute('/datasources/new')({
   validateSearch: (search: Record<string, unknown>): { provider?: string } => ({
@@ -24,8 +26,7 @@ export const Route = createFileRoute('/datasources/new')({
       { title: pageTitle('New datasource') },
       {
         name: 'description',
-        content:
-          'Upload CSV or Parquet data or connect an existing data source for yresonance reporting.',
+        content: `Upload CSV or Parquet data or connect an existing data source for ${appName} reporting.`,
       },
     ],
   }),
@@ -43,7 +44,11 @@ function NewDatasourceContent() {
   const navigate = useNavigate();
   const search = Route.useSearch();
   const provider = datasourceProviders.find((candidate) => candidate.id === search.provider);
-  useWebMcpTools({ canManageDataSources: true });
+  const bootstrapQuery = useApiQuery<{ isEditor: boolean }>({ action: 'bootstrap' });
+  useWebMcpTools({
+    canManageDataSources: true,
+    isEditor: bootstrapQuery.data?.isEditor ?? false,
+  });
   function openDatasource(dataSource: { id: string }) {
     void navigate({ to: '/datasources/$datasourceId', params: { datasourceId: dataSource.id } });
   }

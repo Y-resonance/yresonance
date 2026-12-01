@@ -31,7 +31,10 @@ async function addPage(dashboardId: string, name: string, hidden = false) {
   return dashboard.pages.at(-1)!;
 }
 
-const text = { type: 'text', content: { schemaVersion: 'markdown-v1', document: 'Report' } };
+const text = {
+  type: 'text',
+  content: { schemaVersion: 'markdown-v1', document: 'Report' },
+} as const;
 
 describe('dashboard pages', () => {
   test('page edits persist, widget moves and copies stay within their target canvas, and deletion needs confirmation', async () => {
@@ -192,6 +195,35 @@ describe('dashboard pages', () => {
     });
     expect(await stackOn(second.id)).toEqual([resident.widget.id, second.id]);
     expect(await stackOn(band.id)).toEqual([first.id, band.id]);
+  });
+
+  test('resizing a widget pushes the widgets it covers down, moving it does not', async () => {
+    await signInToNewWorkspace();
+    const dashboard = await createDashboard();
+    const top = await addWidget(dashboard.id, text);
+    const below = await addWidget(dashboard.id, text);
+    const placementOf = async (id: string) =>
+      (await openDashboard(dashboard.id)).dashboard.pages[0].widgets.find(
+        (widget) => widget.id === id,
+      )!.layout;
+    const belowBefore = await placementOf(below.id);
+    const topBefore = await placementOf(top.id);
+
+    await callService({
+      action: 'moveWidget',
+      dashboardId: dashboard.id,
+      widgetId: top.id,
+      placement: { ...topBefore, height: topBefore.height + 2 },
+    });
+    expect(await placementOf(below.id)).toEqual({ ...belowBefore, y: belowBefore.y + 2 });
+
+    await callService({
+      action: 'moveWidget',
+      dashboardId: dashboard.id,
+      widgetId: top.id,
+      placement: { ...topBefore, y: topBefore.y + 3, height: topBefore.height + 2 },
+    });
+    expect(await placementOf(below.id)).toEqual({ ...belowBefore, y: belowBefore.y + 2 });
   });
 
   test('shared viewers see all published pages but cannot access draft widgets, controls, datasources, or mutations', async () => {

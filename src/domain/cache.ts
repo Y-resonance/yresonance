@@ -75,11 +75,13 @@ export function withoutCardPresentation(definition: WidgetDefinition) {
     title: _title,
     titleStyle: _titleStyle,
     textStyle: _textStyle,
+    valueStyle: _valueStyle,
     ...query
   } = definition as WidgetDefinition & {
     title?: string;
     titleStyle?: unknown;
     textStyle?: unknown;
+    valueStyle?: unknown;
   };
   return query;
 }

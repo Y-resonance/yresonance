@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   appendPlacement,
   checkPlacement,
+  clampGroupOffset,
   defaultCanvasRows,
   insertRow,
   isRowEmpty,
+  pushDownBelow,
   removeEmptyRow,
   restack,
   rowInsertionCuts,
@@ -164,5 +166,59 @@ describe('dashboard layout', () => {
     );
     expect(newer.canvasRows).toBe(12);
     expect(newer.widgets[0]?.layout).toEqual(failedWidget.layout);
+  });
+
+  describe('pushDownBelow', () => {
+    const at = (id: string, x: number, y: number, width: number, height: number) => ({
+      id,
+      layout: { x, y, width, height },
+    });
+    const ys = (widgets: { id: string; layout: { y: number } }[]) =>
+      Object.fromEntries(widgets.map((item) => [item.id, item.layout.y]));
+
+    it('pushes covered widgets below the grown widget and cascades down the column', () => {
+      const widgets = [at('grown', 0, 0, 6, 5), at('below', 0, 3, 6, 2), at('next', 0, 5, 6, 2)];
+      expect(ys(pushDownBelow(widgets, 'grown', { x: 0, y: 0, width: 6, height: 3 }))).toEqual({
+        grown: 0,
+        below: 5,
+        next: 7,
+      });
+    });
+
+    it('leaves widgets that are not covered, beside, above, or layered behind in place', () => {
+      const widgets = [
+        at('background', 0, 0, 12, 8),
+        at('grown', 0, 1, 8, 4),
+        at('beside', 6, 1, 6, 2),
+        at('other column', 8, 3, 4, 2),
+        at('gap', 0, 6, 6, 2),
+      ];
+      const before = { x: 0, y: 1, width: 6, height: 2 };
+      expect(ys(pushDownBelow(widgets, 'grown', before))).toEqual(ys(widgets));
+    });
+
+    it('keeps widgets that were already stacked together while the cascade moves them', () => {
+      const widgets = [at('grown', 0, 0, 6, 5), at('front', 0, 3, 6, 2), at('behind', 0, 4, 6, 2)];
+      expect(ys(pushDownBelow(widgets, 'grown', { x: 0, y: 0, width: 6, height: 3 }))).toEqual({
+        grown: 0,
+        front: 5,
+        behind: 5,
+      });
+    });
+
+    it('moves nothing when the widget shrinks', () => {
+      const widgets = [at('shrunk', 0, 0, 6, 2), at('below', 0, 4, 6, 2)];
+      const result = pushDownBelow(widgets, 'shrunk', { x: 0, y: 0, width: 6, height: 4 });
+      expect(result).toEqual(widgets);
+    });
+  });
+
+  it('stops a selected group at the edge its outermost widget reaches first', () => {
+    const group = [
+      { x: 1, y: 2, width: 4, height: 2 },
+      { x: 6, y: 5, width: 4, height: 2 },
+    ];
+    expect(clampGroupOffset(group, -3, -4)).toEqual({ dx: -1, dy: -2 });
+    expect(clampGroupOffset(group, 5, 3)).toEqual({ dx: 2, dy: 3 });
   });
 });

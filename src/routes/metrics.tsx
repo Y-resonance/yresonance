@@ -33,6 +33,7 @@ import {
 import type { SemanticType } from '#/domain/schema';
 import { useWebMcpTools } from '#/webmcp/use-webmcp-tools';
 import { pageTitle } from '#/lib/page-title';
+import { appName } from '#/lib/app-name';
 
 export const Route = createFileRoute('/metrics')({
   component: MetricsPage,
@@ -41,7 +42,7 @@ export const Route = createFileRoute('/metrics')({
       { title: pageTitle('Metric library') },
       {
         name: 'description',
-        content: 'Define reusable reporting metrics and formulas for your yresonance workspace.',
+        content: `Define reusable reporting metrics and formulas for your ${appName} workspace.`,
       },
     ],
   }),

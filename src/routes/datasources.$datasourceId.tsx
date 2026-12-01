@@ -4,6 +4,7 @@ import { ArrowLeftIcon, PlusIcon } from 'lucide-react';
 import { useCallback, useMemo, useState, type FormEvent } from 'react';
 import { useApi, useApiQuery } from '#/api/query';
 import { DatasourceCacheSettings } from '#/components/datasource-cache-settings';
+import { DatasourceName } from '#/components/datasource-name';
 import { DatasourceConnectionFields } from '#/components/datasource-connection-fields';
 import { AppShell } from '#/components/app-shell';
 import { CalculatedFieldDialog } from '#/components/calculated-field-dialog';
@@ -25,7 +26,14 @@ import {
 } from '#/components/ui/dialog';
 import { Field, FieldGroup, FieldLabel } from '#/components/ui/field';
 import { Input } from '#/components/ui/input';
-import { NativeSelect, NativeSelectOption } from '#/components/ui/native-select';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '#/components/ui/select';
 import {
   datasourceFieldOriginLabels,
   datasourceFieldRows,
@@ -34,9 +42,11 @@ import {
 } from '#/domain/datasource-fields';
 import {
   aggregationSchema,
+  currencySchema,
   fieldRoleSchema,
   semanticTypeSchema,
   type Aggregation,
+  type Currency,
   type DataSourceLocation,
   type DatasourceCachePolicy,
   type FieldRole,
@@ -44,6 +54,7 @@ import {
 } from '#/domain/schema';
 import { useWebMcpTools } from '#/webmcp/use-webmcp-tools';
 import { pageTitle, usePageTitle } from '#/lib/page-title';
+import { appName } from '#/lib/app-name';
 
 export const Route = createFileRoute('/datasources/$datasourceId')({
   component: DatasourcePage,
@@ -52,8 +63,7 @@ export const Route = createFileRoute('/datasources/$datasourceId')({
       { title: pageTitle('Datasource') },
       {
         name: 'description',
-        content:
-          'Manage datasource fields, labels, calculated fields and query caching in yresonance.',
+        content: `Rename datasources and manage their fields, labels, calculated fields and query caching in ${appName}.`,
       },
     ],
   }),
@@ -133,9 +143,12 @@ function DatasourceContent() {
     action: 'describeDatasource',
     dataSourceId: datasourceId,
   });
-  const bootstrapQuery = useApiQuery<{ isAdmin: boolean }>({ action: 'bootstrap' });
+  const bootstrapQuery = useApiQuery<{ isAdmin: boolean; isEditor: boolean }>({
+    action: 'bootstrap',
+  });
   const description = sourceQuery.data;
   const isAdmin = bootstrapQuery.data?.isAdmin ?? false;
+  const isEditor = bootstrapQuery.data?.isEditor ?? false;
   const error = (sourceQuery.error ?? bootstrapQuery.error)?.message;
   const [search, setSearch] = useState('');
   // The session counter remounts the dialog per opening without swapping its
@@ -156,6 +169,7 @@ function DatasourceContent() {
   usePageTitle(description?.name ?? 'Datasource');
   useWebMcpTools({
     canManageDataSources: Boolean(description),
+    isEditor,
     isAdmin,
     onMutation: refresh,
   });
@@ -191,8 +205,14 @@ function DatasourceContent() {
               Datasources
             </Button>
             <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
-              <div>
-                <h1 className="text-3xl font-semibold tracking-tight">{description.name}</h1>
+              <div className="min-w-0 grow basis-80">
+                <DatasourceName
+                  key={description.name}
+                  dataSourceId={datasourceId}
+                  name={description.name}
+                  editable={isEditor}
+                  onSaved={refresh}
+                />
                 <p className="mt-1 font-mono text-xs text-muted-foreground">
                   {description.location.kind === 'bigquery'
                     ? `BigQuery · ${description.location.project}.${description.location.dataset}.${description.location.table}`
@@ -222,6 +242,7 @@ function DatasourceContent() {
               dataSourceId={datasourceId}
               defaultTtlSeconds={description.defaultCacheTtlSeconds}
               initialPolicy={description.cachePolicy ?? { mode: 'default' }}
+              editable={isEditor}
               onSaved={refresh}
             />
             <DataTableSearch
@@ -269,9 +290,6 @@ function DatasourceContent() {
               </div>
             )}
           />
-          <p className="text-sm text-muted-foreground">
-            Column names come from the database and stay fixed so dashboards keep resolving them.
-          </p>
           {/* Inside the loaded branch so a route change unmounts the dialog
               instead of leaving one datasource's field over another's page. */}
           {dialog.field?.origin === 'raw' ? (
@@ -316,7 +334,8 @@ function RawFieldDialog({
   const [label, setLabel] = useState(field.label);
   const [role, setRole] = useState<FieldRole>(field.role);
   const [semanticType, setSemanticType] = useState<SemanticType>(field.semanticType);
-  const [aggregation, setAggregation] = useState<Aggregation | ''>(field.defaultAggregation ?? '');
+  const [currency, setCurrency] = useState<Currency>(field.currency ?? 'EUR');
+  const [aggregation, setAggregation] = useState<Aggregation | null>(field.defaultAggregation);
   const [description, setDescription] = useState(field.description);
   const [saveError, setSaveError] = useState<string>();
   const [saving, setSaving] = useState(false);
@@ -335,7 +354,8 @@ function RawFieldDialog({
           label,
           role,
           semanticType,
-          defaultAggregation: aggregation || null,
+          currency,
+          defaultAggregation: aggregation,
           description: description || null,
         },
       });
@@ -370,46 +390,44 @@ function RawFieldDialog({
             </Field>
             <Field>
               <FieldLabel htmlFor="field-role">Role</FieldLabel>
-              <NativeSelect
+              <OptionSelect
                 id="field-role"
                 value={role}
-                onChange={(event) => setRole(event.target.value as FieldRole)}
-              >
-                {fieldRoleSchema.options.map((item) => (
-                  <NativeSelectOption key={item} value={item}>
-                    {item}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
+                options={fieldRoleSchema.options.map((item) => ({ value: item, label: item }))}
+                onChange={(next) => next && setRole(next)}
+              />
             </Field>
             <Field>
               <FieldLabel htmlFor="field-semantic-type">Type</FieldLabel>
-              <NativeSelect
+              <OptionSelect
                 id="field-semantic-type"
                 value={semanticType}
-                onChange={(event) => setSemanticType(event.target.value as SemanticType)}
-              >
-                {semanticTypeSchema.options.map((item) => (
-                  <NativeSelectOption key={item} value={item}>
-                    {item}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
+                options={semanticTypeSchema.options.map((item) => ({ value: item, label: item }))}
+                onChange={(next) => next && setSemanticType(next)}
+              />
             </Field>
+            {semanticType === 'currency' ? (
+              <Field>
+                <FieldLabel htmlFor="field-currency">Currency</FieldLabel>
+                <OptionSelect
+                  id="field-currency"
+                  value={currency}
+                  options={currencySchema.options.map((item) => ({ value: item, label: item }))}
+                  onChange={(next) => next && setCurrency(next)}
+                />
+              </Field>
+            ) : null}
             <Field>
               <FieldLabel htmlFor="field-aggregation">Default aggregation</FieldLabel>
-              <NativeSelect
+              <OptionSelect
                 id="field-aggregation"
                 value={aggregation}
-                onChange={(event) => setAggregation(event.target.value as Aggregation | '')}
-              >
-                <NativeSelectOption value="">None</NativeSelectOption>
-                {aggregationSchema.options.map((item) => (
-                  <NativeSelectOption key={item} value={item}>
-                    {item}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
+                options={[
+                  { value: null, label: 'None' },
+                  ...aggregationSchema.options.map((item) => ({ value: item, label: item })),
+                ]}
+                onChange={setAggregation}
+              />
             </Field>
             <Field>
               <FieldLabel htmlFor="field-description">Description</FieldLabel>
@@ -432,5 +450,35 @@ function RawFieldDialog({
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+// Select over a fixed option list. A null option value stands for "no value".
+function OptionSelect<Value extends string>({
+  id,
+  value,
+  options,
+  onChange,
+}: {
+  id: string;
+  value: Value | null;
+  options: ReadonlyArray<{ value: Value | null; label: string }>;
+  onChange: (value: Value | null) => void;
+}) {
+  return (
+    <Select items={options} value={value} onValueChange={onChange}>
+      <SelectTrigger id={id} className="w-full">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectGroup>
+          {options.map((option) => (
+            <SelectItem key={option.value ?? ''} value={option.value}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      </SelectContent>
+    </Select>
   );
 }

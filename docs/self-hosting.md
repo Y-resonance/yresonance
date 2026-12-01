@@ -29,6 +29,11 @@ export default defineConfig({ plugins: [yresonance()] });
 `{ config: 'path/to/file.ts' }` for another location. The build output goes to `dist/` in your
 project, and `.env` files are read from your project.
 
+`yresonance({ appName: 'Acme Reports' })` replaces the product name in page titles, page
+descriptions, the app header and app copy. It is compiled in, so changing it needs a new build. A
+renamed build drops the yresonance.com search metadata from the home page. The landing page, where
+the auth setup shows one, and the imprint keep their yresonance copy.
+
 ```ts
 // yresonance.config.ts
 import { defineConfig } from '@yresonance-dev/core/config';

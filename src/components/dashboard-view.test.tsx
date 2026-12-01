@@ -468,6 +468,22 @@ describe('widget result rendering', () => {
     expect(html).toMatch(/1[,.]234[,.]50/u);
   });
 
+  it('marks missing metric values as null instead of blank or 0', () => {
+    const scorecard = { ...base, type: 'scorecard' as const, metric };
+    expect(render(scorecard, [{ metric_1: null }])).toContain(
+      '<span class="italic text-muted-foreground">null</span>',
+    );
+    expect(render(scorecard, [{ metric_1: 0 }])).not.toContain('null');
+    expect(formatValue(null, dimension)).toBe('');
+  });
+
+  it('shows currency metrics in EUR unless their field picks another currency', () => {
+    expect(formatValue('1234.5', currency)).toContain('€');
+    const usd = formatValue('1234.5', { ...currency, currency: 'USD' });
+    expect(usd).toContain('$');
+    expect(usd).not.toContain('€');
+  });
+
   it('applies percent, duration, and radix formatting to numeric strings', () => {
     expect(formatValue('0.125', { ...currency, dataType: 'percent', radix: 1 })).toBe('12.5%');
     expect(formatValue('3661', { ...currency, dataType: 'duration' })).toBe('1h 1m 1s');

@@ -7,7 +7,7 @@ import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Field, FieldLabel, FieldGroup } from './ui/field';
 import { Switch } from './ui/switch';
-import { ArrowLeft, ArrowRight, Ellipsis, Eye, EyeOff, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Eye, EyeOff, Pencil, Plus, Settings2, Trash2 } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -90,19 +90,31 @@ export function DashboardPages({
         >
           <TabsList variant="line" aria-label="Dashboard pages">
             {dashboard.pages.map((item) => (
-              <div key={item.id} className="flex h-full items-center">
-                <TabsTrigger value={item.id} disabled={disabled || saving}>
+              // The actions button overlays the active tab's reserved right padding, so it reads
+              // as part of that page (and its underline) without nesting a button in the tab.
+              <div key={item.id} className="relative flex h-full items-center">
+                <TabsTrigger
+                  value={item.id}
+                  disabled={disabled || saving}
+                  className={canEdit && item.id === page?.id ? 'pr-7' : undefined}
+                >
                   {item.name}
                   {item.hidden ? ' (draft)' : ''}
                 </TabsTrigger>
                 {canEdit && item.id === page?.id ? (
                   <DropdownMenu>
                     <DropdownMenuTrigger
-                      render={<Button variant="ghost" size="icon-sm" />}
+                      render={
+                        <Button
+                          variant="ghost"
+                          size="icon-xs"
+                          className="absolute right-0.5 text-muted-foreground hover:text-foreground"
+                        />
+                      }
                       aria-label={`Page actions for ${item.name}`}
                       disabled={disabled || saving}
                     >
-                      <Ellipsis />
+                      <Settings2 className="size-3.5" />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent className="min-w-44">
                       <DropdownMenuGroup>
@@ -256,7 +268,26 @@ export function DashboardPages({
               </Button>
             </DialogFooter>
           ) : (
-            <>
+            // `contents` keeps the dialog's own spacing while Enter in the name field submits.
+            <form
+              className="contents"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (saving || !name.trim()) return;
+                void mutate(
+                  () =>
+                    adding
+                      ? callApi({ action: 'addPage', dashboardId: dashboard.id, name, hidden })
+                      : callApi({
+                          action: 'updatePage',
+                          dashboardId: dashboard.id,
+                          pageId: page!.id,
+                          name,
+                        }),
+                  adding,
+                );
+              }}
+            >
               <FieldGroup>
                 <Field>
                   <FieldLabel htmlFor="page-name">Page name</FieldLabel>
@@ -280,27 +311,11 @@ export function DashboardPages({
                 ) : null}
               </FieldGroup>
               <DialogFooter>
-                <Button
-                  disabled={saving || !name.trim()}
-                  onClick={() =>
-                    void mutate(
-                      () =>
-                        adding
-                          ? callApi({ action: 'addPage', dashboardId: dashboard.id, name, hidden })
-                          : callApi({
-                              action: 'updatePage',
-                              dashboardId: dashboard.id,
-                              pageId: page!.id,
-                              name,
-                            }),
-                      adding,
-                    )
-                  }
-                >
+                <Button type="submit" disabled={saving || !name.trim()}>
                   {saving ? 'Saving...' : adding ? 'Add page' : 'Save'}
                 </Button>
               </DialogFooter>
-            </>
+            </form>
           )}
         </DialogContent>
       </Dialog>

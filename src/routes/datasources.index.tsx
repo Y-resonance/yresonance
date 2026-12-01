@@ -20,6 +20,7 @@ import {
 } from '#/domain/datasource-overview';
 import { useWebMcpTools } from '#/webmcp/use-webmcp-tools';
 import { pageTitle } from '#/lib/page-title';
+import { appName } from '#/lib/app-name';
 
 export const Route = createFileRoute('/datasources/')({
   component: DatasourcesPage,
@@ -28,7 +29,7 @@ export const Route = createFileRoute('/datasources/')({
       { title: pageTitle('Datasources') },
       {
         name: 'description',
-        content: 'Manage the data sources used by your yresonance reporting dashboards.',
+        content: `Manage the data sources used by your ${appName} reporting dashboards.`,
       },
     ],
   }),
@@ -71,9 +72,12 @@ function DatasourcesPage() {
 function DatasourcesContent() {
   const navigate = useNavigate();
   const sourcesQuery = useApiQuery<DatasourceListEntry[]>({ action: 'listDataSources' });
-  const bootstrapQuery = useApiQuery<{ isAdmin: boolean }>({ action: 'bootstrap' });
+  const bootstrapQuery = useApiQuery<{ isAdmin: boolean; isEditor: boolean }>({
+    action: 'bootstrap',
+  });
   const entries = sourcesQuery.data;
   const isAdmin = bootstrapQuery.data?.isAdmin ?? false;
+  const isEditor = bootstrapQuery.data?.isEditor ?? false;
   const error = (sourcesQuery.error ?? bootstrapQuery.error)?.message;
   const [search, setSearch] = useState('');
   const { refetch: refetchSources } = sourcesQuery;
@@ -81,7 +85,12 @@ function DatasourcesContent() {
   const refresh = useCallback(async () => {
     await Promise.all([refetchSources(), refetchBootstrap()]);
   }, [refetchSources, refetchBootstrap]);
-  useWebMcpTools({ canManageDataSources: Boolean(entries), isAdmin, onMutation: refresh });
+  useWebMcpTools({
+    canManageDataSources: Boolean(entries),
+    isEditor,
+    isAdmin,
+    onMutation: refresh,
+  });
   const rows = useMemo(() => datasourceOverviewRows(entries ?? []), [entries]);
   const table = useTable({
     features: dataTableFeatures,

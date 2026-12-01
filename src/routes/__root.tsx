@@ -8,6 +8,8 @@ import { getAnalyticsConfig } from '#/analytics/config-function';
 import { browserAnalytics } from '#/analytics/browser';
 import { AuthProvider } from '#/platform/index.ui';
 import { getBrowserSession } from '#/platform/session-function';
+import { appName } from '#/lib/app-name';
+import { pageTitle } from '#/lib/page-title';
 
 import appCss from '../styles.css?url';
 
@@ -36,10 +38,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      { title: 'yresonance' },
+      { title: pageTitle() },
       {
         name: 'description',
-        content: 'Create and share client reporting dashboards with yresonance.',
+        content: `Create and share client reporting dashboards with ${appName}.`,
       },
     ],
     links: [
@@ -53,9 +55,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   notFoundComponent: () => (
     <main className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
       <h1 className="text-3xl font-semibold tracking-tight">Page not found</h1>
-      <p className="mt-4 text-muted-foreground">
-        This address does not match a page on yresonance.
-      </p>
+      <p className="mt-4 text-muted-foreground">This address does not match a page on {appName}.</p>
       <Link to="/" className="mt-6 inline-block text-primary underline underline-offset-4">
         Back to home
       </Link>

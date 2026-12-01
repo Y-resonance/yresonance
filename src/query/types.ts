@@ -1,5 +1,6 @@
 import type { SqlDialect } from './dialect';
 import type {
+  Currency,
   DatasourceCachePolicy,
   DataSourceLocation,
   FieldRole,
@@ -24,6 +25,8 @@ export interface FieldRecord {
   label: string;
   role: FieldRole;
   semanticType: SemanticType;
+  /** Only read when semanticType is currency. Absent means EUR. */
+  currency?: Currency;
   description: string | null;
   hidden: boolean;
   castTo: string | null;

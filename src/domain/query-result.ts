@@ -1,14 +1,16 @@
-import type { SemanticType, WidgetDefinition, WidgetMetric } from './schema';
+import type { Aggregation, Currency, SemanticType, WidgetDefinition, WidgetMetric } from './schema';
 
 interface NamedField {
   id: string;
   label: string;
   semanticType: SemanticType;
+  currency?: Currency;
 }
 
 interface NamedLibraryMetric {
   id: string;
   name: string;
+  semanticType: SemanticType;
 }
 
 interface QueryResultMetadata {
@@ -22,6 +24,8 @@ export interface QueryResultColumn {
   label: string;
   kind: 'dimension' | 'metric';
   dataType: SemanticType | 'number' | 'percent' | 'duration';
+  /** Set for currency metrics read straight from a field; formatting falls back to EUR. */
+  currency?: Currency;
   radix?: number;
   conditionalFormat?: Array<
     | {
@@ -56,7 +60,8 @@ export function queryResultColumns(
     key: `metric_${index + 1}`,
     label: metric.userDefinedName ?? metricSourceName(metric.source, metadata),
     kind: 'metric' as const,
-    dataType: metric.dataType,
+    dataType: liveMetricDataType(metric, metadata),
+    ...metricCurrency(metric, metadata),
     ...(metric.displayFormat?.radix === undefined ? {} : { radix: metric.displayFormat.radix }),
     ...(metric.conditionalFormat ? { conditionalFormat: metric.conditionalFormat } : {}),
     ...(metric.colorScale ? { colorScale: metric.colorScale } : {}),
@@ -90,6 +95,41 @@ function widgetMetrics(definition: WidgetDefinition) {
     : [];
 }
 
+/**
+ * How a metric built on a field or library metric is shown. Counting rows of a currency field
+ * yields a plain number, not money.
+ */
+export function metricDataType(
+  semanticType: SemanticType,
+  aggregation?: Aggregation,
+): WidgetMetric['dataType'] {
+  if (aggregation === 'count' || aggregation === 'countDistinct') return 'number';
+  if (semanticType === 'currency') return 'currency';
+  if (semanticType === 'ratio') return 'percent';
+  return 'number';
+}
+
+// Widgets store a dataType, but for field and library metrics the datasource is the source of
+// truth, so changing a field type there reformats every widget without re-picking the metric.
+// Expressions have no field to read from, and no field type means duration, so both keep theirs.
+function liveMetricDataType(metric: WidgetMetric, metadata: QueryResultMetadata) {
+  if (metric.source.kind === 'expression' || metric.dataType === 'duration') return metric.dataType;
+  if (metric.source.kind === 'field')
+    return metricDataType(
+      fieldById(metric.source.fieldId, metadata).semanticType,
+      metric.source.aggregation,
+    );
+  return metricDataType(libraryMetricById(metric.source.libraryMetricId, metadata).semanticType);
+}
+
+// The currency belongs to the field, so changing it on the datasource updates every widget at once.
+function metricCurrency(metric: WidgetMetric, metadata: QueryResultMetadata) {
+  if (liveMetricDataType(metric, metadata) !== 'currency' || metric.source.kind !== 'field')
+    return {};
+  const currency = fieldById(metric.source.fieldId, metadata).currency;
+  return currency ? { currency } : {};
+}
+
 function fieldById(fieldId: string, metadata: QueryResultMetadata) {
   const field = [...metadata.fields, ...metadata.calculatedFields].find(
     (candidate) => candidate.id === fieldId,
@@ -104,9 +144,11 @@ function metricSourceName(
 ) {
   if (source.kind === 'field') return fieldById(source.fieldId, metadata).label;
   if (source.kind === 'expression') return 'Widget expression';
-  const metric = metadata.libraryMetrics.find(
-    (candidate) => candidate.id === source.libraryMetricId,
-  );
-  if (!metric) throw new Error(`Unknown library metric ${source.libraryMetricId}.`);
-  return metric.name;
+  return libraryMetricById(source.libraryMetricId, metadata).name;
+}
+
+function libraryMetricById(libraryMetricId: string, metadata: QueryResultMetadata) {
+  const metric = metadata.libraryMetrics.find((candidate) => candidate.id === libraryMetricId);
+  if (!metric) throw new Error(`Unknown library metric ${libraryMetricId}.`);
+  return metric;
 }

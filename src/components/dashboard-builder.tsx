@@ -22,6 +22,7 @@ import {
   removeEmptyRow,
   isRowEmpty,
   appendPlacement,
+  clampGroupOffset,
   type WidgetStacking,
 } from '#/domain/layout';
 import { type LibraryMetricDraft } from '#/components/metric-formula-dialog';
@@ -40,6 +41,7 @@ import { Settings2Icon, Grid2X2PlusIcon } from 'lucide-react';
 import { Alert, AlertDescription } from '#/components/ui/alert';
 import { Popover, PopoverTrigger, PopoverContent } from '#/components/ui/popover';
 import { widgetLabel } from '#/domain/widget-label';
+import { browserAnalytics } from '#/analytics/browser';
 import {
   Dialog,
   DialogContent,
@@ -61,6 +63,13 @@ import { WidgetSettings } from './dashboard-builder/widget-inspector';
 import { LayerSettings } from './dashboard-builder/layer-settings';
 
 export type DashboardSaveStatus = 'saved' | 'saving' | 'error';
+
+const arrowSteps: Record<string, { dx: number; dy: number }> = {
+  ArrowLeft: { dx: -1, dy: 0 },
+  ArrowRight: { dx: 1, dy: 0 },
+  ArrowUp: { dx: 0, dy: -1 },
+  ArrowDown: { dx: 0, dy: 1 },
+};
 
 /** The editor canvas, catalog and inspector. `assets` sizes image widgets (see getDashboard). */
 export function DashboardBuilder({
@@ -93,14 +102,15 @@ function Builder({
 }) {
   const callApi = useApi();
   const [dashboard, setDashboard] = useState(() => dashboardCanvas(initialDashboard, pageId));
-  const [selectedId, setSelectedId] = useState<string>();
+  // Shift, Cmd or Ctrl clicks select several widgets; the inspector edits one widget at a time.
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [error, setError] = useState<string>();
   const [pendingOperations, setPendingOperations] = useState(0);
   const [pendingRestyles, setPendingRestyles] = useState(0);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [pendingAddition, setPendingAddition] = useState<PendingCanvasWidget>();
   const [pendingWidgets, setPendingWidgets] = useState<Record<string, number>>({});
-  const [removeTarget, setRemoveTarget] = useState<DashboardWidget>();
+  const [removeTargets, setRemoveTargets] = useState<DashboardWidget[]>([]);
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [desktop, setDesktop] = useState<boolean>();
@@ -143,7 +153,7 @@ function Builder({
     setDashboard(next);
   }, [initialDashboard, pageId]);
   useEffect(() => {
-    setSelectedId(undefined);
+    setSelectedIds([]);
     setMobileOpen(false);
   }, [pageId]);
   useEffect(() => {
@@ -160,7 +170,7 @@ function Builder({
     // Base UI dialogs, popovers and selects handle Escape on `document` and mark the event
     // as defaulted, so the window listener below only sees presses nothing else claimed.
     const deselect = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented) setSelectedId(undefined);
+      if (event.key === 'Escape' && !event.defaultPrevented) setSelectedIds([]);
     };
     window.addEventListener('keydown', deselect);
     return () => window.removeEventListener('keydown', deselect);
@@ -215,7 +225,34 @@ function Builder({
     if (restyle) setPendingRestyles((current) => Math.max(0, current - 1));
   }
 
-  const selected = dashboard.widgets.find((widget) => widget.id === selectedId);
+  // Ids can outlive their widget when another editor removes it, so the selection reads through.
+  const selection = dashboard.widgets.filter((widget) => selectedIds.includes(widget.id));
+  const selected = selection.length === 1 ? selection[0] : undefined;
+
+  // Arrow keys and Delete act on the selection only while nothing else has focus, or a widget's
+  // drag handle does, so typing in the inspector or a widget's own inputs is left alone.
+  const selectionKeysRef = useRef<(event: KeyboardEvent) => void>(undefined);
+  selectionKeysRef.current = (event) => {
+    const target = event.target;
+    const onCanvas =
+      target === document.body ||
+      (target instanceof Element && target.closest('.widget-drag-handle'));
+    if (event.defaultPrevented || !onCanvas || !selection.length || desktop === false) return;
+    if (event.key === 'Delete' || event.key === 'Backspace') {
+      event.preventDefault();
+      setRemoveTargets(selection);
+      return;
+    }
+    const step = arrowSteps[event.key];
+    if (!step) return;
+    event.preventDefault();
+    nudgeSelection(step.dx, step.dy);
+  };
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => selectionKeysRef.current?.(event);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   async function saveLayout(next: Layout, requestedCanvasRows = dashboardRef.current.canvasRows) {
     const revision = ++mutationRevisionRef.current;
@@ -318,7 +355,7 @@ function Builder({
           ? current.widgets
           : [...current.widgets, widget],
       }));
-      setSelectedId(widget.id);
+      setSelectedIds([widget.id]);
       setMobileOpen(true);
       if (dropped)
         await saveLayout(
@@ -479,7 +516,7 @@ function Builder({
         );
         return next;
       });
-      setSelectedId((current) => (current === widget.id ? undefined : current));
+      setSelectedIds((current) => current.filter((id) => id !== widget.id));
       if (revision === mutationRevisionRef.current) {
         setError(undefined);
         await refreshUnlessOutdated(revision);
@@ -519,6 +556,55 @@ function Builder({
     }
   }
 
+  /** Moves every selected widget one cell, stopping the group at the grid edge. */
+  function nudgeSelection(dx: number, dy: number) {
+    const { widgets, columns } = dashboardRef.current;
+    const moving = widgets.filter((widget) => selectedIds.includes(widget.id));
+    if (!moving.length) return;
+    const offset = clampGroupOffset(
+      moving.map((widget) => widget.layout),
+      dx,
+      dy,
+      columns,
+    );
+    if (!offset.dx && !offset.dy) return;
+    browserAnalytics()?.capture('widget_selection_action', {
+      action: 'nudge',
+      widget_count: moving.length,
+    });
+    void saveLayout(
+      layoutFor(
+        widgets.map((widget) =>
+          moving.includes(widget)
+            ? {
+                ...widget,
+                layout: {
+                  ...widget.layout,
+                  x: widget.layout.x + offset.dx,
+                  y: widget.layout.y + offset.dy,
+                },
+              }
+            : widget,
+        ),
+      ),
+    );
+  }
+
+  async function removeWidgets(widgets: DashboardWidget[]) {
+    if (widgets.length > 1)
+      browserAnalytics()?.capture('widget_selection_action', {
+        action: 'remove',
+        widget_count: widgets.length,
+      });
+    // Drop each removed widget from the dialog right away, so a retry after a failure only
+    // removes what is still there.
+    for (const widget of widgets) {
+      if (!(await removeWidget(widget))) return false;
+      setRemoveTargets((current) => current.filter((target) => target.id !== widget.id));
+    }
+    return true;
+  }
+
   function saveRowInsertion(cut: number) {
     const next = insertRow(dashboardRef.current.widgets, dashboardRef.current.canvasRows, cut);
     if (!next) return;
@@ -547,7 +633,7 @@ function Builder({
             timezone={dashboard.timezone}
             widget={selected}
             dataSources={dataSources}
-            onClose={() => setSelectedId(undefined)}
+            onClose={() => setSelectedIds([])}
             onChange={(definition, libraryMetric, trigger) =>
               updateWidget(selected, definition, libraryMetric, trigger)
             }
@@ -569,12 +655,24 @@ function Builder({
           <LayerSettings
             widgets={dashboard.widgets}
             selected={selected}
-            onSelect={setSelectedId}
+            onSelect={(widgetId) => setSelectedIds([widgetId])}
             onRestack={(stacking) => void restackWidget(selected, stacking)}
           />
         </>
+      ) : selection.length > 1 ? (
+        <div className="flex flex-col items-start gap-3">
+          <h2 className="text-sm font-medium">{selection.length} widgets selected</h2>
+          <p className="text-sm text-muted-foreground">
+            Drag or use the arrow keys to move them together.
+          </p>
+          <Button variant="outline" size="sm" onClick={() => setRemoveTargets(selection)}>
+            Remove {selection.length} widgets
+          </Button>
+        </div>
       ) : (
-        <p className="text-sm text-muted-foreground">Select a widget to edit it.</p>
+        <p className="text-sm text-muted-foreground">
+          Select a widget to edit it. Shift-click to select several.
+        </p>
       )}
     </fieldset>
   );
@@ -647,10 +745,10 @@ function Builder({
             dashboard={dashboard}
             desktop={desktop}
             saving={saving}
-            selectedId={selectedId}
-            setSelectedId={setSelectedId}
+            selectedIds={selectedIds}
+            setSelectedIds={setSelectedIds}
             setMobileOpen={setMobileOpen}
-            setRemoveTarget={setRemoveTarget}
+            setRemoveTargets={setRemoveTargets}
             pendingWidgets={pendingWidgets}
             pendingAddition={pendingAddition}
             controlState={controlState}
@@ -670,36 +768,46 @@ function Builder({
         ) : null}
       </div>
       <Dialog
-        open={Boolean(removeTarget)}
+        open={removeTargets.length > 0}
         onOpenChange={(open) => {
-          if (!open && !removing) setRemoveTarget(undefined);
+          if (!open && !removing) setRemoveTargets([]);
         }}
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Remove {removeTarget ? widgetLabel(removeTarget) : 'widget'}?</DialogTitle>
+            <DialogTitle>
+              Remove{' '}
+              {removeTargets.length === 1
+                ? widgetLabel(removeTargets[0])
+                : `${removeTargets.length} widgets`}
+              ?
+            </DialogTitle>
             <DialogDescription>
-              The widget and its settings are deleted from this dashboard. This cannot be undone.
+              {removeTargets.length === 1 ? 'The widget and its settings are' : 'They are'} deleted
+              from this dashboard. This cannot be undone.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <DialogClose render={<Button variant="outline" />} disabled={removing}>
-              Keep widget
+              {removeTargets.length === 1 ? 'Keep widget' : 'Keep widgets'}
             </DialogClose>
             <Button
               variant="destructive"
               disabled={removing}
               onClick={async () => {
-                if (!removeTarget) return;
                 setRemoving(true);
                 try {
-                  if (await removeWidget(removeTarget)) setRemoveTarget(undefined);
+                  if (await removeWidgets(removeTargets)) setRemoveTargets([]);
                 } finally {
                   setRemoving(false);
                 }
               }}
             >
-              {removing ? 'Removing...' : 'Remove widget'}
+              {removing
+                ? 'Removing...'
+                : removeTargets.length === 1
+                  ? 'Remove widget'
+                  : `Remove ${removeTargets.length} widgets`}
             </Button>
           </DialogFooter>
         </DialogContent>

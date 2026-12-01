@@ -1,6 +1,7 @@
 import { type WidgetDefinition } from '#/domain/schema';
 import { yearToDateRange } from '#/domain/dates';
 import { remapWidgetDefinition } from '#/domain/remap';
+import { metricDataType } from '#/domain/query-result';
 import type { ApiExecutor } from '#/api/query';
 import {
   type BuilderType,
@@ -45,20 +46,17 @@ export async function defaultDefinition(
       fieldId: field.id,
       aggregation: field.defaultAggregation ?? 'sum',
     },
-    dataType:
-      field.semanticType === 'currency'
-        ? ('currency' as const)
-        : field.semanticType === 'ratio'
-          ? ('percent' as const)
-          : ('number' as const),
+    dataType: metricDataType(field.semanticType, field.defaultAggregation ?? 'sum'),
   });
   const metric = metricFor(metricField);
   const base = { title: `New ${type}`, dataSourceId: source.id, dateRangeFieldId: date.id };
   if (type === 'scorecard') return { ...base, type, metric };
   if (type === 'gauge') return { ...base, type, metric };
-  if (!dimension) throw new Error('The datasource needs a dimension for this widget.');
-  if (type === 'line')
-    return { ...base, type, dimension: { fieldId: dimension.id }, metrics: [metric] };
+  // Time-series widgets start on the date field, the same one the date range filters on.
+  if (type === 'line') return { ...base, type, dimension: { fieldId: date.id }, metrics: [metric] };
+  // No bar limit: rows come oldest first, so a limit would cut off the latest buckets, and the
+  // automatic date granularity already keeps the bar count readable.
+  if (type === 'bar') return { ...base, type, dimension: { fieldId: date.id }, metric };
   if (type === 'combo') {
     // Starts as the volume-plus-efficiency chart it exists for: the first metric as bars, another
     // metric as a line on the right axis, preferably one with a different unit.
@@ -83,11 +81,14 @@ export async function defaultDefinition(
     return {
       ...base,
       type,
-      dimensions: [{ fieldId: dimension.id }],
+      dimensions: [{ fieldId: date.id }],
       metrics: [metric],
-      resultLimit: { mode: 'top', amount: 50 },
+      // Tables list raw days oldest first, so pages keep the latest days reachable.
+      resultLimit: { mode: 'pagination', amount: 50 },
       showSubtotals: true,
     };
+  // A pie split by day is unreadable, so it keeps a categorical dimension.
+  if (!dimension) throw new Error('The datasource needs a dimension for this widget.');
   return { ...base, type, dimension: { fieldId: dimension.id }, metric, limit: 20 };
 }
 

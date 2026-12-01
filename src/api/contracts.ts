@@ -13,6 +13,7 @@ import {
   fieldRoleSchema,
   gridPlacementSchema,
   semanticTypeSchema,
+  currencySchema,
   timezoneSchema,
   widgetDefinitionSchema,
 } from '#/domain/schema';
@@ -61,6 +62,11 @@ export const apiRequestSchema = z.discriminatedUnion('action', [
     theme: dashboardThemeSchema.optional(),
   }),
   z.object({ action: z.literal('deleteDashboard'), dashboardId: z.string().min(1) }),
+  z.object({
+    action: z.literal('setDashboardFavorite'),
+    dashboardId: z.string().min(1),
+    favorite: z.boolean(),
+  }),
   z.object({
     action: z.literal('addPage'),
     hidden: z.boolean().default(false),
@@ -229,7 +235,8 @@ export const apiRequestSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('updateDatasource'),
     dataSourceId: z.string().min(1),
-    cachePolicy: datasourceCachePolicySchema,
+    name: z.string().trim().min(1).optional(),
+    cachePolicy: datasourceCachePolicySchema.optional(),
   }),
   z.object({
     action: z.literal('updateFieldMetadata'),
@@ -241,6 +248,7 @@ export const apiRequestSchema = z.discriminatedUnion('action', [
       label: z.string().min(1).optional(),
       role: fieldRoleSchema.optional(),
       semanticType: semanticTypeSchema.optional(),
+      currency: currencySchema.optional(),
       defaultAggregation: aggregationSchema.nullable().optional(),
       description: z.string().nullable().optional(),
       hidden: z.boolean().optional(),

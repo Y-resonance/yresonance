@@ -27,6 +27,8 @@ interface WebMcpOptions {
   canCreate?: boolean;
   canEdit?: boolean;
   canManageDataSources?: boolean;
+  // Admins and dashboard editors. Viewers cannot rename a datasource or change its caching.
+  isEditor?: boolean;
   isAdmin?: boolean;
   onToolUse?: (action: ApiRequest['action']) => void;
   onMutation?: () => void | Promise<void>;
@@ -62,7 +64,7 @@ export function useWebMcpTools(options: WebMcpOptions) {
             {
               action: 'listDashboards',
               description:
-                'List dashboards the signed-in user can see. Returns ids, names, widget counts, update times, and collaborators with names, emails, profile images, and roles.',
+                'List dashboards the signed-in user can see, starred ones first. Returns ids, names, widget counts, update times, whether the user starred it, and collaborators with names, emails, profile images, and roles.',
               readOnly: true,
             },
             {
@@ -134,7 +136,7 @@ export function useWebMcpTools(options: WebMcpOptions) {
             {
               action: 'updateDashboard',
               description:
-                'Update the open dashboard name, timezone, default date range, or theme. theme replaces the stored theme: brandColor, canvasBackground, chartPalette (brand derives series colors from brandColor), and widgetDefaults, the appearance every widget inherits unless it sets its own.',
+                'Update the open dashboard name, timezone, default date range, or theme. theme replaces the stored theme: brandColor, canvasBackground, chartPalette (brand derives series colors from brandColor), and widgetDefaults, the appearance every widget inherits unless it sets its own. Colors are theme:brand, theme:surface, theme:muted, theme:foreground, or #rrggbb. Theme references follow the viewer light or dark mode; a hex background pins the mode its text reads on, so prefer theme:surface and theme:muted for neutral surfaces.',
               readOnly: false,
               fixed,
             },
@@ -162,14 +164,14 @@ export function useWebMcpTools(options: WebMcpOptions) {
             {
               action: 'addWidget',
               description:
-                'Validate and append a widget to the specified page of the open dashboard. Provide its full definition and size. Table metrics can include ordered conditionalFormat threshold rules or a colorScale (heatmap or in-cell bar scaled from the metric minimum to maximum, invert when lower is better), not both; tables with two or more dimensions can set showSubtotals, and pivotDimension creates grouped columns. Bar charts take colorBy to paint one color per metric or one per bar. Combo charts give each metric a mark (bar or line) and an axis (left or right); metrics on one axis must share a dataType. Card titles take titleStyle and text widgets take textStyle. Image widgets take an assetId from listAssets with alt text, fit (contain or cover), an optional https href and an optional title; without assetId they are a placeholder viewers do not see. Every widget takes an optional appearance (background, border, radius, shadow) that overrides the theme widgetDefaults field by field. yresonance computes its coordinates.',
+                'Validate and append a widget to the specified page of the open dashboard. Provide its full definition and size. Table metrics can include ordered conditionalFormat threshold rules or a colorScale (heatmap or in-cell bar scaled from the metric minimum to maximum, invert when lower is better), not both; tables with two or more dimensions can set showSubtotals, and pivotDimension creates grouped columns. Bar charts take colorBy to paint one color per metric or one per bar. Combo charts give each metric a mark (bar or line) and an axis (left or right); metrics on one axis must share a dataType. Card titles take titleStyle, scorecard and gauge values take valueStyle (its size sm, base or lg steps around the default that scales with the tile), and text widgets take textStyle. Image widgets take an assetId from listAssets with alt text, fit (contain or cover), an optional https href and an optional title; without assetId they are a placeholder viewers do not see. Every widget takes an optional appearance (background, border, radius, shadow) that overrides the theme widgetDefaults field by field. yresonance computes its coordinates.',
               readOnly: false,
               fixed,
             },
             {
               action: 'updateWidget',
               description:
-                'Replace a widget definition on the open dashboard after reading it with getDashboard. Table metrics support ordered conditionalFormat threshold rules with semantic colors or a colorScale heatmap or in-cell bar (invert when lower is better), not both; showSubtotals groups by the first dimension, and pivotDimension creates grouped columns. Bar charts take colorBy to paint one color per metric or one per bar. Combo charts give each metric a mark (bar or line) and an axis (left or right); metrics on one axis must share a dataType. Card titles take titleStyle and text widgets take textStyle. Every widget takes an optional appearance (background, border, radius, shadow) that overrides the theme widgetDefaults field by field.',
+                'Replace a widget definition on the open dashboard after reading it with getDashboard. Table metrics support ordered conditionalFormat threshold rules with semantic colors or a colorScale heatmap or in-cell bar (invert when lower is better), not both; showSubtotals groups by the first dimension, and pivotDimension creates grouped columns. Bar charts take colorBy to paint one color per metric or one per bar. Combo charts give each metric a mark (bar or line) and an axis (left or right); metrics on one axis must share a dataType. Card titles take titleStyle, scorecard and gauge values take valueStyle (its size sm, base or lg steps around the default that scales with the tile), and text widgets take textStyle. Every widget takes an optional appearance (background, border, radius, shadow) that overrides the theme widgetDefaults field by field.',
               readOnly: false,
               fixed,
             },
@@ -189,7 +191,7 @@ export function useWebMcpTools(options: WebMcpOptions) {
             {
               action: 'moveWidget',
               description:
-                'Move or resize a widget, optionally to another pageId on the open dashboard. The placement must stay inside the grid and may overlap other widgets. Later widgets on a page paint on top; a widget moved to another page lands on top. Set stacking to front or back to move it to the top or bottom, for example to put a text widget behind a group of charts.',
+                'Move or resize a widget, optionally to another pageId on the open dashboard. The placement must stay inside the grid and may overlap other widgets. Resizing on the same page pushes widgets below that it now covers further down. Later widgets on a page paint on top; a widget moved to another page lands on top. Set stacking to front or back to move it to the top or bottom, for example to put a text widget behind a group of charts.',
               readOnly: false,
               fixed,
             },
@@ -300,6 +302,12 @@ export function useWebMcpTools(options: WebMcpOptions) {
                 'Permanently delete a dashboard and all its share links and user grants. Datasources are kept. Requires editor access.',
               readOnly: false,
             },
+            {
+              action: 'setDashboardFavorite',
+              description:
+                'Star or unstar a dashboard for the signed-in user only. Starred dashboards are listed first. Returns the dashboard id and its favorite state.',
+              readOnly: false,
+            },
           ]
         : [];
     const dataSourceTools: ToolSpec[] = options.canManageDataSources
@@ -339,12 +347,16 @@ export function useWebMcpTools(options: WebMcpOptions) {
             description: 'List R2 objects only under the active workspace prefix.',
             readOnly: true,
           },
-          {
-            action: 'updateDatasource',
-            description:
-              'Update a datasource caching policy for all dashboards using it. Choose default, disabled, or a duration in seconds. Returns the saved datasource.',
-            readOnly: false,
-          },
+          ...(options.isEditor
+            ? [
+                {
+                  action: 'updateDatasource',
+                  description:
+                    'Rename a datasource and/or update its caching policy for all dashboards using it. Pass only the fields to change. Names are unique per workspace. Caching is default, disabled, or a duration in seconds. Returns the saved datasource.',
+                  readOnly: false,
+                } satisfies ToolSpec,
+              ]
+            : []),
           {
             action: 'registerDatasource',
             description:
@@ -378,7 +390,7 @@ export function useWebMcpTools(options: WebMcpOptions) {
                 {
                   action: 'updateFieldMetadata',
                   description:
-                    'Update field semantics, label, canonical name, visibility, description, default aggregation, or cast override.',
+                    'Update field semantics, currency (EUR or USD), label, canonical name, visibility, description, default aggregation, or cast override.',
                   readOnly: false,
                 },
                 {
@@ -431,6 +443,7 @@ export function useWebMcpTools(options: WebMcpOptions) {
     options.canCreate,
     options.canEdit,
     options.canManageDataSources,
+    options.isEditor,
     options.isAdmin,
     options.onToolUse,
     options.onMutation,

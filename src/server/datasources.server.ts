@@ -36,7 +36,11 @@ import {
   libraryMetricApplies,
   seedField,
 } from './datasource-operations.server';
-import { authorizeDashboard, dashboardUsesDataSource } from './dashboard-access.server';
+import {
+  authorizeDashboard,
+  dashboardUsesDataSource,
+  isWorkspaceEditor,
+} from './dashboard-access.server';
 
 export async function listDatasourceProviders() {
   await requireSession();
@@ -68,21 +72,54 @@ export async function listDataSources() {
   return sourceRows.map((row) => ({ ...row, fieldCount: totals.get(row.id) ?? 0 }));
 }
 
+// Renames a datasource and/or changes its caching policy. Only the given fields change.
+// Viewers cannot do either.
 export async function updateDatasource(
   request: Extract<ApiRequest, { action: 'updateDatasource' }>,
 ) {
   const session = await requireSession();
-  const source = await loadDataSource(request.dataSourceId, session.workspace.id);
-  await database()
-    .update(dataSources)
-    .set({ cachePolicy: request.cachePolicy, updatedAt: new Date().toISOString() })
-    .where(and(eq(dataSources.id, source.id), eq(dataSources.workspaceId, session.workspace.id)));
-  console.info('yresonance.datasource_cache_policy', {
-    datasourceId: source.id,
-    workspaceId: session.workspace.id,
-    cachePolicy: request.cachePolicy,
-  });
-  return { ...source, cachePolicy: request.cachePolicy };
+  if (!(await isWorkspaceEditor(session)))
+    throw new ApiError(
+      403,
+      'datasource_edit_denied',
+      'Only dashboard editors and admins can rename a datasource or change its caching.',
+    );
+  const workspaceId = session.workspace.id;
+  const source = await loadDataSource(request.dataSourceId, workspaceId);
+  const { name, cachePolicy } = request;
+  if (name === undefined && cachePolicy === undefined)
+    throw new ApiError(400, 'datasource_update_empty', 'Give a new name or cache policy.');
+  const db = database();
+  const renamed = name !== undefined && name !== source.name;
+  const nameTaken = () =>
+    new ApiError(409, 'datasource_name_taken', `A datasource named "${name}" already exists.`);
+  if (renamed) {
+    const [taken] = await db
+      .select({ id: dataSources.id })
+      .from(dataSources)
+      .where(and(eq(dataSources.workspaceId, workspaceId), eq(dataSources.name, name)))
+      .limit(1);
+    if (taken) throw nameTaken();
+  }
+  try {
+    await db
+      .update(dataSources)
+      .set({ name, cachePolicy, updatedAt: new Date().toISOString() })
+      .where(and(eq(dataSources.id, source.id), eq(dataSources.workspaceId, workspaceId)));
+  } catch (error) {
+    // A concurrent rename to the same name can pass the lookup above; the unique index catches it.
+    if (renamed && isUniqueViolation(error)) throw nameTaken();
+    throw error;
+  }
+  if (renamed)
+    console.info('yresonance.datasource_rename', { datasourceId: source.id, workspaceId });
+  if (cachePolicy)
+    console.info('yresonance.datasource_cache_policy', {
+      datasourceId: source.id,
+      workspaceId,
+      cachePolicy,
+    });
+  return { ...source, name: name ?? source.name, cachePolicy: cachePolicy ?? source.cachePolicy };
 }
 
 export async function describeDatasource(
@@ -489,4 +526,10 @@ export async function updateFieldMetadata(
   if (!row) throw new ApiError(404, 'field_not_found', 'Field not found.');
   await database().update(fields).set(request.patch).where(eq(fields.id, row.id));
   return database().query.fields.findFirst({ where: eq(fields.id, row.id) });
+}
+
+// Postgres unique_violation, reported by pg directly or wrapped by drizzle as the cause.
+function isUniqueViolation(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  return ('code' in error && error.code === '23505') || isUniqueViolation(error.cause);
 }

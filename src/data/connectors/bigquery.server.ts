@@ -58,7 +58,6 @@ export function bigqueryBackend(connection = loadConnection): AnalyticsDataBacke
             query: {
               query: query.sql,
               useLegacySql: false,
-              maximumBytesBilled: config.maximumBytesBilled,
               parameterMode: 'POSITIONAL',
               queryParameters: query.parameters.map(parameter),
             },

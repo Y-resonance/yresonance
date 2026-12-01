@@ -6,6 +6,7 @@ import {
   type DateGranularity,
   type TextStyle,
   textStyleSchema,
+  valueStyleSchema,
   type BarColorBy,
 } from '#/domain/schema';
 import {
@@ -17,6 +18,7 @@ import {
 } from './shared';
 import { type LibraryMetricDraft } from '#/components/metric-formula-dialog';
 import { useState, useRef, useEffect, lazy, Suspense } from 'react';
+import type { z } from 'zod';
 import { type DatasourceFieldRow } from '#/domain/datasource-fields';
 import { changeSource } from './datasource';
 import { calculatedFieldRow, DatasourceDialog } from './datasource-dialog';
@@ -205,7 +207,10 @@ export function WidgetSettings({
               onCommit={(title) => void commit({ ...definition, title })}
             />
           </Field>
-          <TitleStyleSettings
+          <TextStyleSettings
+            label="Title style"
+            fields={titleStyleFields}
+            schema={textStyleSchema}
             value={definition.titleStyle}
             onChange={(titleStyle) => void commit({ ...definition, titleStyle })}
           />
@@ -299,6 +304,15 @@ export function WidgetSettings({
                 commit={commitMetric}
                 onEditCalculatedField={editCalculatedField}
               />
+              {definition.type === 'scorecard' || definition.type === 'gauge' ? (
+                <TextStyleSettings
+                  label="Value style"
+                  fields={valueStyleFields}
+                  schema={valueStyleSchema}
+                  value={definition.valueStyle}
+                  onChange={(valueStyle) => void commit({ ...definition, valueStyle })}
+                />
+              ) : null}
               <FilterSettings definition={definition} fields={fields} commit={commit} />
               <TypeSettings
                 definition={definition}
@@ -648,7 +662,16 @@ function TitleInput({
   );
 }
 
-const titleStyleFields = [
+type TextStyleField = {
+  key: 'size' | 'transform' | 'align' | 'tone';
+  label: string;
+  options: Record<string, string>;
+  // Options without an icon show sample text styled with their own value.
+  icons?: Record<string, LucideIcon>;
+  fullWidth?: boolean;
+};
+
+const titleStyleFields: TextStyleField[] = [
   {
     key: 'size',
     label: 'Size',
@@ -673,14 +696,12 @@ const titleStyleFields = [
     label: 'Font color',
     options: { default: 'Normal', muted: 'Muted', primary: 'Accent' },
   },
-] as const satisfies ReadonlyArray<{
-  key: keyof TextStyle;
-  label: string;
-  options: Record<string, string>;
-  // Options without an icon show sample text styled with their own value.
-  icons?: Record<string, LucideIcon>;
-  fullWidth?: boolean;
-}>;
+];
+
+// A value steps around its fluid default (M), so it gets three relative sizes instead of the title's.
+const valueStyleFields = titleStyleFields.map((field) =>
+  field.key === 'size' ? { ...field, options: { sm: 'S', base: 'M', lg: 'L' } } : field,
+);
 
 const titleFormats = [
   { value: 'bold', label: 'Bold', Icon: BoldIcon },
@@ -697,18 +718,25 @@ function textStylePreview(key: keyof TextStyle, option: string) {
 }
 
 /**
- * Presentation controls for a card title. Every property can stay unset, in which case the title
- * renders with the app defaults, and a style with nothing set is stored as absent.
+ * Presentation controls for a card title or a scorecard value. Every property can stay unset, in
+ * which case the text renders with the app defaults, and a style with nothing set is stored as
+ * absent.
  */
-function TitleStyleSettings({
+function TextStyleSettings<Style extends TextStyle>({
+  label,
+  fields,
+  schema,
   value,
   onChange,
 }: {
-  value: TextStyle | undefined;
-  onChange: (style: TextStyle | undefined) => void;
+  label: string;
+  fields: TextStyleField[];
+  schema: z.ZodType<Style>;
+  value: Style | undefined;
+  onChange: (style: Style | undefined) => void;
 }) {
   const update = (changes: Record<string, string | boolean | undefined>) => {
-    const parsed = textStyleSchema.safeParse(
+    const parsed = schema.safeParse(
       Object.fromEntries(
         Object.entries({ ...value, ...changes }).filter(([, setting]) => setting !== undefined),
       ),
@@ -737,7 +765,7 @@ function TitleStyleSettings({
       <span className="text-xs text-muted-foreground">Format</span>
       <ToggleGroup
         multiple
-        aria-label="Title style: format"
+        aria-label={`${label}: format`}
         variant="outline"
         spacing={0}
         className="w-full"
@@ -760,21 +788,16 @@ function TitleStyleSettings({
   );
   return (
     <Field>
-      <FieldLabel>Title style</FieldLabel>
+      <FieldLabel>{label}</FieldLabel>
       <div className="grid grid-cols-2 gap-2">
-        {titleStyleFields.flatMap((setting) => {
-          const icons: Record<string, LucideIcon> | undefined =
-            'icons' in setting ? setting.icons : undefined;
+        {fields.flatMap((setting) => {
           const selected = value?.[setting.key];
           const group = (
-            <div
-              key={setting.key}
-              className={cn('grid gap-1', 'fullWidth' in setting && 'col-span-2')}
-            >
+            <div key={setting.key} className={cn('grid gap-1', setting.fullWidth && 'col-span-2')}>
               <span className="text-xs text-muted-foreground">{setting.label}</span>
               {/* Pressing the selected option again unsets the property, back to the app default. */}
               <ToggleGroup
-                aria-label={`Title style: ${setting.label.toLowerCase()}`}
+                aria-label={`${label}: ${setting.label.toLowerCase()}`}
                 variant="outline"
                 spacing={0}
                 className="w-full"
@@ -782,7 +805,7 @@ function TitleStyleSettings({
                 onValueChange={([next]) => update({ [setting.key]: next })}
               >
                 {Object.entries(setting.options).map(([option, name]) => {
-                  const Icon = icons?.[option];
+                  const Icon = setting.icons?.[option];
                   return (
                     <ToggleGroupItem
                       key={option}

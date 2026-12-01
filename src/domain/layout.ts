@@ -175,6 +175,22 @@ export function validateLayoutUpdate(
   return { ok: true };
 }
 
+/**
+ * Shrinks an offset for a group of selected widgets so none of them leaves the grid's left, right,
+ * or top edge. The group moves as one block, so a member at the edge stops all of them.
+ */
+export function clampGroupOffset(
+  placements: DashboardWidget['layout'][],
+  dx: number,
+  dy: number,
+  columns = 12,
+) {
+  const left = Math.min(...placements.map((placement) => placement.x));
+  const right = Math.max(...placements.map((placement) => placement.x + placement.width));
+  const top = Math.min(...placements.map((placement) => placement.y));
+  return { dx: Math.min(Math.max(dx, -left), columns - right), dy: Math.max(dy, -top) };
+}
+
 /** Moves one widget to the top (`front`) or bottom (`back`) of the paint order. */
 export function restack<T extends { id: string }>(
   widgets: T[],
@@ -197,6 +213,46 @@ export function placementsOverlap(
     left.y + left.height <= right.y ||
     right.y + right.height <= left.y
   );
+}
+
+/**
+ * After a widget is resized, moves the widgets underneath it down so they are not covered. Only
+ * widgets that started at or below its old bottom edge and are newly overlapped move, and each
+ * moved widget pushes the ones under it in turn. A widget never pushes one it already overlapped,
+ * so a text widget layered behind charts usually keeps its place. Widgets above the resized one
+ * never move; one beside it only moves when a pushed widget lands on it. A stacked pair can still
+ * come apart when the cascade pushes only one of them; that is rare and accepted. Shrinking moves
+ * nothing.
+ */
+export function pushDownBelow<T extends { id: string; layout: DashboardWidget['layout'] }>(
+  widgets: T[],
+  resizedId: string,
+  previous: DashboardWidget['layout'],
+) {
+  const placements = new Map(widgets.map((widget) => [widget.id, widget.layout]));
+  // Overlap checks use the layout before the resize, so a widget never pushes one it was already
+  // stacked with. A cascade can still separate a stacked pair when only one of them is pushed.
+  const original = new Map(placements).set(resizedId, previous);
+  const pushers = [{ id: resizedId, before: previous }];
+  for (let pusher = pushers.shift(); pusher; pusher = pushers.shift()) {
+    const after = placements.get(pusher.id)!;
+    for (const [id, placement] of placements) {
+      if (
+        id === pusher.id ||
+        id === resizedId ||
+        placement.y < pusher.before.y + pusher.before.height ||
+        placementsOverlap(original.get(id)!, original.get(pusher.id)!) ||
+        !placementsOverlap(placement, after)
+      )
+        continue;
+      placements.set(id, { ...placement, y: after.y + after.height });
+      pushers.push({ id, before: placement });
+    }
+  }
+  return widgets.map((widget) => {
+    const layout = placements.get(widget.id)!;
+    return layout === widget.layout ? widget : { ...widget, layout };
+  });
 }
 
 export function rollbackFailedLayout(

@@ -65,8 +65,11 @@ try {
   });
   await retry(listDashboards);
   const page = await fetch(`http://localhost:${port}/datasources`);
-  if (!page.ok || !(await page.text()).includes('<html'))
+  const html = await page.text();
+  if (!page.ok || !html.includes('<html'))
     throw new Error(`The packaged app answered ${page.status} for a page.`);
+  if (!html.includes('<title>Datasources | Acme Reports</title>'))
+    throw new Error('The packaged app ignores the name set in its Vite config.');
 
   // A long-running server shares one pool, so request volume does not decide its connections.
   await Promise.all(Array.from({ length: 30 }, listDashboards));

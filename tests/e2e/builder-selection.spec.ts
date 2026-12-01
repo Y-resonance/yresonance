@@ -81,6 +81,92 @@ test('finishing a widget drag keeps the widget selected', async ({ page }) => {
   await expect(settings.getByRole('heading', { name: 'Media spend' })).toBeVisible();
 });
 
+test('shift-clicked widgets move together by drag and arrow keys', async ({ page }) => {
+  const state = await mockYresonanceApi(page, { role: 'editor' });
+  await page.goto('/dashboards/dash_demo');
+  await expect(page.getByRole('status', { name: 'Changes saved' })).toBeVisible();
+  const placement = (id: string) =>
+    state.dashboard.pages[0].widgets.find((widget) => widget.id === id)?.layout;
+
+  await page.getByRole('button', { name: 'Edit Media spend' }).click();
+  await page.getByRole('button', { name: 'Edit Campaigns' }).click({ modifiers: ['Shift'] });
+  const settings = page.getByRole('complementary');
+  await expect(settings.getByRole('heading', { name: '2 widgets selected' })).toBeVisible();
+
+  // Dragging one of them carries the other along by the same rows.
+  const card = page.locator('.react-grid-item').filter({ hasText: 'Media spend' });
+  await card.hover();
+  const box = (await card.locator('.widget-drag-handle').boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + 200, { steps: 12 });
+  await page.mouse.up();
+  await expect.poll(() => placement('w_spend')?.y).toBeGreaterThan(2);
+  const moved = placement('w_spend')!.y - 2;
+  expect(placement('w_campaigns')).toEqual({ x: 4, y: 2 + moved, width: 8, height: 5 });
+  await expect(settings.getByRole('heading', { name: '2 widgets selected' })).toBeVisible();
+
+  // Campaigns already touches the right edge, so the group stays put; up moves both one row.
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowUp');
+  await expect.poll(() => placement('w_spend')?.y).toBe(1 + moved);
+  expect(placement('w_spend')?.x).toBe(0);
+  expect(placement('w_campaigns')).toEqual({ x: 4, y: 1 + moved, width: 8, height: 5 });
+});
+
+test('Delete removes every selected widget after one confirmation', async ({ page }) => {
+  const state = await mockYresonanceApi(page, { role: 'editor' });
+  await page.goto('/dashboards/dash_demo');
+  await expect(page.getByRole('status', { name: 'Changes saved' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Edit Media spend' }).click();
+  await page.getByRole('button', { name: 'Edit Campaigns' }).click({ modifiers: ['Shift'] });
+  await page.keyboard.press('Delete');
+  const confirmation = page.getByRole('dialog');
+  await expect(confirmation.getByText('Remove 2 widgets?')).toBeVisible();
+  await confirmation.getByRole('button', { name: 'Remove 2 widgets' }).click();
+
+  await expect(confirmation).toBeHidden();
+  expect(state.dashboard.pages[0].widgets.map((widget) => widget.id)).toEqual([
+    'w_date',
+    'w_platform',
+  ]);
+});
+
+test('retrying a partly failed bulk remove only removes what is left', async ({ page }) => {
+  const state = await mockYresonanceApi(page, { role: 'editor' });
+  let failCampaigns = true;
+  await page.route('**/api/yresonance', async (route) => {
+    const request = route.request().postDataJSON();
+    if (request.action === 'removeWidget' && request.widgetId === 'w_campaigns' && failCampaigns) {
+      failCampaigns = false;
+      return route.fulfill({
+        status: 500,
+        json: { ok: false, error: { code: 'internal', message: 'Try again.' } },
+      });
+    }
+    return route.fallback();
+  });
+  await page.goto('/dashboards/dash_demo');
+  await expect(page.getByRole('status', { name: 'Changes saved' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Edit Media spend' }).click();
+  await page.getByRole('button', { name: 'Edit Campaigns' }).click({ modifiers: ['Shift'] });
+  await page.keyboard.press('Delete');
+  const confirmation = page.getByRole('dialog');
+  await confirmation.getByRole('button', { name: 'Remove 2 widgets' }).click();
+
+  // Media spend is gone; the dialog keeps only Campaigns for the retry.
+  const retry = confirmation.getByRole('button', { name: 'Remove widget' });
+  await expect(retry).toBeVisible();
+  await retry.click();
+  await expect(confirmation).toBeHidden();
+  expect(state.dashboard.pages[0].widgets.map((widget) => widget.id)).toEqual([
+    'w_date',
+    'w_platform',
+  ]);
+});
+
 test('a widget resizes from anywhere along its border', async ({ page }) => {
   const state = await mockYresonanceApi(page, { role: 'editor' });
   await page.goto('/dashboards/dash_demo');
@@ -108,6 +194,31 @@ test('a widget resizes from anywhere along its border', async ({ page }) => {
     .toBeGreaterThan(5);
 });
 
+test('growing a widget pushes the widgets it covers down', async ({ page }) => {
+  const state = await mockYresonanceApi(page, { role: 'editor' });
+  await page.goto('/dashboards/dash_demo');
+  await expect(page.getByRole('status', { name: 'Changes saved' })).toBeVisible();
+
+  const bottomEdge = page
+    .locator('.react-grid-item')
+    .filter({ hasText: 'Date range' })
+    .locator('.react-resizable-handle-s');
+  const edgeBox = (await bottomEdge.boundingBox())!;
+  await page.mouse.move(edgeBox.x + edgeBox.width / 2, edgeBox.y + edgeBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(edgeBox.x + edgeBox.width / 2, edgeBox.y + edgeBox.height / 2 + 130, {
+    steps: 12,
+  });
+  await page.mouse.up();
+
+  const rowOf = (id: string) =>
+    state.dashboard.pages[0].widgets.find((widget) => widget.id === id)!.layout.y;
+  await expect.poll(() => rowOf('w_spend')).toBe(4);
+  // Widgets beside the grown one keep their rows.
+  expect(rowOf('w_platform')).toBe(0);
+  expect(rowOf('w_campaigns')).toBe(2);
+});
+
 test('a control widget can be resized to one row', async ({ page }) => {
   const state = await mockYresonanceApi(page, { role: 'editor' });
   const dateControl = state.dashboard.pages[0].widgets.find((widget) => widget.id === 'w_date')!;
@@ -133,6 +244,38 @@ test('a control widget can be resized to one row', async ({ page }) => {
         state.dashboard.pages[0].widgets.find((widget) => widget.id === 'w_date')?.layout.height,
     )
     .toBe(1);
+});
+
+test('a text widget can be resized to a single cell', async ({ page }) => {
+  const state = await mockYresonanceApi(page, { role: 'editor' });
+  state.dashboard.pages[0].widgets.push({
+    id: 'w_label',
+    layout: { x: 0, y: 7, width: 4, height: 3 },
+    definition: { type: 'text', content: { schemaVersion: 'markdown-v1', document: 'Q3' } },
+    definitionHash: 'hash_label',
+  });
+  await page.goto('/dashboards/dash_demo');
+  await expect(page.getByRole('status', { name: 'Changes saved' })).toBeVisible();
+
+  const label = page.locator('[data-widget-id="w_label"]');
+  const labelBox = (await label.boundingBox())!;
+  const layout = () =>
+    state.dashboard.pages[0].widgets.find((widget) => widget.id === 'w_label')?.layout;
+  // Pulls each edge back into the widget's first cell, one saved resize at a time.
+  for (const [edge, toX, toY, expected] of [
+    ['s', undefined, labelBox.y + 20, { width: 4, height: 1 }],
+    ['e', labelBox.x + 20, undefined, { width: 1, height: 1 }],
+  ] as const) {
+    const handle = (await label.locator(`.react-resizable-handle-${edge}`).boundingBox())!;
+    const fromX = handle.x + handle.width / 2;
+    const fromY = handle.y + handle.height / 2;
+    await page.mouse.move(fromX, fromY);
+    await page.mouse.down();
+    await page.mouse.move(toX ?? fromX, toY ?? fromY, { steps: 12 });
+    await page.mouse.up();
+    await expect.poll(layout).toMatchObject(expected);
+  }
+  await expect(label).toContainText('Q3');
 });
 
 test('the toolbar adds a widget while another one is being edited', async ({ page }) => {
