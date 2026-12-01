@@ -10,8 +10,9 @@ bun run db:migrate:local
 bun run dev
 ```
 
-`bun run dev` checks connectivity and never starts a database. The default connection is
-`postgres://yresonance:yresonance@localhost:5432/yresonance`. Override the application connection
+`bun run dev` and the local migrate commands check connectivity first and never start a database.
+When Postgres is unreachable they print the cause, including whether Docker is running.
+The default connection is `postgres://yresonance:yresonance@localhost:5432/yresonance`. Override the application connection
 with `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE`. For a custom migration target,
 use `DATABASE_URL=<direct connection> bunx drizzle-kit migrate`.
 Compose uses Postgres 18, matching the verified PlanetScale preview branch major version.
