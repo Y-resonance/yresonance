@@ -596,7 +596,12 @@ function Builder({
         action: 'remove',
         widget_count: widgets.length,
       });
-    for (const widget of widgets) if (!(await removeWidget(widget))) return false;
+    // Drop each removed widget from the dialog right away, so a retry after a failure only
+    // removes what is still there.
+    for (const widget of widgets) {
+      if (!(await removeWidget(widget))) return false;
+      setRemoveTargets((current) => current.filter((target) => target.id !== widget.id));
+    }
     return true;
   }
 

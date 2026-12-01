@@ -133,6 +133,40 @@ test('Delete removes every selected widget after one confirmation', async ({ pag
   ]);
 });
 
+test('retrying a partly failed bulk remove only removes what is left', async ({ page }) => {
+  const state = await mockYresonanceApi(page, { role: 'editor' });
+  let failCampaigns = true;
+  await page.route('**/api/yresonance', async (route) => {
+    const request = route.request().postDataJSON();
+    if (request.action === 'removeWidget' && request.widgetId === 'w_campaigns' && failCampaigns) {
+      failCampaigns = false;
+      return route.fulfill({
+        status: 500,
+        json: { ok: false, error: { code: 'internal', message: 'Try again.' } },
+      });
+    }
+    return route.fallback();
+  });
+  await page.goto('/dashboards/dash_demo');
+  await expect(page.getByRole('status', { name: 'Changes saved' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Edit Media spend' }).click();
+  await page.getByRole('button', { name: 'Edit Campaigns' }).click({ modifiers: ['Shift'] });
+  await page.keyboard.press('Delete');
+  const confirmation = page.getByRole('dialog');
+  await confirmation.getByRole('button', { name: 'Remove 2 widgets' }).click();
+
+  // Media spend is gone; the dialog keeps only Campaigns for the retry.
+  const retry = confirmation.getByRole('button', { name: 'Remove widget' });
+  await expect(retry).toBeVisible();
+  await retry.click();
+  await expect(confirmation).toBeHidden();
+  expect(state.dashboard.pages[0].widgets.map((widget) => widget.id)).toEqual([
+    'w_date',
+    'w_platform',
+  ]);
+});
+
 test('a widget resizes from anywhere along its border', async ({ page }) => {
   const state = await mockYresonanceApi(page, { role: 'editor' });
   await page.goto('/dashboards/dash_demo');
