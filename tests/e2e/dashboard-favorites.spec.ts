@@ -105,6 +105,7 @@ test('quick star clicks are saved in click order and none bounces back', async (
       .getByRole('row', { name: new RegExp(name) })
       .getByRole('button', { name: 'Star', exact: true });
   await star('Gamma').click();
+  await expect.poll(() => saved.length).toBe(1);
   await page.mouse.move(0, 0);
   await star('Beta').click();
   await expect(names).toHaveText(['Gamma', 'Beta', 'Alpha']);

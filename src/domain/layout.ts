@@ -228,7 +228,8 @@ export function pushDownBelow<T extends { id: string; layout: DashboardWidget['l
   previous: DashboardWidget['layout'],
 ) {
   const placements = new Map(widgets.map((widget) => [widget.id, widget.layout]));
-  // Overlap checks use the layout before the resize, so a cascade never separates a stacked pair.
+  // Overlap checks use the layout before the resize, so a widget never pushes one it was already
+  // stacked with. A cascade can still separate a stacked pair when only one of them is pushed.
   const original = new Map(placements).set(resizedId, previous);
   const pushers = [{ id: resizedId, before: previous }];
   for (let pusher = pushers.shift(); pusher; pusher = pushers.shift()) {
