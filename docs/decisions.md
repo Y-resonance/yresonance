@@ -166,8 +166,10 @@ explain. Update it when a decision changes, not when an implementation detail do
   widgets with one `updateLayout`. The stacked phone layout keeps reading order (top to bottom, left
   to right) and ignores overlap.
 - Resizing a widget pushes the widgets below it that it now covers further down, and those push
-  the ones under them. Overlaps that existed before the resize stay, and widgets above or beside it
-  never move, so layering survives. Dragging still places freely, and shrinking pulls nothing up.
+  the ones under them. A widget never pushes one it already overlapped, and widgets above or beside
+  the resized one never move, so layering usually survives. A stacked pair can still come apart
+  when the cascade pushes only one of them; grouping stacked widgets was judged not worth the
+  complexity for this rare case. Dragging still places freely, and shrinking pulls nothing up.
   The canvas and `moveWidget` (when it changes size on the same page) share this rule.
 - Bar, pie and line charts drill down through editor-defined levels (`drillDimensions`). The
   viewer only supplies clicked values as `drillPath`, which `queryWidget` turns into equality

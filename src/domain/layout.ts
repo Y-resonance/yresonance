@@ -218,9 +218,10 @@ export function placementsOverlap(
 /**
  * After a widget is resized, moves the widgets underneath it down so they are not covered. Only
  * widgets that started at or below its old bottom edge and are newly overlapped move, and each
- * moved widget pushes the ones under it in turn. Overlaps that existed before stay, so a text
- * widget layered behind charts keeps its place, and widgets above or beside the resized one never
- * move. Shrinking moves nothing.
+ * moved widget pushes the ones under it in turn. A widget never pushes one it already overlapped,
+ * so a text widget layered behind charts usually keeps its place, and widgets above or beside the
+ * resized one never move. A stacked pair can still come apart when the cascade pushes only one of
+ * them; that is rare and accepted. Shrinking moves nothing.
  */
 export function pushDownBelow<T extends { id: string; layout: DashboardWidget['layout'] }>(
   widgets: T[],
