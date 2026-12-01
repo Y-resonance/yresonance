@@ -54,6 +54,7 @@ import {
 } from '#/domain/schema';
 import { useWebMcpTools } from '#/webmcp/use-webmcp-tools';
 import { pageTitle, usePageTitle } from '#/lib/page-title';
+import { appName } from '#/lib/app-name';
 
 export const Route = createFileRoute('/datasources/$datasourceId')({
   component: DatasourcePage,
@@ -62,8 +63,7 @@ export const Route = createFileRoute('/datasources/$datasourceId')({
       { title: pageTitle('Datasource') },
       {
         name: 'description',
-        content:
-          'Rename datasources and manage their fields, labels, calculated fields and query caching in yresonance.',
+        content: `Rename datasources and manage their fields, labels, calculated fields and query caching in ${appName}.`,
       },
     ],
   }),

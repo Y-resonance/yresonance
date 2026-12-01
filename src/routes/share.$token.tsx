@@ -19,6 +19,7 @@ import type { DashboardDocument } from '#/domain/schema';
 import type { ImageAsset } from '#/domain/image-assets';
 import { pageTitle, usePageTitle } from '#/lib/page-title';
 import { useWebMcpTools } from '#/webmcp/use-webmcp-tools';
+import { appName } from '#/lib/app-name';
 
 export const Route = createFileRoute('/share/$token')({
   validateSearch: z.object({
@@ -31,7 +32,7 @@ export const Route = createFileRoute('/share/$token')({
       { title: pageTitle('Shared dashboard') },
       {
         name: 'description',
-        content: 'View a shared yresonance report and explore its charts, tables and filters.',
+        content: `View a shared ${appName} report and explore its charts, tables and filters.`,
       },
     ],
   }),
@@ -59,7 +60,7 @@ function SharedDashboard() {
       <main className="mx-auto min-h-screen w-full max-w-[100rem] px-4 py-6 sm:px-6">
         <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="text-sm font-medium text-muted-foreground">yresonance</p>
+            <p className="text-sm font-medium text-muted-foreground">{appName}</p>
             <h1 className="text-3xl font-semibold tracking-tight">
               {dashboard?.name ?? 'Shared dashboard'}
             </h1>

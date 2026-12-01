@@ -1,3 +1,5 @@
+import { pageTitle } from '#/lib/page-title';
+
 export const siteUrl = 'https://yresonance.com';
 
 export const publicPages = {
@@ -39,7 +41,7 @@ export const landingFaqs = [
 // Placeholder pages stay out of search results and, by skipping publicPages, out of the sitemap.
 export function wipPageHead(title: string) {
   return {
-    meta: [{ title: `${title} | yresonance` }, { name: 'robots', content: 'noindex' }],
+    meta: [{ title: pageTitle(title) }, { name: 'robots', content: 'noindex' }],
   };
 }
 

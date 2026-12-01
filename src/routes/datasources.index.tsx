@@ -20,6 +20,7 @@ import {
 } from '#/domain/datasource-overview';
 import { useWebMcpTools } from '#/webmcp/use-webmcp-tools';
 import { pageTitle } from '#/lib/page-title';
+import { appName } from '#/lib/app-name';
 
 export const Route = createFileRoute('/datasources/')({
   component: DatasourcesPage,
@@ -28,7 +29,7 @@ export const Route = createFileRoute('/datasources/')({
       { title: pageTitle('Datasources') },
       {
         name: 'description',
-        content: 'Manage the data sources used by your yresonance reporting dashboards.',
+        content: `Manage the data sources used by your ${appName} reporting dashboards.`,
       },
     ],
   }),
