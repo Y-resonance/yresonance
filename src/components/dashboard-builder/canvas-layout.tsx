@@ -204,16 +204,18 @@ export function BuilderCanvas({
   const layout = useMemo<Layout>(
     () => [
       ...dashboard.widgets.map((widget) => {
-        const control =
-          widget.definition.type === 'control' || widget.definition.type === 'dateControl';
+        const { type } = widget.definition;
+        const control = type === 'control' || type === 'dateControl';
+        // Text can shrink to a single cell for short labels; controls need room for their inputs.
+        const min = type === 'text' ? { w: 1, h: 1 } : control ? { w: 4, h: 1 } : { w: 2, h: 2 };
         return {
           i: widget.id,
           x: widget.layout.x,
           y: widget.layout.y,
           w: widget.layout.width,
           h: widget.layout.height,
-          minW: control ? 4 : 2,
-          minH: control ? 1 : 2,
+          minW: min.w,
+          minH: min.h,
         };
       }),
       ...(pendingAddition

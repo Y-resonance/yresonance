@@ -160,6 +160,38 @@ test('a control widget can be resized to one row', async ({ page }) => {
     .toBe(1);
 });
 
+test('a text widget can be resized to a single cell', async ({ page }) => {
+  const state = await mockYresonanceApi(page, { role: 'editor' });
+  state.dashboard.pages[0].widgets.push({
+    id: 'w_label',
+    layout: { x: 0, y: 7, width: 4, height: 3 },
+    definition: { type: 'text', content: { schemaVersion: 'markdown-v1', document: 'Q3' } },
+    definitionHash: 'hash_label',
+  });
+  await page.goto('/dashboards/dash_demo');
+  await expect(page.getByRole('status', { name: 'Changes saved' })).toBeVisible();
+
+  const label = page.locator('[data-widget-id="w_label"]');
+  const labelBox = (await label.boundingBox())!;
+  const layout = () =>
+    state.dashboard.pages[0].widgets.find((widget) => widget.id === 'w_label')?.layout;
+  // Pulls each edge back into the widget's first cell, one saved resize at a time.
+  for (const [edge, toX, toY, expected] of [
+    ['s', undefined, labelBox.y + 20, { width: 4, height: 1 }],
+    ['e', labelBox.x + 20, undefined, { width: 1, height: 1 }],
+  ] as const) {
+    const handle = (await label.locator(`.react-resizable-handle-${edge}`).boundingBox())!;
+    const fromX = handle.x + handle.width / 2;
+    const fromY = handle.y + handle.height / 2;
+    await page.mouse.move(fromX, fromY);
+    await page.mouse.down();
+    await page.mouse.move(toX ?? fromX, toY ?? fromY, { steps: 12 });
+    await page.mouse.up();
+    await expect.poll(layout).toMatchObject(expected);
+  }
+  await expect(label).toContainText('Q3');
+});
+
 test('the toolbar adds a widget while another one is being edited', async ({ page }) => {
   const state = await mockYresonanceApi(page, { role: 'editor' });
   await page.goto('/dashboards/dash_demo');

@@ -304,10 +304,7 @@ function Widget({
         {/* The card is stretched to its grid row, so the content takes the leftover height and the
             stored vertical alignment decides where the text sits in it. */}
         <CardContent
-          className={cn(
-            'flex flex-1 flex-col pt-(--card-spacing)',
-            textBoxClasses(widget.definition.textStyle),
-          )}
+          className={cn('flex flex-1 flex-col', textBoxClasses(widget.definition.textStyle))}
         >
           <RichText
             markdown={widget.definition.content.document}
