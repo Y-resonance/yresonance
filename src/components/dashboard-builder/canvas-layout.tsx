@@ -17,7 +17,7 @@ import { DashboardWidgetView } from '#/components/dashboard-view';
 import type { ControlState, DashboardTheme } from '#/domain/schema';
 import { isRowEmpty, rowInsertionCuts } from '#/domain/layout';
 import { widgetLabel } from '#/domain/widget-label';
-import { dashboardCanvasStyle, widgetBoxStyle } from '#/domain/appearance';
+import { dashboardCanvasScheme, dashboardCanvasStyle, widgetBoxStyle } from '#/domain/appearance';
 import { cn } from '#/lib/utils';
 import { GripVerticalIcon, Trash2Icon } from 'lucide-react';
 import { catalog } from './catalog';
@@ -232,6 +232,7 @@ export function BuilderCanvas({
       {desktop !== false ? (
         <div
           ref={containerRef}
+          data-scheme={dashboardCanvasScheme(dashboard.theme)}
           className="relative"
           style={{ ...dashboardCanvasStyle(dashboard.theme), minHeight: canvasHeight }}
           onPointerDownCapture={() => {
@@ -381,7 +382,11 @@ export function BuilderCanvas({
         </div>
       ) : null}
       {desktop === false ? (
-        <div className="flex flex-col gap-4" style={dashboardCanvasStyle(dashboard.theme)}>
+        <div
+          className="flex flex-col gap-4"
+          data-scheme={dashboardCanvasScheme(dashboard.theme)}
+          style={dashboardCanvasStyle(dashboard.theme)}
+        >
           {pendingAddition ? (
             <div data-pending-widget-id={pendingAddition.id}>
               <PendingWidget widget={pendingAddition} />

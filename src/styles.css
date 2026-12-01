@@ -4,16 +4,32 @@
 @import '@fontsource-variable/geist';
 @import 'react-grid-layout/css/styles.css';
 
-@custom-variant dark (&:is(.dark *));
+/* The nearest mode wins: a surface pinned light inside a dark page drops `dark:` styles, and one
+   pinned dark gets them back. `:is(:scope …)` keeps the extra class of specificity the old
+   `:is(.dark *)` variant had, so `dark:` still beats the same utility with one other variant. */
+@custom-variant dark {
+  @scope (.dark, [data-scheme='dark']) to ([data-scheme='light']) {
+    &:is(:scope, :scope *) {
+      @slot;
+    }
+  }
+}
 
 :root {
-  color-scheme: light;
   color: var(--foreground);
   background: var(--background);
   font-family:
     Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
+  --radius: 0.625rem;
+}
+
+/* Light tokens. `[data-scheme]` re-applies a mode's tokens to one surface: a dashboard canvas or
+   widget with a fixed background pins the mode its text reads on (see backgroundScheme). */
+:root,
+[data-scheme='light'] {
+  color-scheme: light;
   /* Product palette: slate-tinted neutrals, one brand blue (#256abf), reserved
      semantic colors. The chart palette (--chart-1..8) is exclusive to data
      series and never appears in UI chrome; --metric/--dimension equal chart
@@ -49,7 +65,6 @@
   --chart-6: #008300;
   --chart-7: #4a3aa7;
   --chart-8: #e34948;
-  --radius: 0.625rem;
   --sidebar: #f7f8fa;
   --sidebar-foreground: #0f172a;
   --sidebar-primary: #256abf;
@@ -162,7 +177,8 @@ body {
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-.dark {
+.dark,
+[data-scheme='dark'] {
   /* Same hues re-stepped for the dark surfaces, not a lightness flip. Primary
      follows the light-primary-dark-text pattern; chart slots re-validated on
      the #16181d card surface. */
@@ -216,6 +232,10 @@ body {
   }
   body {
     @apply bg-background text-foreground;
+  }
+  /* Inherited text was resolved with the outer mode's tokens. */
+  [data-scheme] {
+    color: var(--foreground);
   }
   html {
     @apply font-sans;

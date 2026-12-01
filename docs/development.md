@@ -183,6 +183,9 @@ preserves asset cache headers. See [PostHog's proxy reference](https://posthog.c
   never their values. Widget writes add `widget_type`, and `text_style_fields` with the names of
   the title or text style options set; text widgets also add `text_has_links` and
   `text_has_formatting`. Text editor saves made while typing add `trigger: 'autosave'`.
+- `dashboard_scheme_pinned` records a dashboard page view whose fixed canvas or widget backgrounds
+  pin a colour mode: `canvas_scheme` (`light`, `dark`, or `follow`), `viewer_scheme`,
+  `pinned_widget_count`, `shared`, and `dashboard_id`.
 - `workspace_action` records onboarding actions and their outcomes. `account_menu_action` records
   `manage_account` and `sign_out` from the user menu.
 - Auth provider user IDs identify signed-in visitors. Logout and account switches reset the browser identity.

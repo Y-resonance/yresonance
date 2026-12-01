@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   appearanceFieldNames,
+  backgroundScheme,
   brandPalette,
+  dashboardCanvasScheme,
   dashboardCanvasStyle,
   defaultAppearance,
   resolveAppearance,
+  widgetBox,
   widgetBoxStyle,
 } from './appearance';
 import { dashboardDocumentSchema } from './schema';
@@ -49,6 +52,36 @@ describe('widget appearance', () => {
     expect(
       widgetBoxStyle(undefined, { background: '#00ff00', backgroundOpacity: 40 })?.backgroundColor,
     ).toBe('color-mix(in srgb, #00ff00 40%, transparent)');
+  });
+});
+
+describe('colour mode of fixed backgrounds', () => {
+  it('pins the mode whose text reads on a fixed colour', () => {
+    expect(backgroundScheme('#ffffff', undefined)).toBe('light');
+    expect(backgroundScheme('#f7f8f8', undefined)).toBe('light');
+    expect(backgroundScheme('#fde047', undefined)).toBe('light');
+    expect(backgroundScheme('#1e3a8a', undefined)).toBe('dark');
+    expect(backgroundScheme('#000000', undefined)).toBe('dark');
+  });
+
+  it('follows the surrounding mode for theme references and mostly see-through colours', () => {
+    expect(backgroundScheme('theme:surface', undefined)).toBeUndefined();
+    expect(backgroundScheme('theme:brand', undefined)).toBeUndefined();
+    expect(backgroundScheme('#ffffff', undefined, 40)).toBeUndefined();
+    expect(backgroundScheme('#ffffff', undefined, 50)).toBe('light');
+  });
+
+  it('reads the brand colour as a fixed colour', () => {
+    expect(backgroundScheme('theme:brand', { brandColor: '#0b1f4d' })).toBe('dark');
+  });
+
+  it('pins widgets through the theme defaults and the canvas through its background', () => {
+    const theme = { canvasBackground: '#f7f8f8', widgetDefaults: { background: '#ffffff' } };
+
+    expect(dashboardCanvasScheme(theme)).toBe('light');
+    expect(widgetBox(theme, undefined)['data-scheme']).toBe('light');
+    expect(widgetBox(theme, { background: 'theme:surface' })['data-scheme']).toBeUndefined();
+    expect(dashboardCanvasScheme({ canvasBackground: 'theme:muted' })).toBeUndefined();
   });
 });
 

@@ -143,7 +143,10 @@ explain. Update it when a decision changes, not when an implementation detail do
   axis is rejected.
 - Widget backgrounds and borders resolve field by field: the widget's `appearance`, then the
   dashboard theme's `widgetDefaults`, then the app default, which matches the plain card. Colours
-  are theme references that follow the brand and dark mode, or hex values rendered as stored. The
+  are theme references that follow the brand and dark mode, or hex values rendered as stored. A
+  surface with a fixed background (hex, or `theme:brand` with a brand colour) pins the colour mode
+  whose text contrasts more with it, so everything on it stays readable: a white report stays white
+  with dark text for a dark-mode viewer. Colours are never inverted. The
   brand chart palette leaves semantic colours alone. Themes belong to the dashboard; a later
   workspace theme should be copied into new dashboards, never inherited live, so finished client
   reports never restyle silently.

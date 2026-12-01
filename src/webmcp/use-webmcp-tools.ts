@@ -134,7 +134,7 @@ export function useWebMcpTools(options: WebMcpOptions) {
             {
               action: 'updateDashboard',
               description:
-                'Update the open dashboard name, timezone, default date range, or theme. theme replaces the stored theme: brandColor, canvasBackground, chartPalette (brand derives series colors from brandColor), and widgetDefaults, the appearance every widget inherits unless it sets its own.',
+                'Update the open dashboard name, timezone, default date range, or theme. theme replaces the stored theme: brandColor, canvasBackground, chartPalette (brand derives series colors from brandColor), and widgetDefaults, the appearance every widget inherits unless it sets its own. Colors are theme:brand, theme:surface, theme:muted, theme:foreground, or #rrggbb. Theme references follow the viewer light or dark mode; a hex background pins the mode its text reads on, so prefer theme:surface and theme:muted for neutral surfaces.',
               readOnly: false,
               fixed,
             },

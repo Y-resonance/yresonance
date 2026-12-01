@@ -62,6 +62,9 @@ stored one (`{}` clears it): `brandColor`, `canvasBackground`, `chartPalette` (`
 series colours from `brandColor`), and `widgetDefaults`. Every widget definition takes an optional
 `appearance` with the same fields as `widgetDefaults`, and each field it sets wins over the theme.
 Colours are `theme:brand`, `theme:surface`, `theme:muted`, `theme:foreground`, or `#rrggbb`.
+Theme references follow the viewer's light or dark mode. A hex background pins the mode whose text
+reads on it, so a white hex canvas renders as a light report for dark-mode viewers too; use
+`theme:surface` and `theme:muted` for neutral surfaces that should follow the viewer.
 
 Text widgets take Markdown in `content.document` with `schemaVersion: "markdown-v1"`: headings,
 bold, italic, bullet and numbered lists, links, and horizontal rules. Links must use https: or

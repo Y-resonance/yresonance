@@ -82,6 +82,51 @@ export function widgetBoxStyle(
   };
 }
 
+/** Props for a widget's card: its box style and the colour mode its background pins. */
+export function widgetBox(theme: DashboardTheme | undefined, appearance: Appearance | undefined) {
+  const { background, backgroundOpacity } = resolveAppearance(theme, appearance);
+  return {
+    style: widgetBoxStyle(theme, appearance),
+    'data-scheme': backgroundScheme(background, theme, backgroundOpacity),
+  };
+}
+
+export type WidgetBox = ReturnType<typeof widgetBox>;
+
+export type ColorScheme = 'light' | 'dark';
+
+// --foreground of each mode in styles.css.
+const schemeText = { light: '#0f172a', dark: '#f1f5f9' } as const;
+
+/**
+ * The colour mode a background pins for everything on it, or undefined to follow the surrounding
+ * mode. Theme references flip with the mode by themselves. Fixed colours render as stored, so they
+ * pin the mode whose text contrasts more with them: a white report stays a white report with dark
+ * text for a dark-mode viewer, and a navy box gets light text in light mode. Mostly see-through
+ * backgrounds look like what is behind them, so they follow it. Rendered as `data-scheme`, which
+ * styles.css turns into that mode's tokens.
+ */
+export function backgroundScheme(
+  color: Color,
+  theme: DashboardTheme | undefined,
+  opacity = 100,
+): ColorScheme | undefined {
+  const hex =
+    color === 'theme:brand' ? theme?.brandColor : color.startsWith('#') ? color : undefined;
+  if (!hex || opacity < 50) return undefined;
+  const background = relativeLuminance(hex);
+  const contrastWith = (text: string) => {
+    const other = relativeLuminance(text);
+    return (Math.max(background, other) + 0.05) / (Math.min(background, other) + 0.05);
+  };
+  return contrastWith(schemeText.light) >= contrastWith(schemeText.dark) ? 'light' : 'dark';
+}
+
+/** The colour mode the dashboard canvas pins, see backgroundScheme. */
+export function dashboardCanvasScheme(theme: DashboardTheme | undefined) {
+  return theme?.canvasBackground ? backgroundScheme(theme.canvasBackground, theme) : undefined;
+}
+
 /** Canvas background and chart palette for the element that holds a dashboard page's widgets. */
 export function dashboardCanvasStyle(theme: DashboardTheme | undefined): CSSProperties {
   const palette =
@@ -113,11 +158,22 @@ export function brandPalette(brandColor: string) {
   });
 }
 
-function hexToOklch(hex: string) {
+function linearRgb(hex: string) {
   const [r = 0, g = 0, b = 0] = [1, 3, 5].map((start) => {
     const channel = Number.parseInt(hex.slice(start, start + 2), 16) / 255;
     return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
   });
+  return { r, g, b };
+}
+
+// WCAG relative luminance.
+function relativeLuminance(hex: string) {
+  const { r, g, b } = linearRgb(hex);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function hexToOklch(hex: string) {
+  const { r, g, b } = linearRgb(hex);
   const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
   const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
   const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);

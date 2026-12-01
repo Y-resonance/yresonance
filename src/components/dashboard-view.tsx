@@ -1,3 +1,4 @@
+import { browserAnalytics } from '#/analytics/browser';
 import { callApi as requestApi } from '#/api/client';
 import { useDebouncedValue } from '#/lib/use-debounced-value';
 import { withoutCardPresentation } from '#/domain/cache';
@@ -65,7 +66,12 @@ import { cn } from '#/lib/utils';
 import { textBoxClasses, textStyleClasses } from '#/domain/text-style';
 import { RichText } from '#/components/rich-text';
 import { colorsPerCategory, paletteColor } from '#/domain/chart-colors';
-import { dashboardCanvasStyle, widgetBoxStyle } from '#/domain/appearance';
+import {
+  dashboardCanvasScheme,
+  dashboardCanvasStyle,
+  widgetBox,
+  type WidgetBox,
+} from '#/domain/appearance';
 import {
   controlDefaultValues,
   toggleControlValue,
@@ -139,6 +145,22 @@ function DashboardGrid({
   const ordered = [...widgets].sort(
     (left, right) => left.layout.y - right.layout.y || left.layout.x - right.layout.x,
   );
+  // Fixed backgrounds pin their colour mode (see backgroundScheme). Records how often a page renders
+  // in a mode that is not the viewer's own.
+  useEffect(() => {
+    const canvasScheme = dashboardCanvasScheme(dashboard.theme);
+    const pinnedWidgets = widgets.filter(
+      (widget) => widgetBox(dashboard.theme, widget.definition.appearance)['data-scheme'],
+    ).length;
+    if (!canvasScheme && !pinnedWidgets) return;
+    browserAnalytics()?.capture('dashboard_scheme_pinned', {
+      dashboard_id: dashboard.id,
+      canvas_scheme: canvasScheme ?? 'follow',
+      viewer_scheme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
+      pinned_widget_count: pinnedWidgets,
+      shared: Boolean(shareToken),
+    });
+  }, [dashboard.id, pageId]);
   const controls = ordered.filter((widget) => isControlWidget(widget));
   const cards = ordered.filter((widget) => !isControlWidget(widget));
   const renderWidget = (widget: DashboardWidget) => (
@@ -168,6 +190,7 @@ function DashboardGrid({
   );
   return (
     <div
+      data-scheme={dashboardCanvasScheme(dashboard.theme)}
       className="grid grid-cols-1 gap-4 md:isolate md:auto-rows-[var(--grid-row-height)] md:grid-cols-12 md:gap-[var(--grid-gap)] md:p-[var(--grid-gap)]"
       style={
         {
@@ -262,8 +285,8 @@ function Widget({
   setControlState: (state: ControlState) => void;
   onDateRangeChange?: (range: DateRange) => void;
 }) {
-  // Every widget kind is a card, so the resolved background and border land on that card.
-  const boxStyle = widgetBoxStyle(theme, widget.definition.appearance);
+  // Every widget kind is a card, so the resolved background, border and colour mode land on it.
+  const box = widgetBox(theme, widget.definition.appearance);
   if (widget.definition.type === 'image')
     return (
       <ImageWidget
@@ -272,12 +295,12 @@ function Widget({
         dashboardId={dashboardId}
         shareToken={shareToken}
         builder={Boolean(builder)}
-        boxStyle={boxStyle}
+        box={box}
       />
     );
   if (widget.definition.type === 'text')
     return (
-      <Card style={boxStyle}>
+      <Card {...box}>
         {/* The card is stretched to its grid row, so the content takes the leftover height and the
             stored vertical alignment decides where the text sits in it. */}
         <CardContent
@@ -296,7 +319,7 @@ function Widget({
   if (widget.definition.type === 'dateControl')
     return (
       <DateControl
-        boxStyle={boxStyle}
+        box={box}
         timezone={timezone}
         defaultDateRange={defaultDateRange}
         controlState={controlState}
@@ -307,7 +330,7 @@ function Widget({
   if (widget.definition.type === 'control')
     return (
       <FilterControl
-        boxStyle={boxStyle}
+        box={box}
         widgetId={widget.id}
         definitionHash={widget.definitionHash}
         definition={widget.definition}
@@ -319,7 +342,7 @@ function Widget({
     );
   return (
     <QueryCard
-      boxStyle={boxStyle}
+      box={box}
       widget={widget}
       dashboardId={dashboardId}
       shareToken={shareToken}
@@ -363,19 +386,19 @@ function ImageWidget({
   dashboardId,
   shareToken,
   builder,
-  boxStyle,
+  box,
 }: {
   widget: DashboardWidget;
   definition: Extract<DashboardWidget['definition'], { type: 'image' }>;
   dashboardId: string;
   shareToken?: string;
   builder: boolean;
-  boxStyle: CSSProperties | undefined;
+  box: WidgetBox;
 }) {
   const assets = useContext(DashboardAssetsContext);
   const { assetId, title } = definition;
   return (
-    <Card className="h-full min-h-0" style={boxStyle}>
+    <Card className="h-full min-h-0" {...box}>
       {title ? (
         <CardHeader className="shrink-0">
           <CardTitle>{title}</CardTitle>
@@ -459,14 +482,14 @@ function ImageContent({
 }
 
 function DateControl({
-  boxStyle,
+  box,
   timezone,
   defaultDateRange,
   controlState,
   setControlState,
   onDateRangeChange,
 }: {
-  boxStyle: CSSProperties | undefined;
+  box: WidgetBox;
   timezone: string;
   defaultDateRange?: DateRange;
   controlState: ControlState;
@@ -476,7 +499,7 @@ function DateControl({
   const range = controlState.dateRange;
   if (!range) return null;
   return (
-    <Card size="sm" className="h-full px-3 py-3 ring-inset" style={boxStyle}>
+    <Card size="sm" className="h-full px-3 py-3 ring-inset" {...box}>
       <div className="flex min-h-0 flex-1 flex-col justify-center gap-2 md:flex-row md:items-center md:gap-3">
         <CardTitle className="shrink-0">Date range</CardTitle>
         <div className="min-w-0 flex-1 md:max-w-80">
@@ -496,7 +519,7 @@ function DateControl({
 }
 
 function FilterControl({
-  boxStyle,
+  box,
   widgetId,
   definitionHash,
   definition,
@@ -505,7 +528,7 @@ function FilterControl({
   controlState,
   setControlState,
 }: {
-  boxStyle: CSSProperties | undefined;
+  box: WidgetBox;
   widgetId: string;
   definitionHash: string;
   definition: Extract<DashboardWidget['definition'], { type: 'control' }>;
@@ -548,7 +571,7 @@ function FilterControl({
     updateSelected(toggleControlValue(selected, value, true));
   };
   return (
-    <Card size="sm" className="h-full px-3 py-3 ring-inset" style={boxStyle}>
+    <Card size="sm" className="h-full px-3 py-3 ring-inset" {...box}>
       <div className="flex min-h-0 flex-1 flex-col justify-center gap-2 md:flex-row md:items-center md:gap-3">
         <CardTitle className="shrink-0">{definition.userDefinedName ?? 'Filter'}</CardTitle>
         <div className="flex min-w-0 flex-1 flex-col gap-2 md:max-w-80">
@@ -673,14 +696,14 @@ interface WidgetQueryResult {
 }
 
 function QueryCard({
-  boxStyle,
+  box,
   widget,
   dashboardId,
   shareToken,
   preview,
   controlState,
 }: {
-  boxStyle: CSSProperties | undefined;
+  box: WidgetBox;
   widget: DashboardWidget;
   dashboardId: string;
   shareToken?: string;
@@ -786,7 +809,7 @@ function QueryCard({
     setDrillPath(next);
   };
   return (
-    <Card className="h-full min-h-0" style={boxStyle}>
+    <Card className="h-full min-h-0" {...box}>
       <CardHeader className="shrink-0">
         <CardTitle className={textStyleClasses(definition.titleStyle)}>
           {definition.title}
