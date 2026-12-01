@@ -92,6 +92,23 @@ function exportApiRequest({
       : {}),
     // Whether starring is used, and how often stars are taken back.
     ...(input?.action === 'setDashboardFavorite' ? { favorite: input.favorite } : {}),
+    // Renames, caching changes and field edits such as a currency switch share two actions, so
+    // record which parts each request changes. Never the new name itself.
+    ...(input?.action === 'updateDatasource'
+      ? {
+          datasource_changes: [
+            ...(input.name === undefined ? [] : ['name']),
+            ...(input.cachePolicy ? ['cache_policy'] : []),
+          ],
+          ...(input.cachePolicy ? { cache_mode: input.cachePolicy.mode } : {}),
+        }
+      : {}),
+    ...(input?.action === 'updateFieldMetadata'
+      ? {
+          field_changes: Object.keys(input.patch),
+          ...(input.patch.currency ? { currency: input.patch.currency } : {}),
+        }
+      : {}),
     ...(input?.action === 'registerDatasource'
       ? { datasource_provider: input.provider ?? input.backend ?? 'duckdb-file' }
       : {}),

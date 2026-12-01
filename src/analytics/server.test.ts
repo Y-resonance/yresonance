@@ -162,6 +162,58 @@ describe('server analytics delivery', () => {
     ]);
   });
 
+  it('tells datasource renames, caching changes and currency switches apart', async () => {
+    const request = () => new Request('https://yresonance.com/api/yresonance');
+    const base = { userId: 'user_authenticated', status: 200, durationMs: 1 };
+    trackApiRequest({
+      ...base,
+      request: request(),
+      input: { action: 'updateDatasource', dataSourceId: 'ds_1', name: 'Secret client' },
+    });
+    trackApiRequest({
+      ...base,
+      request: request(),
+      input: {
+        action: 'updateDatasource',
+        dataSourceId: 'ds_1',
+        cachePolicy: { mode: 'duration', ttlSeconds: 60 },
+      },
+    });
+    trackApiRequest({
+      ...base,
+      request: request(),
+      input: {
+        action: 'updateFieldMetadata',
+        dataSourceId: 'ds_1',
+        columnName: 'spend',
+        patch: { currency: 'USD' },
+      },
+    });
+    await Promise.all(state.pending);
+
+    const events = requests
+      .filter((request) => request.url === '/i/v1/analytics/events')
+      .map((request) => JSON.parse(request.body).batch[0].properties);
+    // Each request flushes its own client, so the events can arrive in any order.
+    expect(events).toHaveLength(3);
+    expect(events).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ action: 'updateDatasource', datasource_changes: ['name'] }),
+        expect.objectContaining({
+          action: 'updateDatasource',
+          datasource_changes: ['cache_policy'],
+          cache_mode: 'duration',
+        }),
+        expect.objectContaining({
+          action: 'updateFieldMetadata',
+          field_changes: ['currency'],
+          currency: 'USD',
+        }),
+      ]),
+    );
+    expect(JSON.stringify(requests)).not.toContain('Secret client');
+  });
+
   it('reports text widget formatting without the text itself', async () => {
     trackApiRequest({
       request: new Request('https://yresonance.com/api/yresonance'),
