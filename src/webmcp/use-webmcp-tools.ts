@@ -189,7 +189,7 @@ export function useWebMcpTools(options: WebMcpOptions) {
             {
               action: 'moveWidget',
               description:
-                'Move or resize a widget, optionally to another pageId on the open dashboard. The placement must stay inside the grid and may overlap other widgets. Later widgets on a page paint on top; a widget moved to another page lands on top. Set stacking to front or back to move it to the top or bottom, for example to put a text widget behind a group of charts.',
+                'Move or resize a widget, optionally to another pageId on the open dashboard. The placement must stay inside the grid and may overlap other widgets. Resizing on the same page pushes widgets below that it now covers further down. Later widgets on a page paint on top; a widget moved to another page lands on top. Set stacking to front or back to move it to the top or bottom, for example to put a text widget behind a group of charts.',
               readOnly: false,
               fixed,
             },

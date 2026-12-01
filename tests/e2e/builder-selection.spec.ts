@@ -108,6 +108,31 @@ test('a widget resizes from anywhere along its border', async ({ page }) => {
     .toBeGreaterThan(5);
 });
 
+test('growing a widget pushes the widgets it covers down', async ({ page }) => {
+  const state = await mockYresonanceApi(page, { role: 'editor' });
+  await page.goto('/dashboards/dash_demo');
+  await expect(page.getByRole('status', { name: 'Changes saved' })).toBeVisible();
+
+  const bottomEdge = page
+    .locator('.react-grid-item')
+    .filter({ hasText: 'Date range' })
+    .locator('.react-resizable-handle-s');
+  const edgeBox = (await bottomEdge.boundingBox())!;
+  await page.mouse.move(edgeBox.x + edgeBox.width / 2, edgeBox.y + edgeBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(edgeBox.x + edgeBox.width / 2, edgeBox.y + edgeBox.height / 2 + 130, {
+    steps: 12,
+  });
+  await page.mouse.up();
+
+  const rowOf = (id: string) =>
+    state.dashboard.pages[0].widgets.find((widget) => widget.id === id)!.layout.y;
+  await expect.poll(() => rowOf('w_spend')).toBe(4);
+  // Widgets beside the grown one keep their rows.
+  expect(rowOf('w_platform')).toBe(0);
+  expect(rowOf('w_campaigns')).toBe(2);
+});
+
 test('a control widget can be resized to one row', async ({ page }) => {
   const state = await mockYresonanceApi(page, { role: 'editor' });
   const dateControl = state.dashboard.pages[0].widgets.find((widget) => widget.id === 'w_date')!;

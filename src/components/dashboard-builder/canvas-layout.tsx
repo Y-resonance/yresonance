@@ -15,7 +15,7 @@ import { noOverlapCompactor } from 'react-grid-layout/core';
 import { GridBackground } from 'react-grid-layout/extras';
 import { DashboardWidgetView } from '#/components/dashboard-view';
 import type { ControlState, DashboardTheme } from '#/domain/schema';
-import { isRowEmpty, rowInsertionCuts } from '#/domain/layout';
+import { isRowEmpty, pushDownBelow, rowInsertionCuts } from '#/domain/layout';
 import { widgetLabel } from '#/domain/widget-label';
 import { dashboardCanvasScheme, dashboardCanvasStyle, widgetBoxStyle } from '#/domain/appearance';
 import { cn } from '#/lib/utils';
@@ -73,6 +73,19 @@ export function layoutFor(widgets: DashboardWidget[]): Layout {
   }));
 }
 
+/** Resizing pushes covered widgets down (see `pushDownBelow`); grid items name sizes w and h. */
+function pushDownGridItems(next: Layout, before: LayoutItem) {
+  const pushed = pushDownBelow(
+    next.map((item) => ({
+      id: item.i,
+      layout: { x: item.x, y: item.y, width: item.w, height: item.h },
+    })),
+    before.i,
+    { x: before.x, y: before.y, width: before.w, height: before.h },
+  );
+  return next.map((item, index) => ({ ...item, y: pushed[index].layout.y }));
+}
+
 export function RowInsertionControl({
   cut,
   disabled,
@@ -83,9 +96,11 @@ export function RowInsertionControl({
   onInsert: () => void;
 }) {
   const label = cut === 0 ? 'Insert first row' : `Insert row after row ${cut}`;
+  // The hover strip only fills the gap between rows, so the resize edges of the widgets above and
+  // below stay reachable.
   return (
     <div
-      className="group/row absolute right-2 left-2 z-20 flex h-6 -translate-y-1/2 items-center"
+      className="group/row absolute right-2 left-2 z-20 flex h-2 -translate-y-1/2 items-center"
       style={{
         top:
           cut === 0
@@ -286,7 +301,8 @@ export function BuilderCanvas({
                 width={width}
                 layout={layout}
                 // Widgets stay where they are dropped and may overlap; children render in stored
-                // order, so later widgets paint on top.
+                // order, so later widgets paint on top. Resizing pushes covered widgets down
+                // once the gesture ends.
                 compactor={noOverlapCompactor}
                 gridConfig={DASHBOARD_GRID}
                 dragConfig={{ enabled: !saving, handle: '.widget-drag-handle', threshold: 8 }}
@@ -314,9 +330,9 @@ export function BuilderCanvas({
                   gridGestureRef.current = true;
                 }}
                 onDragStop={(next) => void saveLayout(next)}
-                onResizeStop={(next) => {
+                onResizeStop={(next, before) => {
                   setChartRevision((value) => value + 1);
-                  void saveLayout(next);
+                  void saveLayout(before ? pushDownGridItems(next, before) : next);
                 }}
               >
                 {dashboard.widgets.map((widget) => (

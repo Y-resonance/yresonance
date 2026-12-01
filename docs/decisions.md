@@ -163,6 +163,10 @@ explain. Update it when a decision changes, not when an implementation detail do
   and a widget underneath is a pure background; moving it does not move the widgets on top.
   Grouping is a separate topic. The stacked phone layout keeps reading order (top to bottom, left
   to right) and ignores overlap.
+- Resizing a widget pushes the widgets below it that it now covers further down, and those push
+  the ones under them. Overlaps that existed before the resize stay, and widgets above or beside it
+  never move, so layering survives. Dragging still places freely, and shrinking pulls nothing up.
+  The canvas and `moveWidget` (when it changes size on the same page) share this rule.
 - Bar, pie and line charts drill down through editor-defined levels (`drillDimensions`). The
   viewer only supplies clicked values as `drillPath`, which `queryWidget` turns into equality
   filters, so the security model holds. Drill state stays inside one widget; cross-filtering other

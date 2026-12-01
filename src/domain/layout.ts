@@ -199,6 +199,41 @@ export function placementsOverlap(
   );
 }
 
+/**
+ * After a widget is resized, moves the widgets underneath it down so they are not covered. Only
+ * widgets that started at or below its old bottom edge and are newly overlapped move, and each
+ * moved widget pushes the ones under it in turn. Overlaps that existed before stay, so a text
+ * widget layered behind charts keeps its place, and widgets above or beside the resized one never
+ * move. Shrinking moves nothing.
+ */
+export function pushDownBelow<T extends { id: string; layout: DashboardWidget['layout'] }>(
+  widgets: T[],
+  resizedId: string,
+  previous: DashboardWidget['layout'],
+) {
+  const placements = new Map(widgets.map((widget) => [widget.id, widget.layout]));
+  const pushers = [{ id: resizedId, before: previous }];
+  for (let pusher = pushers.shift(); pusher; pusher = pushers.shift()) {
+    const after = placements.get(pusher.id)!;
+    for (const [id, placement] of placements) {
+      if (
+        id === pusher.id ||
+        id === resizedId ||
+        placement.y < pusher.before.y + pusher.before.height ||
+        placementsOverlap(placement, pusher.before) ||
+        !placementsOverlap(placement, after)
+      )
+        continue;
+      placements.set(id, { ...placement, y: after.y + after.height });
+      pushers.push({ id, before: placement });
+    }
+  }
+  return widgets.map((widget) => {
+    const layout = placements.get(widget.id)!;
+    return layout === widget.layout ? widget : { ...widget, layout };
+  });
+}
+
 export function rollbackFailedLayout(
   widgets: DashboardWidget[],
   previous: ReadonlyMap<string, DashboardWidget['layout']>,

@@ -23,6 +23,7 @@ import {
   appendPlacement,
   checkPlacement,
   validateLayoutUpdate,
+  pushDownBelow,
   restack,
   requiredCanvasRows,
 } from '#/domain/layout';
@@ -608,15 +609,23 @@ export async function moveWidget(request: Extract<ApiRequest, { action: 'moveWid
     pages: access.document.pages.map((item) => {
       if (item.id !== page.id)
         return { ...item, widgets: item.widgets.filter((widget) => widget.id !== existing.id) };
-      // On its own page the widget keeps its paint position; from another page it lands on top.
-      const widgets =
+      // On its own page the widget keeps its paint position and a resize pushes the widgets it
+      // now covers down, like on the canvas. From another page it lands on top.
+      const sameSize =
+        existing.layout.width === request.placement.width &&
+        existing.layout.height === request.placement.height;
+      const placed =
         item.id === sourcePage.id
           ? item.widgets.map((widget) => (widget.id === existing.id ? updatedWidget : widget))
           : [...item.widgets, updatedWidget];
+      const widgets =
+        item.id === sourcePage.id && !sameSize
+          ? pushDownBelow(placed, existing.id, existing.layout)
+          : placed;
       return {
         ...item,
         widgets: request.stacking ? restack(widgets, existing.id, request.stacking) : widgets,
-        canvasRows: Math.max(item.canvasRows, request.placement.y + request.placement.height),
+        canvasRows: Math.max(item.canvasRows, requiredCanvasRows(widgets)),
       };
     }),
     updatedAt: nextDashboardTimestamp(access.row.updatedAt),
