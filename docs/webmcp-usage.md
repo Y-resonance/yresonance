@@ -15,7 +15,8 @@ Tools by page, read-only first, then writes. Dashboard settings registers the sa
 dashboard editor, so an agent can set the theme from either page:
 
 - Dashboards list: `listDashboards`, `listLibraryMetrics`. Writes: `createDashboard`,
-  `updateDashboard`, `duplicateDashboard`, `shareDashboard`, `deleteDashboard`.
+  `updateDashboard`, `duplicateDashboard`, `shareDashboard`, `deleteDashboard`,
+  `setDashboardFavorite`.
 - Dashboard editor: `listDashboards`, `listLibraryMetrics`, `getDashboard`, `queryWidget`,
   `explainWidget`, `getControlOptions`, `getDataAvailability`, `describeDatasource`,
   `previewWidget`, `listAssets`. Writes:

@@ -14,6 +14,7 @@ import {
   createDashboard,
   updateDashboard,
   deleteDashboard,
+  setDashboardFavorite,
   duplicateDashboard,
   addWidget,
   updateWidget,
@@ -122,6 +123,8 @@ async function dispatchRequest(request: ApiRequest): Promise<unknown> {
       return updateDashboard(request);
     case 'deleteDashboard':
       return deleteDashboard(request.dashboardId);
+    case 'setDashboardFavorite':
+      return setDashboardFavorite(request);
     case 'duplicateDashboard':
       return duplicateDashboard(request);
     case 'addWidget':

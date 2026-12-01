@@ -62,7 +62,7 @@ export function useWebMcpTools(options: WebMcpOptions) {
             {
               action: 'listDashboards',
               description:
-                'List dashboards the signed-in user can see. Returns ids, names, widget counts, update times, and collaborators with names, emails, profile images, and roles.',
+                'List dashboards the signed-in user can see, starred ones first. Returns ids, names, widget counts, update times, whether the user starred it, and collaborators with names, emails, profile images, and roles.',
               readOnly: true,
             },
             {
@@ -298,6 +298,12 @@ export function useWebMcpTools(options: WebMcpOptions) {
               action: 'deleteDashboard',
               description:
                 'Permanently delete a dashboard and all its share links and user grants. Datasources are kept. Requires editor access.',
+              readOnly: false,
+            },
+            {
+              action: 'setDashboardFavorite',
+              description:
+                'Star or unstar a dashboard for the signed-in user only. Starred dashboards are listed first. Returns the dashboard id and its favorite state.',
               readOnly: false,
             },
           ]

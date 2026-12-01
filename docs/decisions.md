@@ -128,6 +128,8 @@ explain. Update it when a decision changes, not when an implementation detail do
   published pages. A dashboard may have no published pages. It must keep at least one stored page.
   Viewer navigation is omitted when only one page is available. Editors keep the page tab, its
   action menu, and a trailing add button available even with one stored page.
+- Stars are personal: each user stars dashboards for themselves, stored server-side so they follow
+  the account across devices. Starred dashboards are listed first; nobody else sees them.
 - Date and filter selections survive page navigation. Removing a populated page requires explicit
   confirmation, and widget IDs stay unique across the dashboard so query and control references
   remain stable when a widget moves.

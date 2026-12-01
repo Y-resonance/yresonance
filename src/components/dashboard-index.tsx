@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { PlusIcon } from 'lucide-react';
+import { PlusIcon, StarIcon } from 'lucide-react';
 import { useCallback, useState, type FormEvent } from 'react';
 import { useApi, useApiQuery } from '#/api/query';
 import { DashboardOverviewActions } from '#/components/dashboard-overview-actions';
@@ -24,6 +24,7 @@ import {
 } from '#/components/ui/empty';
 import { Field, FieldGroup, FieldLabel } from '#/components/ui/field';
 import { Input } from '#/components/ui/input';
+import { Tooltip, TooltipContent, TooltipTrigger } from '#/components/ui/tooltip';
 import { usePageTitle } from '#/lib/page-title';
 import {
   Table,
@@ -42,6 +43,7 @@ interface Bootstrap {
     id: string;
     name: string;
     canEdit: boolean;
+    favorite: boolean;
     collaborators: DashboardCollaborator[];
     dataSourceIds: string[];
     updatedAt: string;
@@ -51,7 +53,13 @@ interface Bootstrap {
 
 export default function DashboardIndex() {
   const callApi = useApi();
-  const { data, error: queryError, refetch } = useApiQuery<Bootstrap>({ action: 'bootstrap' });
+  const {
+    data,
+    error: queryError,
+    refetch,
+    setData,
+    cancel,
+  } = useApiQuery<Bootstrap>({ action: 'bootstrap' });
   const error = queryError?.message;
   const [createError, setCreateError] = useState<string>();
   const [createOpen, setCreateOpen] = useState(false);
@@ -62,6 +70,26 @@ export default function DashboardIndex() {
     await refetch();
   }, [refetch]);
   useWebMcpTools({ canCreate: Boolean(data), isAdmin: data?.isAdmin, onMutation: refresh });
+  // Optimistic: the row moves at once; a failed save reloads the stored state.
+  async function toggleFavorite(dashboardId: string, favorite: boolean) {
+    await cancel();
+    setData(
+      (current) =>
+        current && {
+          ...current,
+          dashboards: current.dashboards
+            .map((dashboard) =>
+              dashboard.id === dashboardId ? { ...dashboard, favorite } : dashboard,
+            )
+            .sort((a, b) => Number(b.favorite) - Number(a.favorite)),
+        },
+    );
+    try {
+      await callApi({ action: 'setDashboardFavorite', dashboardId, favorite });
+    } catch {
+      await refresh();
+    }
+  }
   async function create(event: FormEvent) {
     event.preventDefault();
     if (creating || !name.trim()) return;
@@ -163,13 +191,41 @@ export default function DashboardIndex() {
                   {data.dashboards.map((dashboard) => (
                     <TableRow key={dashboard.id}>
                       <TableCell>
-                        <Link
-                          className="font-medium hover:underline"
-                          to="/dashboards/$dashboardId"
-                          params={{ dashboardId: dashboard.id }}
-                        >
-                          {dashboard.name}
-                        </Link>
+                        <div className="flex items-center gap-1">
+                          <Tooltip>
+                            <TooltipTrigger
+                              render={
+                                <Button
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  className="-ml-2"
+                                  aria-label={dashboard.favorite ? 'Unstar' : 'Star'}
+                                  aria-pressed={dashboard.favorite}
+                                  onClick={() => toggleFavorite(dashboard.id, !dashboard.favorite)}
+                                />
+                              }
+                            >
+                              <StarIcon
+                                aria-hidden="true"
+                                className={
+                                  dashboard.favorite
+                                    ? 'fill-amber-400 text-amber-400'
+                                    : 'text-muted-foreground'
+                                }
+                              />
+                            </TooltipTrigger>
+                            <TooltipContent>
+                              {dashboard.favorite ? 'Unstar' : 'Star'}
+                            </TooltipContent>
+                          </Tooltip>
+                          <Link
+                            className="font-medium hover:underline"
+                            to="/dashboards/$dashboardId"
+                            params={{ dashboardId: dashboard.id }}
+                          >
+                            {dashboard.name}
+                          </Link>
+                        </div>
                       </TableCell>
                       <TableCell>{new Date(dashboard.updatedAt).toLocaleString()}</TableCell>
                       <TableCell>

@@ -255,6 +255,19 @@ export const dashboardGrants = pgTable(
   ],
 );
 
+// Dashboards a user starred. Personal to that user; the overview lists them first.
+export const dashboardFavorites = pgTable(
+  'dashboard_favorites',
+  {
+    userId: text('user_id').notNull(),
+    dashboardId: text('dashboard_id')
+      .notNull()
+      .references(() => dashboards.id, { onDelete: 'cascade' }),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.dashboardId] })],
+);
+
 export const shareLinks = pgTable(
   'share_links',
   {

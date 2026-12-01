@@ -90,6 +90,8 @@ function exportApiRequest({
     ...(input?.action === 'updateLayout'
       ? { widget_restacks: input.placements.filter((entry) => entry.stacking).length }
       : {}),
+    // Whether starring is used, and how often stars are taken back.
+    ...(input?.action === 'setDashboardFavorite' ? { favorite: input.favorite } : {}),
     ...(input?.action === 'registerDatasource'
       ? { datasource_provider: input.provider ?? input.backend ?? 'duckdb-file' }
       : {}),

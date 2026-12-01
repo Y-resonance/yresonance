@@ -62,6 +62,11 @@ export const apiRequestSchema = z.discriminatedUnion('action', [
   }),
   z.object({ action: z.literal('deleteDashboard'), dashboardId: z.string().min(1) }),
   z.object({
+    action: z.literal('setDashboardFavorite'),
+    dashboardId: z.string().min(1),
+    favorite: z.boolean(),
+  }),
+  z.object({
     action: z.literal('addPage'),
     hidden: z.boolean().default(false),
     dashboardId: z.string().min(1),

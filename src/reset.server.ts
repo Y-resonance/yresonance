@@ -11,6 +11,7 @@ const resetRequestSchema = z.object({
 
 const applicationTables = [
   'dashboard_grants',
+  'dashboard_favorites',
   'share_links',
   'dashboards',
   'calculated_fields',
