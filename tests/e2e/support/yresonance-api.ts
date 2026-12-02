@@ -1,4 +1,5 @@
 import { apiRequestSchema } from '#/api/contracts';
+import { datasourceProviders } from '#/data/providers/catalog';
 import { restack } from '#/domain/layout';
 import type { Page, Route } from '@playwright/test';
 import type { DatasourceDescription } from '#/domain/datasource-fields';
@@ -472,6 +473,8 @@ export async function mockYresonanceApi(page: Page, options: MockOptions = {}) {
         return ok(route, { assets: state.assets, uploadLimitBytes: 20_000_000 });
       case 'listR2Objects':
         return ok(route, { objects: [] });
+      case 'listDatasourceProviders':
+        return ok(route, datasourceProviders);
       // A blanket success would let a test pass against an action the mock never
       // implemented. Failing loudly points at the missing case instead.
       default:

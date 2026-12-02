@@ -75,11 +75,12 @@ explain. Update it when a decision changes, not when an implementation detail do
   server platform entry imports the config, through the `yresonance:config` module the Vite
   plugin resolves. There is no runtime platform switch. Contracts follow current application
   needs rather than full vendor APIs. Our configuration keeps all existing services and all five
-  providers. Alternative storage, cache and Node hosting adapters, and optional
-  datasources/query execution, are later work. Auth is the one slot with a second, UI half; the
+  providers. A deployment may list a subset of providers, one export each; the creation screen
+  and `listDatasourceProviders` follow that list. Alternative storage, cache and Node hosting
+  adapters, and an optional query engine, are later work. Auth is the one slot with a second, UI half; the
   build derives it from the `auth` entry, so the config stays one file. A self-hoster with an
-  auth adapter of their own names its UI half in the Vite plugin options. The datasource catalog
-  stays static because client code imports it.
+  auth adapter of their own names its UI half in the Vite plugin options. The datasource catalog of
+  definitions stays static because client code imports it.
 
 - One Cloudflare deploy: Worker (TanStack Start app and API) plus the query container. Postgres through Hyperdrive with
   Drizzle for application data, R2 for data files, KV for query results, Clerk for auth.

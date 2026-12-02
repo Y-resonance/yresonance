@@ -60,8 +60,9 @@ and supports width, height, rotate and format only. The default upload limit is 
 input cap; `IMAGE_UPLOAD_MAX_BYTES` can lower it per deployment. Unreferenced assets are not yet
 swept.
 
-Datasource providers separate setup from analytics execution. Their catalog supplies the two-step
-creation screen and `listDatasourceProviders`; their server implementations prepare registrations
+Datasource providers separate setup from analytics execution. The providers in the `datasources`
+config slot supply the two-step creation screen through `listDatasourceProviders`, using
+definitions from the shared catalog; their server implementations prepare registrations
 through `DatasourceProvider`. All backends implement `AnalyticsDataBackend`, including cache
 defaults. Bring your own ClickHouse uses a datasource-scoped HTTPS connection, while Bring your own
 DuckDB uses S3-compatible storage. Encrypted connection records are stored separately from datasource

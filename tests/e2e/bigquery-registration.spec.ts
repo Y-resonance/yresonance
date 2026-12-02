@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 import { test } from './support/ui-test';
+import { datasourceProviders } from '#/data/providers/catalog';
 import { mockYresonanceApi } from './support/yresonance-api';
 
 test('Google consent enables browsing and registering a BigQuery table', async ({ page }) => {
@@ -366,4 +367,24 @@ test('admin can replace an unreadable Google connection after confirming the sha
   await replace.click();
   await expect(page).toHaveURL(/consent=started$/);
   expect(attempts).toBe(1);
+});
+
+test('a BigQuery-only deployment offers only BigQuery when creating a datasource', async ({
+  page,
+}) => {
+  await mockYresonanceApi(page);
+  await page.route('**/api/yresonance', (route) => {
+    if (route.request().postDataJSON().action !== 'listDatasourceProviders')
+      return route.fallback();
+    return route.fulfill({
+      json: {
+        ok: true,
+        data: datasourceProviders.filter((provider) => provider.id === 'bigquery'),
+      },
+    });
+  });
+  await page.goto('/datasources/new');
+  await expect(page.getByRole('link', { name: /Google BigQuery/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /DuckDB|ClickHouse/ })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Managed' })).toHaveCount(0);
 });
