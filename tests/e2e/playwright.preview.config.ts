@@ -30,5 +30,5 @@ export default defineConfig({
     screenshot: 'off',
     video: 'off',
   },
-  projects: [{ name: 'authenticated' }],
+  projects: [{ name: 'clerk' }],
 });
