@@ -25,6 +25,29 @@ applies the baseline once before any test workers start. Tests use generated IDs
 the database. `bun run check` remains independent of Docker. `bun run db:migrate:check` explicitly
 applies migrations to the local test database when needed.
 
+## Browser tests
+
+Three Playwright suites, each starting its own dev server on port `3140`
+(`YRESONANCE_E2E_PORT` changes it). `bun run test:e2e` runs all three.
+
+| Script | CI job | Covers | Auth | Secrets |
+| --- | --- | --- | --- | --- |
+| `test:e2e:ui` | UI, mocked API | Builder, datasource screens, WebMCP, desktop and mobile | Stand-in session, API mocked through `page.route` | None |
+| `test:e2e:full-stack` | E2E, full stack | Signed-in flows on the real API, Postgres and query execution | Production `oidc()` adapter with a stand-in provider | None |
+| `test:e2e:clerk` | E2E, Clerk sign-in | Signed-out landing shell and one real Clerk sign-in | Clerk development instance | Clerk |
+
+- The UI suite runs under `vite dev --mode e2e-ui`, which aliases both auth halves to
+  `tests/e2e/support/auth-*.ts*`. External browser requests are rejected.
+- The full-stack suite runs under `vite dev --mode e2e-full-stack`, which builds the app from
+  `tests/e2e/support/yresonance.config.ts`: the hosted config with `auth: oidc()`.
+  `tests/e2e/support/oidc-provider.ts` runs on the next port and signs one admin in without a
+  prompt. CI turns the query container on; locally queries run inside Vite.
+- The Clerk suite needs `VITE_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`,
+  `E2E_CLERK_USER_USERNAME` and `E2E_CLERK_USER_PASSWORD`. The test user needs a `+clerk_test`
+  address and a Clerk organization. Without them the sign-in test is skipped, and CI skips the
+  job on fork pull requests. It runs at most two workers because Clerk development instances
+  rate-limit. `YRESONANCE_E2E_REUSE_SERVER=1` attaches it to a running `bun run dev`.
+
 ## Local data files
 
 Upload CSV and Parquet files from the datasource registration screen or place them in
