@@ -13,10 +13,13 @@ export interface DashboardPayload {
 }
 
 /** The dashboard and settings pages share this cache entry, so an edit on one shows on the other. */
-export function useDashboardPayload(dashboardId: string) {
-  return useApiQuery<DashboardPayload>({
-    action: 'getDashboard',
-    dashboardId,
-    includeSharing: true,
-  });
+export function useDashboardPayload(dashboardId: string, options?: { enabled?: boolean }) {
+  return useApiQuery<DashboardPayload>(
+    {
+      action: 'getDashboard',
+      dashboardId,
+      includeSharing: true,
+    },
+    options,
+  );
 }

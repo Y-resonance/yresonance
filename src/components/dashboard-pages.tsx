@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { DashboardDocument } from '#/domain/schema';
 import { activeDashboardPage } from '#/domain/dashboard-pages';
 import { useApi } from '#/api/query';
@@ -7,7 +7,18 @@ import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Field, FieldLabel, FieldGroup } from './ui/field';
 import { Switch } from './ui/switch';
-import { ArrowLeft, ArrowRight, Eye, EyeOff, Pencil, Plus, Settings2, Trash2 } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  Eye,
+  EyeOff,
+  Pencil,
+  Plus,
+  Settings2,
+  Trash2,
+} from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -25,6 +36,267 @@ import {
 } from './ui/dialog';
 import { Alert, AlertDescription } from './ui/alert';
 
+/** Records a view of the open page. Share links pass their token. */
+export function useTrackPageView(dashboardId?: string, pageId?: string, shareToken?: string) {
+  const callApi = useApi();
+  useEffect(() => {
+    if (!dashboardId || !pageId) return;
+    void callApi({ action: 'trackPageView', dashboardId, pageId, shareToken }).catch(
+      () => undefined,
+    );
+  }, [dashboardId, pageId, shareToken, callApi]);
+}
+
+// Page switches wait for a running builder save, as they did with the tabs. The dashboard route
+// reports its saving state here because the sidebar renders outside the route.
+let navigationLocked = false;
+const lockListeners = new Set<() => void>();
+
+export function setPageNavigationLocked(locked: boolean) {
+  if (navigationLocked === locked) return;
+  navigationLocked = locked;
+  for (const listener of lockListeners) listener();
+}
+
+export function usePageNavigationLocked() {
+  return useSyncExternalStore(
+    (listener) => {
+      lockListeners.add(listener);
+      return () => lockListeners.delete(listener);
+    },
+    () => navigationLocked,
+    () => false,
+  );
+}
+
+type Page = DashboardDocument['pages'][number];
+
+/**
+ * Add, rename, hide, reorder and remove for a dashboard's pages. The page tabs and the sidebar
+ * each render `PageActionItems` per page and one `PageEditorDialog` from the returned editor.
+ */
+export function usePageEditor({
+  dashboard,
+  pageId,
+  onPageChange,
+  refresh,
+}: {
+  dashboard: DashboardDocument;
+  /** The page being viewed, which decides where to go after a removal. */
+  pageId?: string;
+  onPageChange: (id: string) => void;
+  refresh?: () => Promise<unknown>;
+}) {
+  const callApi = useApi();
+  const [dialog, setDialog] = useState<
+    { kind: 'add' } | { kind: 'rename' | 'remove'; page: Page }
+  >();
+  const [name, setName] = useState('');
+  const [hidden, setHidden] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string>();
+
+  async function mutate(operation: () => Promise<DashboardDocument>, selectNew = false) {
+    setSaving(true);
+    setError(undefined);
+    try {
+      const updated = await operation();
+      await refresh?.();
+      if (selectNew) onPageChange(updated.pages.at(-1)!.id);
+      else if (!updated.pages.some((item) => item.id === pageId))
+        onPageChange(updated.pages[0]!.id);
+      setDialog(undefined);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : String(caught));
+    } finally {
+      setSaving(false);
+    }
+  }
+  const update = (page: Page, change: { hidden?: boolean; position?: number; name?: string }) =>
+    mutate(() =>
+      callApi({ action: 'updatePage', dashboardId: dashboard.id, pageId: page.id, ...change }),
+    );
+
+  return {
+    dashboard,
+    dialog,
+    name,
+    hidden,
+    saving,
+    error,
+    setName,
+    setHidden,
+    startAdd: () => {
+      setName('');
+      setHidden(false);
+      setError(undefined);
+      setDialog({ kind: 'add' });
+    },
+    startRename: (page: Page) => {
+      setName(page.name);
+      setError(undefined);
+      setDialog({ kind: 'rename', page });
+    },
+    startRemove: (page: Page) => {
+      setError(undefined);
+      setDialog({ kind: 'remove', page });
+    },
+    keep: () => setDialog(undefined),
+    close: () => {
+      if (!saving) setDialog(undefined);
+    },
+    toggleHidden: (page: Page) => void update(page, { hidden: !page.hidden }),
+    move: (page: Page, offset: -1 | 1) =>
+      void update(page, { position: dashboard.pages.indexOf(page) + offset }),
+    submit: () => {
+      if (saving || !name.trim() || !dialog) return;
+      if (dialog.kind === 'add')
+        void mutate(
+          () => callApi({ action: 'addPage', dashboardId: dashboard.id, name, hidden }),
+          true,
+        );
+      else if (dialog.kind === 'rename') void update(dialog.page, { name });
+    },
+    remove: () => {
+      if (dialog?.kind !== 'remove') return;
+      const { page } = dialog;
+      void mutate(() =>
+        callApi({
+          action: 'removePage',
+          dashboardId: dashboard.id,
+          pageId: page.id,
+          confirm: true,
+        }),
+      );
+    },
+  };
+}
+
+type PageEditor = ReturnType<typeof usePageEditor>;
+
+/** Menu entries for one page. Tabs order pages left to right, the sidebar top to bottom. */
+export function PageActionItems({
+  editor,
+  page,
+  direction,
+}: {
+  editor: PageEditor;
+  page: Page;
+  direction: 'horizontal' | 'vertical';
+}) {
+  const { pages } = editor.dashboard;
+  const Back = direction === 'horizontal' ? ArrowLeft : ArrowUp;
+  const Forward = direction === 'horizontal' ? ArrowRight : ArrowDown;
+  return (
+    <DropdownMenuGroup>
+      <DropdownMenuItem onClick={() => editor.startRename(page)}>
+        <Pencil aria-hidden="true" />
+        Rename page
+      </DropdownMenuItem>
+      <DropdownMenuItem onClick={() => editor.toggleHidden(page)}>
+        {page.hidden ? <Eye aria-hidden="true" /> : <EyeOff aria-hidden="true" />}
+        {page.hidden ? 'Publish page' : 'Hide page'}
+      </DropdownMenuItem>
+      <DropdownMenuItem disabled={pages[0]?.id === page.id} onClick={() => editor.move(page, -1)}>
+        <Back aria-hidden="true" />
+        {direction === 'horizontal' ? 'Move left' : 'Move up'}
+      </DropdownMenuItem>
+      <DropdownMenuItem
+        disabled={pages.at(-1)?.id === page.id}
+        onClick={() => editor.move(page, 1)}
+      >
+        <Forward aria-hidden="true" />
+        {direction === 'horizontal' ? 'Move right' : 'Move down'}
+      </DropdownMenuItem>
+      <DropdownMenuItem
+        variant="destructive"
+        disabled={pages.length === 1}
+        onClick={() => editor.startRemove(page)}
+      >
+        <Trash2 aria-hidden="true" />
+        Remove page
+      </DropdownMenuItem>
+    </DropdownMenuGroup>
+  );
+}
+
+export function PageEditorDialog({ editor }: { editor: PageEditor }) {
+  const { dialog, saving, name } = editor;
+  return (
+    <Dialog open={Boolean(dialog)} onOpenChange={(open) => (open ? undefined : editor.close())}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>
+            {dialog?.kind === 'remove'
+              ? `Remove ${dialog.page.name}?`
+              : dialog?.kind === 'add'
+                ? 'Add page'
+                : 'Rename page'}
+          </DialogTitle>
+          <DialogDescription>
+            {dialog?.kind === 'remove'
+              ? 'The page and all its widgets will be deleted. This cannot be undone.'
+              : 'Draft pages are visible only to editors.'}
+          </DialogDescription>
+        </DialogHeader>
+        {editor.error ? (
+          <Alert variant="destructive">
+            <AlertDescription>{editor.error}</AlertDescription>
+          </Alert>
+        ) : null}
+        {dialog?.kind === 'remove' ? (
+          <DialogFooter>
+            <Button variant="outline" disabled={saving} onClick={editor.keep}>
+              Keep page
+            </Button>
+            <Button variant="destructive" disabled={saving} onClick={editor.remove}>
+              Remove page
+            </Button>
+          </DialogFooter>
+        ) : (
+          // `contents` keeps the dialog's own spacing while Enter in the name field submits.
+          <form
+            className="contents"
+            onSubmit={(event) => {
+              event.preventDefault();
+              editor.submit();
+            }}
+          >
+            <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="page-name">Page name</FieldLabel>
+                <Input
+                  id="page-name"
+                  value={name}
+                  disabled={saving}
+                  onChange={(event) => editor.setName(event.target.value)}
+                />
+              </Field>
+              {dialog?.kind === 'add' ? (
+                <Field orientation="horizontal">
+                  <FieldLabel htmlFor="page-hidden">Draft</FieldLabel>
+                  <Switch
+                    id="page-hidden"
+                    checked={editor.hidden}
+                    disabled={saving}
+                    onCheckedChange={editor.setHidden}
+                  />
+                </Field>
+              ) : null}
+            </FieldGroup>
+            <DialogFooter>
+              <Button type="submit" disabled={saving || !name.trim()}>
+                {saving ? 'Saving...' : dialog?.kind === 'add' ? 'Add page' : 'Save'}
+              </Button>
+            </DialogFooter>
+          </form>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Page tabs above a dashboard. Share links use them; the workspace lists pages in the sidebar. */
 export function DashboardPages({
   dashboard,
   pageId,
@@ -42,43 +314,10 @@ export function DashboardPages({
   shareToken?: string;
   refresh?: () => Promise<void>;
 }) {
-  const callApi = useApi();
   const page = activeDashboardPage(dashboard, pageId);
-  const [open, setOpen] = useState(false);
-  const [adding, setAdding] = useState(false);
-  const [name, setName] = useState('');
-  const [hidden, setHidden] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string>();
-  const [confirmRemoval, setConfirmRemoval] = useState(false);
-
-  useEffect(() => {
-    if (!page) return;
-    void callApi({
-      action: 'trackPageView',
-      dashboardId: dashboard.id,
-      pageId: page.id,
-      shareToken,
-    }).catch(() => undefined);
-  }, [dashboard.id, page?.id, shareToken, callApi]);
-
-  async function mutate(operation: () => Promise<DashboardDocument>, selectNew = false) {
-    setSaving(true);
-    setError(undefined);
-    try {
-      const updated = await operation();
-      await refresh?.();
-      if (selectNew) onPageChange(updated.pages.at(-1)!.id);
-      else if (!updated.pages.some((item) => item.id === page?.id))
-        onPageChange(updated.pages[0]!.id);
-      setOpen(false);
-      setConfirmRemoval(false);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
-    } finally {
-      setSaving(false);
-    }
-  }
+  const editor = usePageEditor({ dashboard, pageId: page?.id, onPageChange, refresh });
+  const { saving } = editor;
+  useTrackPageView(dashboard.id, page?.id, shareToken);
 
   return (
     <>
@@ -117,80 +356,7 @@ export function DashboardPages({
                       <Settings2 className="size-3.5" />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent className="min-w-44">
-                      <DropdownMenuGroup>
-                        <DropdownMenuItem
-                          onClick={() => {
-                            setAdding(false);
-                            setName(item.name);
-                            setHidden(item.hidden);
-                            setError(undefined);
-                            setConfirmRemoval(false);
-                            setOpen(true);
-                          }}
-                        >
-                          <Pencil aria-hidden="true" />
-                          Rename page
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          onClick={() =>
-                            void mutate(() =>
-                              callApi({
-                                action: 'updatePage',
-                                dashboardId: dashboard.id,
-                                pageId: item.id,
-                                hidden: !item.hidden,
-                              }),
-                            )
-                          }
-                        >
-                          {item.hidden ? <Eye aria-hidden="true" /> : <EyeOff aria-hidden="true" />}
-                          {item.hidden ? 'Publish page' : 'Hide page'}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          disabled={dashboard.pages[0]?.id === item.id}
-                          onClick={() =>
-                            void mutate(() =>
-                              callApi({
-                                action: 'updatePage',
-                                dashboardId: dashboard.id,
-                                pageId: item.id,
-                                position: dashboard.pages.indexOf(item) - 1,
-                              }),
-                            )
-                          }
-                        >
-                          <ArrowLeft aria-hidden="true" />
-                          Move left
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          disabled={dashboard.pages.at(-1)?.id === item.id}
-                          onClick={() =>
-                            void mutate(() =>
-                              callApi({
-                                action: 'updatePage',
-                                dashboardId: dashboard.id,
-                                pageId: item.id,
-                                position: dashboard.pages.indexOf(item) + 1,
-                              }),
-                            )
-                          }
-                        >
-                          <ArrowRight aria-hidden="true" />
-                          Move right
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          variant="destructive"
-                          disabled={dashboard.pages.length === 1}
-                          onClick={() => {
-                            setError(undefined);
-                            setConfirmRemoval(true);
-                            setOpen(true);
-                          }}
-                        >
-                          <Trash2 aria-hidden="true" />
-                          Remove page
-                        </DropdownMenuItem>
-                      </DropdownMenuGroup>
+                      <PageActionItems editor={editor} page={item} direction="horizontal" />
                     </DropdownMenuContent>
                   </DropdownMenu>
                 ) : null}
@@ -202,14 +368,7 @@ export function DashboardPages({
                 size="icon-sm"
                 aria-label="Add page"
                 disabled={disabled || saving}
-                onClick={() => {
-                  setAdding(true);
-                  setName('');
-                  setHidden(false);
-                  setError(undefined);
-                  setConfirmRemoval(false);
-                  setOpen(true);
-                }}
+                onClick={editor.startAdd}
               >
                 <Plus />
               </Button>
@@ -217,108 +376,13 @@ export function DashboardPages({
           </TabsList>
         </Tabs>
       ) : null}
-      {error && !open ? (
+      {editor.error && !editor.dialog ? (
         <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
+          <AlertDescription>{editor.error}</AlertDescription>
         </Alert>
       ) : null}
       {!page ? <p className="text-sm text-muted-foreground">No published pages.</p> : null}
-      <Dialog
-        open={open}
-        onOpenChange={(value) => {
-          if (!saving) setOpen(value);
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              {confirmRemoval ? `Remove ${page?.name}?` : adding ? 'Add page' : 'Rename page'}
-            </DialogTitle>
-            <DialogDescription>
-              {confirmRemoval
-                ? 'The page and all its widgets will be deleted. This cannot be undone.'
-                : 'Draft pages are visible only to editors.'}
-            </DialogDescription>
-          </DialogHeader>
-          {error ? (
-            <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          ) : null}
-          {confirmRemoval ? (
-            <DialogFooter>
-              <Button variant="outline" disabled={saving} onClick={() => setConfirmRemoval(false)}>
-                Keep page
-              </Button>
-              <Button
-                variant="destructive"
-                disabled={saving}
-                onClick={() =>
-                  void mutate(() =>
-                    callApi({
-                      action: 'removePage',
-                      dashboardId: dashboard.id,
-                      pageId: page!.id,
-                      confirm: true,
-                    }),
-                  )
-                }
-              >
-                Remove page
-              </Button>
-            </DialogFooter>
-          ) : (
-            // `contents` keeps the dialog's own spacing while Enter in the name field submits.
-            <form
-              className="contents"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (saving || !name.trim()) return;
-                void mutate(
-                  () =>
-                    adding
-                      ? callApi({ action: 'addPage', dashboardId: dashboard.id, name, hidden })
-                      : callApi({
-                          action: 'updatePage',
-                          dashboardId: dashboard.id,
-                          pageId: page!.id,
-                          name,
-                        }),
-                  adding,
-                );
-              }}
-            >
-              <FieldGroup>
-                <Field>
-                  <FieldLabel htmlFor="page-name">Page name</FieldLabel>
-                  <Input
-                    id="page-name"
-                    value={name}
-                    disabled={saving}
-                    onChange={(event) => setName(event.target.value)}
-                  />
-                </Field>
-                {adding ? (
-                  <Field orientation="horizontal">
-                    <FieldLabel htmlFor="page-hidden">Draft</FieldLabel>
-                    <Switch
-                      id="page-hidden"
-                      checked={hidden}
-                      disabled={saving}
-                      onCheckedChange={setHidden}
-                    />
-                  </Field>
-                ) : null}
-              </FieldGroup>
-              <DialogFooter>
-                <Button type="submit" disabled={saving || !name.trim()}>
-                  {saving ? 'Saving...' : adding ? 'Add page' : 'Save'}
-                </Button>
-              </DialogFooter>
-            </form>
-          )}
-        </DialogContent>
-      </Dialog>
+      <PageEditorDialog editor={editor} />
     </>
   );
 }

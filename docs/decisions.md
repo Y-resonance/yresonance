@@ -127,8 +127,11 @@ explain. Update it when a decision changes, not when an implementation detail do
 - Dashboards have ordered pages. Shares and grants cover the dashboard. Hidden pages are drafts:
   viewers cannot read their definitions or query their widgets, and their controls do not filter
   published pages. A dashboard may have no published pages. It must keep at least one stored page.
-  Viewer navigation is omitted when only one page is available. Editors keep the page tab, its
-  action menu, and a trailing add button available even with one stored page.
+  Viewer navigation is omitted when only one page is available. Editors keep the page list, each
+  page's action menu, and a trailing add button available even with one stored page.
+- Signed-in navigation is a collapsible sidebar: Dashboards, Datasources, and the pages of the open
+  dashboard. Search, theme and account stay in the top bar. Share links have no sidebar and
+  navigate pages with tabs. The collapsed state is remembered in a cookie.
 - Stars are personal: each user stars dashboards for themselves, stored server-side so they follow
   the account across devices. Starred dashboards are listed first; nobody else sees them.
 - Date and filter selections survive page navigation. Removing a populated page requires explicit

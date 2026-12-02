@@ -1,8 +1,39 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { mockYresonanceApi } from './support/yresonance-api';
+
+// Workspace pages are listed in the sidebar, which on mobile is a sheet behind the menu button.
+// Share links have no sidebar and keep the tabs.
+const pageList = (page: Page) => page.getByRole('list', { name: 'Dashboard pages' });
+const pageLink = (page: Page, name: string | RegExp) =>
+  pageList(page).getByRole('link', { name, exact: true });
+
+const sheet = (page: Page) => page.getByRole('dialog', { name: 'Sidebar' });
+
+async function showPages(page: Page, isMobile: boolean) {
+  if (!isMobile) return;
+  // Retried because the menu button does nothing until the page has hydrated.
+  await expect(async () => {
+    if (!(await sheet(page).isVisible())) await page.getByRole('button', { name: 'Menu' }).click();
+    await expect(sheet(page)).toBeVisible({ timeout: 1000 });
+  }).toPass();
+}
+
+async function hidePages(page: Page, isMobile: boolean) {
+  if (!isMobile) return;
+  await page.keyboard.press('Escape');
+  await expect(sheet(page)).toBeHidden();
+}
+
+async function openPage(page: Page, isMobile: boolean, name: string) {
+  await showPages(page, isMobile);
+  await pageLink(page, name).click();
+  // Choosing a page closes the sheet.
+  if (isMobile) await expect(sheet(page)).toBeHidden();
+}
 
 test('page navigation preserves filters, opens URL pages, and omits drafts for viewers', async ({
   page,
+  isMobile,
 }) => {
   const state = await mockYresonanceApi(page, { role: 'viewer' });
   const overview = state.dashboard.pages[0];
@@ -26,10 +57,13 @@ test('page navigation preserves filters, opens URL pages, and omits drafts for v
   await page.getByRole('button', { name: 'Choose Platform values' }).click();
   await page.getByRole('option', { name: 'FB' }).click();
   await page.keyboard.press('Escape');
-  await page.getByRole('tab', { name: 'Channels', exact: true }).click();
+  await openPage(page, isMobile, 'Channels');
   await expect(page).toHaveURL(/page=channels/);
   await expect(page.getByText('Media spend', { exact: true })).toBeVisible();
-  await expect(page.getByRole('tab', { name: /Creatives/ })).toHaveCount(0);
+  await showPages(page, isMobile);
+  await expect(pageLink(page, 'Overview')).toBeVisible();
+  await expect(pageLink(page, /Creatives/)).toHaveCount(0);
+  await hidePages(page, isMobile);
   // The request proves the viewer kept the selection after the control's page unmounted.
   const queried = page.waitForRequest(
     (request) =>
@@ -37,14 +71,12 @@ test('page navigation preserves filters, opens URL pages, and omits drafts for v
       request.postDataJSON()?.action === 'queryWidget' &&
       request.postDataJSON()?.controlState?.values?.w_platform?.includes('FB'),
   );
-  await page.getByRole('tab', { name: 'Overview', exact: true }).click();
-  await page.getByRole('tab', { name: 'Channels', exact: true }).click();
+  await openPage(page, isMobile, 'Overview');
+  await openPage(page, isMobile, 'Channels');
   await queried;
   await page.reload();
-  await expect(page.getByRole('tab', { name: 'Channels', exact: true })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  );
+  await showPages(page, isMobile);
+  await expect(pageLink(page, 'Channels')).toHaveAttribute('data-active', '');
   await page.goto('/share/demo?page=draft');
   await expect(page.getByRole('tab', { name: 'Overview', exact: true })).toHaveAttribute(
     'aria-selected',
@@ -54,39 +86,44 @@ test('page navigation preserves filters, opens URL pages, and omits drafts for v
 
 test('editors create, rename, reorder, hide, publish, and remove pages through the GUI', async ({
   page,
+  isMobile,
 }) => {
   await mockYresonanceApi(page);
   await page.goto('/dashboards/dash_demo');
-  await expect(page.getByRole('tab', { name: 'Overview', exact: true })).toBeVisible();
+  await showPages(page, isMobile);
+  await expect(pageLink(page, 'Overview')).toBeVisible();
   await page.getByRole('button', { name: 'Add page', exact: true }).click();
   await page.getByLabel('Page name').fill('Channels');
   await page.getByLabel('Page name').press('Enter');
-  await expect(page.getByRole('tab', { name: 'Channels', exact: true })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  );
-  await expect(page.getByRole('button', { name: /Page actions for/ })).toHaveCount(1);
+  await expect(pageLink(page, 'Channels')).toHaveAttribute('data-active', '');
+  // Every page offers its actions, not only the open one.
+  await expect(page.getByRole('button', { name: /Page actions for/ })).toHaveCount(2);
   await page.getByRole('button', { name: 'Page actions for Channels' }).click();
   await page.getByRole('menuitem', { name: 'Rename page' }).click();
   await page.getByLabel('Page name').fill('Delivery');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.getByRole('button', { name: 'Page actions for Delivery' }).click();
-  await page.getByRole('menuitem', { name: 'Move left' }).click();
-  await expect(page.getByRole('tab').first()).toHaveText('Delivery');
+  await page.getByRole('menuitem', { name: 'Move up' }).click();
+  await expect(pageList(page).getByRole('link').first()).toHaveText(/Delivery/);
   await page.getByRole('button', { name: 'Page actions for Delivery' }).click();
   await page.getByRole('menuitem', { name: 'Hide page' }).click();
-  await expect(page.getByRole('tab', { name: 'Delivery (draft)', exact: true })).toBeVisible();
+  await expect(pageLink(page, 'Delivery Draft')).toBeVisible();
   await page.getByRole('button', { name: 'Page actions for Delivery' }).click();
   await page.getByRole('menuitem', { name: 'Publish page' }).click();
-  await expect(page.getByRole('tab', { name: 'Delivery', exact: true })).toBeVisible();
+  await expect(pageLink(page, 'Delivery')).toBeVisible();
   await page.getByRole('button', { name: 'Page actions for Delivery' }).click();
   await page.getByRole('menuitem', { name: 'Remove page', exact: true }).click();
   await expect(page.getByRole('dialog')).toContainText('cannot be undone');
   await page.getByRole('dialog').getByRole('button', { name: 'Remove page', exact: true }).click();
-  await expect(page.getByRole('tab', { name: 'Overview', exact: true })).toBeVisible();
+  await expect(pageLink(page, 'Delivery')).toHaveCount(0);
+  await expect(pageLink(page, 'Overview')).toHaveAttribute('data-active', '');
+  await hidePages(page, isMobile);
   await expect(page.getByText('Media spend', { exact: true })).toBeVisible();
   await page.getByRole('switch', { name: 'Viewer mode' }).click();
-  await expect(page.getByRole('tablist', { name: 'Dashboard pages' })).toHaveCount(0);
+  // A viewer with one page gets no page navigation at all.
+  await showPages(page, isMobile);
+  await expect(page.getByRole('link', { name: 'Datasources' })).toBeVisible();
+  await expect(pageList(page)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Add page', exact: true })).toHaveCount(0);
 });
 
@@ -117,8 +154,8 @@ test('builder filters and date selections survive page switches and a save finis
   await page.getByRole('button', { name: 'Choose Platform values' }).click();
   await page.getByRole('option', { name: 'FB', exact: true }).click();
   await page.keyboard.press('Escape');
-  await page.getByRole('tab', { name: 'Channels', exact: true }).click();
-  await page.getByRole('tab', { name: 'Overview', exact: true }).click();
+  await openPage(page, isMobile, 'Channels');
+  await openPage(page, isMobile, 'Overview');
   await expect(page.getByRole('button', { name: 'Choose date range' })).toContainText(
     'Last 7 days',
   );
@@ -126,7 +163,7 @@ test('builder filters and date selections survive page switches and a save finis
     '1 selected',
   );
 
-  await page.getByRole('tab', { name: 'Channels', exact: true }).click();
+  await openPage(page, isMobile, 'Channels');
   let release!: () => void;
   const pending = new Promise<void>((resolve) => {
     release = resolve;
@@ -146,10 +183,9 @@ test('builder filters and date selections survive page switches and a save finis
   await page.getByRole('button', { name: 'Add Text', exact: true }).click();
   await started;
   await page.goBack();
-  await expect(page.getByRole('tab', { name: 'Overview', exact: true })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  );
+  await showPages(page, isMobile);
+  await expect(pageLink(page, 'Overview')).toHaveAttribute('data-active', '');
+  await hidePages(page, isMobile);
   release();
   await expect.poll(() => state.dashboard.pages[1].widgets.length).toBe(1);
   await expect(page.getByText('Add text', { exact: true })).toHaveCount(0);
