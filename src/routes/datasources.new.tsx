@@ -84,10 +84,13 @@ function NewDatasourceContent() {
           </h1>
           {provider && <p className="mt-1 text-sm text-muted-foreground">{provider.description}</p>}
         </div>
-        {providersQuery.error ? (
-          <ErrorState error={providersQuery.error.message} />
-        ) : !providersQuery.data ? (
-          <LoadingState />
+        {/* A failed background refresh keeps the cached list, so an open form keeps its input. */}
+        {!providersQuery.data ? (
+          providersQuery.error ? (
+            <ErrorState error={providersQuery.error.message} />
+          ) : (
+            <LoadingState />
+          )
         ) : provider ? (
           <>
             <ClientOnly fallback={<LoadingState />}>
