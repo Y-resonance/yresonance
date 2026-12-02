@@ -81,28 +81,33 @@ bun run test:e2e         # browser tests
 bindings. Clerk and the DuckDB query container are replaced at their network boundaries; tenancy,
 grants, share links, control validation, and query caching all run for real.
 
-`bun run test:e2e` runs two browser suites in order, each starting its own dev server on port
+`bun run test:e2e` runs three browser suites in order, each starting its own dev server on port
 `3140`. Set `YRESONANCE_E2E_PORT` to change the port.
 
 - `bun run test:e2e:ui` exercises the builder, datasource screens, and WebMCP with mocked API
-  responses and a ready Clerk session double. It needs no Clerk credentials, rejects external
-  browser requests, and never reuses an existing server. The auth doubles are Vite aliases enabled
-  only by `vite dev --mode e2e-ui`; builds and normal development use real Clerk. Fixed-desktop
-  specs run only in the desktop project, and the fixed mobile row spec runs only on mobile.
-- `bun run test:e2e:clerk` exercises the public shell, auth modal, and authenticated dashboard
-  flows with real Clerk. Set `YRESONANCE_E2E_REUSE_SERVER=1` to attach to an existing normal dev server.
+  responses and a ready session double. It needs no credentials, rejects external browser
+  requests, and never reuses an existing server. The auth doubles are Vite aliases enabled only
+  by `vite dev --mode e2e-ui`; builds and normal development use real Clerk. Fixed-desktop specs
+  run only in the desktop project, and the fixed mobile row spec runs only on mobile.
+- `bun run test:e2e:full-stack` exercises signed-in dashboard flows against the real API,
+  Postgres, and query execution. It signs in through the self-hosting `oidc()` adapter against a
+  small stand-in provider in `tests/e2e/support/oidc-provider.ts`, so it needs no credentials.
+  `vite dev --mode e2e-full-stack` selects that adapter; builds and normal development use Clerk.
+- `bun run test:e2e:clerk` exercises the signed-out landing shell, the auth modal, and one real
+  Clerk sign-in. Set `YRESONANCE_E2E_REUSE_SERVER=1` to attach to an existing normal dev server.
   Reuse is off by default because an unrelated process on the port produced misleading runs;
   setup also verifies the server's yresonance health response.
 
-The real Clerk suite executes the container's DuckDB query handler inside Vite locally because
+The full-stack suite executes the container's DuckDB query handler inside Vite locally because
 Cloudflare's amd64 development container is not reliable under Apple Silicon emulation. Linux CI
-starts the real query container and uses local R2 for uploaded test data. The mocked UI suite does
-not start query containers or need database migrations.
+starts the real query container and uses local R2 for uploaded test data. The mocked UI and Clerk
+suites do not start query containers.
 
-The `authenticated` Playwright project signs a real Clerk user in with
-[Clerk testing tokens](https://clerk.com/docs/testing/overview). It is skipped unless the
-environment provides `VITE_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `E2E_CLERK_USER_USERNAME`,
-and `E2E_CLERK_USER_PASSWORD` for a Clerk development instance. The test user needs:
+The Clerk suite signs a real Clerk user in with
+[Clerk testing tokens](https://clerk.com/docs/testing/overview). Its sign-in test is skipped
+unless the environment provides `VITE_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`,
+`E2E_CLERK_USER_USERNAME`, and `E2E_CLERK_USER_PASSWORD` for a Clerk development instance, and the
+dev server does not start without the keys. The test user needs:
 
 - an email address using Clerk's `+clerk_test` convention, so the sign-in settles the new-device
   check with Clerk's fixed test code instead of a real inbox
