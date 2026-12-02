@@ -56,7 +56,8 @@ export default defineConfig({
 `datasources` takes the providers editors may register. `currentDatasources()` returns all of them.
 To offer fewer, list single ones from the same module: `duckdbFile()`, `clickhouse()` (managed),
 `duckdbS3()`, `clickhouseExternal()`, `bigquery()` (bring your own). For example,
-`datasources: [bigquery()]` needs no DuckDB query engine. The creation screen and
+`datasources: [bigquery()]` never calls the DuckDB query engine, though the `queryEngine` slot is
+still required. The creation screen and
 `listDatasourceProviders` show only these providers.
 
 `./adapters` stands for your own file. The config is compiled into the server at build time. There is no runtime switch between
