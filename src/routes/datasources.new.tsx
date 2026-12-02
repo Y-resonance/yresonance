@@ -105,6 +105,10 @@ function NewDatasourceContent() {
               )}
             </ClientOnly>
           </>
+        ) : providers.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            This deployment has no datasource providers configured.
+          </p>
         ) : (
           <div className="grid gap-8 md:grid-cols-2 md:gap-12">
             {(['managed', 'bring-your-own'] as const)
