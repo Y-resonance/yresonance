@@ -116,44 +116,66 @@ function externalSource(request: Parameters<DatasourceProvider['prepare']>[0]) {
 }
 
 // Provider-specific setup lives here; registration and dashboard callers use only the interfaces.
+// Each export is one provider for the `datasources` config slot, e.g. `datasources: [bigquery()]`.
+
+/** Managed DuckDB over files uploaded to yresonance storage. */
+export function duckdbFile(): DatasourceProvider {
+  return provider('duckdb-file', duckdbFileConnector, (request, context) => ({
+    managedUploadKey: managedSource(request, context.workspacePrefix, false),
+  }));
+}
+
+/** Managed ClickHouse with tables imported from uploads. */
+export function clickhouse(): DatasourceProvider {
+  return provider('clickhouse', clickhouseBackend, (request, context) => ({
+    managedUploadKey: managedSource(request, context.workspacePrefix, true),
+  }));
+}
+
+/** DuckDB over CSV or Parquet files in the customer's own S3 bucket. */
+export function duckdbS3(): DatasourceProvider {
+  return provider('duckdb-s3', s3DuckdbBackend(), (request) => {
+    externalSource(request);
+    if (request.location.kind !== 'object' && request.location.kind !== 'prefix')
+      throw new ApiError(400, 'invalid_datasource_location', 'Choose an S3 file or prefix.');
+    if (request.location.key.split('/').some((segment) => segment === '.' || segment === '..'))
+      throw new ApiError(
+        400,
+        'invalid_datasource_location',
+        'Object keys cannot contain dot path segments.',
+      );
+    const connection = s3ConnectionSchema.parse(request.connection);
+    return { connection, backend: s3DuckdbBackend(async () => connection) };
+  });
+}
+
+/** The customer's own ClickHouse server over HTTPS. */
+export function clickhouseExternal(): DatasourceProvider {
+  return provider('clickhouse-external', externalClickhouseBackend(), (request) => {
+    externalSource(request);
+    if (request.location.kind !== 'clickhouse' || request.location.ownership !== 'external')
+      throw new ApiError(
+        400,
+        'invalid_datasource_location',
+        'Choose an external ClickHouse table.',
+      );
+    const connection = clickhouseConnectionSchema.parse(request.connection);
+    return { connection, backend: externalClickhouseBackend(async () => connection) };
+  });
+}
+
+/** A BigQuery table or view, queried through the editor's Google account. Needs no query engine. */
+export function bigquery(): DatasourceProvider {
+  return provider('bigquery', bigqueryBackend(), (request) => {
+    externalSource(request);
+    if (request.location.kind !== 'bigquery')
+      throw new ApiError(400, 'invalid_datasource_location', 'Choose a BigQuery table or view.');
+    const connection = authorizationReferenceSchema.parse(request.connection);
+    return { connection, backend: bigqueryBackend(async () => connection) };
+  });
+}
+
+/** Every shipped provider, in the order the creation screen lists them. */
 export function currentDatasources(): readonly DatasourceProvider[] {
-  return [
-    provider('duckdb-file', duckdbFileConnector, (request, context) => ({
-      managedUploadKey: managedSource(request, context.workspacePrefix, false),
-    })),
-    provider('clickhouse', clickhouseBackend, (request, context) => ({
-      managedUploadKey: managedSource(request, context.workspacePrefix, true),
-    })),
-    provider('duckdb-s3', s3DuckdbBackend(), (request) => {
-      externalSource(request);
-      if (request.location.kind !== 'object' && request.location.kind !== 'prefix')
-        throw new ApiError(400, 'invalid_datasource_location', 'Choose an S3 file or prefix.');
-      if (request.location.key.split('/').some((segment) => segment === '.' || segment === '..'))
-        throw new ApiError(
-          400,
-          'invalid_datasource_location',
-          'Object keys cannot contain dot path segments.',
-        );
-      const connection = s3ConnectionSchema.parse(request.connection);
-      return { connection, backend: s3DuckdbBackend(async () => connection) };
-    }),
-    provider('clickhouse-external', externalClickhouseBackend(), (request) => {
-      externalSource(request);
-      if (request.location.kind !== 'clickhouse' || request.location.ownership !== 'external')
-        throw new ApiError(
-          400,
-          'invalid_datasource_location',
-          'Choose an external ClickHouse table.',
-        );
-      const connection = clickhouseConnectionSchema.parse(request.connection);
-      return { connection, backend: externalClickhouseBackend(async () => connection) };
-    }),
-    provider('bigquery', bigqueryBackend(), (request) => {
-      externalSource(request);
-      if (request.location.kind !== 'bigquery')
-        throw new ApiError(400, 'invalid_datasource_location', 'Choose a BigQuery table or view.');
-      const connection = authorizationReferenceSchema.parse(request.connection);
-      return { connection, backend: bigqueryBackend(async () => connection) };
-    }),
-  ];
+  return [duckdbFile(), clickhouse(), duckdbS3(), clickhouseExternal(), bigquery()];
 }
