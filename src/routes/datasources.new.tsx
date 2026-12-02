@@ -1,11 +1,11 @@
 import { ClientOnly, createFileRoute, Link, useNavigate } from '@tanstack/react-router';
-import { datasourceProviders } from '#/data/providers/catalog';
+import { datasourceProviders, type DatasourceProviderDefinition } from '#/data/providers/catalog';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '#/components/ui/card';
 import { ArrowRightIcon, ArrowLeftIcon, CloudIcon, KeyRoundIcon } from 'lucide-react';
 import { AppShell } from '#/components/app-shell';
 import { BigQueryRegisterForm } from '#/components/bigquery-register-form';
 import { DatasourceRegisterForm } from '#/components/datasource-register-form';
-import { LoadingState } from '#/components/request-state';
+import { ErrorState, LoadingState } from '#/components/request-state';
 import { pageTitle } from '#/lib/page-title';
 import { cn } from '#/lib/utils';
 import { useApiQuery } from '#/api/query';
@@ -43,7 +43,12 @@ function NewDatasourcePage() {
 function NewDatasourceContent() {
   const navigate = useNavigate();
   const search = Route.useSearch();
-  const provider = datasourceProviders.find((candidate) => candidate.id === search.provider);
+  // The deployment config decides which providers exist, so the server list drives this page.
+  const providersQuery = useApiQuery<DatasourceProviderDefinition[]>({
+    action: 'listDatasourceProviders',
+  });
+  const providers = providersQuery.data ?? [];
+  const provider = providers.find((candidate) => candidate.id === search.provider);
   const bootstrapQuery = useApiQuery<{ isEditor: boolean }>({ action: 'bootstrap' });
   useWebMcpTools({
     canManageDataSources: true,
@@ -82,7 +87,11 @@ function NewDatasourceContent() {
           </h1>
           {provider && <p className="mt-1 text-sm text-muted-foreground">{provider.description}</p>}
         </div>
-        {provider ? (
+        {providersQuery.error ? (
+          <ErrorState error={providersQuery.error.message} />
+        ) : !providersQuery.data ? (
+          <LoadingState />
+        ) : provider ? (
           <>
             <ClientOnly fallback={<LoadingState />}>
               {provider.connectionMethod === 'oauth' ? (
@@ -98,61 +107,63 @@ function NewDatasourceContent() {
           </>
         ) : (
           <div className="grid gap-8 md:grid-cols-2 md:gap-12">
-            {(['managed', 'bring-your-own'] as const).map((group) => (
-              <section
-                key={group}
-                className="flex flex-col gap-3"
-                aria-labelledby={`provider-${group}`}
-              >
-                <div>
-                  <h2
-                    id={`provider-${group}`}
-                    className="mb-1 flex items-center gap-2 text-lg font-medium"
-                  >
-                    {group === 'managed' ? (
-                      <CloudIcon aria-hidden="true" className="size-5" />
-                    ) : (
-                      <KeyRoundIcon aria-hidden="true" className="size-5" />
-                    )}
-                    {group === 'managed' ? 'Managed' : 'Bring your own'}
-                  </h2>
-                  <p className="text-sm text-muted-foreground md:min-h-10">
-                    {group === 'managed'
-                      ? 'Use our managed storage providers and upload your data to our servers.'
-                      : 'Connect your own datasources.'}
-                  </p>
-                </div>
-                <div className="grid gap-3">
-                  {datasourceProviders
-                    .filter((candidate) => candidate.group === group)
-                    .map((candidate) => (
-                      <Link
-                        key={candidate.id}
-                        to="/datasources/new"
-                        search={{ provider: candidate.id }}
-                        className="group rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                      >
-                        <Card size="sm" className="h-full gap-2 group-hover:ring-foreground/30">
-                          <CardHeader>
-                            <div className="flex items-center gap-2">
-                              <img
-                                src={`/analytics-backends/${candidate.engine}.svg`}
-                                alt=""
-                                className="size-6 shrink-0"
-                              />
-                              <CardTitle className="flex-1">{candidate.name}</CardTitle>
-                              <ArrowRightIcon className="size-4 shrink-0 text-muted-foreground" />
-                            </div>
-                          </CardHeader>
-                          <CardContent>
-                            <CardDescription>{candidate.description}</CardDescription>
-                          </CardContent>
-                        </Card>
-                      </Link>
-                    ))}
-                </div>
-              </section>
-            ))}
+            {(['managed', 'bring-your-own'] as const)
+              .filter((group) => providers.some((candidate) => candidate.group === group))
+              .map((group) => (
+                <section
+                  key={group}
+                  className="flex flex-col gap-3"
+                  aria-labelledby={`provider-${group}`}
+                >
+                  <div>
+                    <h2
+                      id={`provider-${group}`}
+                      className="mb-1 flex items-center gap-2 text-lg font-medium"
+                    >
+                      {group === 'managed' ? (
+                        <CloudIcon aria-hidden="true" className="size-5" />
+                      ) : (
+                        <KeyRoundIcon aria-hidden="true" className="size-5" />
+                      )}
+                      {group === 'managed' ? 'Managed' : 'Bring your own'}
+                    </h2>
+                    <p className="text-sm text-muted-foreground md:min-h-10">
+                      {group === 'managed'
+                        ? 'Use our managed storage providers and upload your data to our servers.'
+                        : 'Connect your own datasources.'}
+                    </p>
+                  </div>
+                  <div className="grid gap-3">
+                    {providers
+                      .filter((candidate) => candidate.group === group)
+                      .map((candidate) => (
+                        <Link
+                          key={candidate.id}
+                          to="/datasources/new"
+                          search={{ provider: candidate.id }}
+                          className="group rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                        >
+                          <Card size="sm" className="h-full gap-2 group-hover:ring-foreground/30">
+                            <CardHeader>
+                              <div className="flex items-center gap-2">
+                                <img
+                                  src={`/analytics-backends/${candidate.engine}.svg`}
+                                  alt=""
+                                  className="size-6 shrink-0"
+                                />
+                                <CardTitle className="flex-1">{candidate.name}</CardTitle>
+                                <ArrowRightIcon className="size-4 shrink-0 text-muted-foreground" />
+                              </div>
+                            </CardHeader>
+                            <CardContent>
+                              <CardDescription>{candidate.description}</CardDescription>
+                            </CardContent>
+                          </Card>
+                        </Link>
+                      ))}
+                  </div>
+                </section>
+              ))}
           </div>
         )}
       </div>
