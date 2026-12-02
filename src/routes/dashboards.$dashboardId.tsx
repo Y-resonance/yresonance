@@ -2,7 +2,7 @@ import {
   DashboardQueryRefresh,
   DashboardRefreshButton,
 } from '#/components/dashboard-query-refresh';
-import { DashboardPages } from '#/components/dashboard-pages';
+import { setPageNavigationLocked, useTrackPageView } from '#/components/dashboard-pages';
 import { dashboardWidgets } from '#/domain/schema';
 import { activeDashboardPage } from '#/domain/dashboard-pages';
 import { createSerialQueue } from '#/domain/serial-queue';
@@ -159,6 +159,12 @@ function DashboardContent() {
       : payload.dashboard);
   const activePage = displayedDashboard && activeDashboardPage(displayedDashboard, search.page);
   const loadError = error ?? dashboardQuery.error?.message;
+  // The sidebar lists the pages and offers their actions, so this route only reports to it.
+  useTrackPageView(payload?.dashboard.id, activePage?.id);
+  useEffect(() => {
+    setPageNavigationLocked(saveStatus === 'saving');
+    return () => setPageNavigationLocked(false);
+  }, [saveStatus]);
   return (
     <DashboardQueryRefresh key={dashboardId} inputsRevision={queryInputsRevision}>
       <main className="mx-auto w-full max-w-[100rem] px-4 py-6 sm:px-6">
@@ -246,16 +252,9 @@ function DashboardContent() {
                 ) : null}
               </div>
             </header>
-            <DashboardPages
-              dashboard={displayedDashboard!}
-              pageId={activePage?.id}
-              canEdit={editing}
-              disabled={saveStatus === 'saving'}
-              refresh={refresh}
-              onPageChange={(page) =>
-                void navigate({ search: (current) => ({ ...current, page }) })
-              }
-            />
+            {activePage ? null : (
+              <p className="text-sm text-muted-foreground">No published pages.</p>
+            )}
             {loadError ? (
               <Alert variant="destructive">
                 <AlertDescription>{loadError}</AlertDescription>

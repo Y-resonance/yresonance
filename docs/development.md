@@ -213,6 +213,7 @@ preserves asset cache headers. See [PostHog's proxy reference](https://posthog.c
   `pinned_widget_count`, `shared`, and `dashboard_id`.
 - `widget_selection_action` records builder actions on selected widgets: `drag` and `remove` for
   two or more, and every arrow-key `nudge`, with `widget_count`.
+- `sidebar_toggled` records collapsing or expanding the navigation sidebar, with `open`.
 - `workspace_action` records onboarding actions and their outcomes. `account_menu_action` records
   `manage_account` and `sign_out` from the user menu.
 - Auth provider user IDs identify signed-in visitors. Logout and account switches reset the browser identity.

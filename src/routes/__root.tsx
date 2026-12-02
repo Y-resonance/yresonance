@@ -7,7 +7,7 @@ import { AnalyticsProvider } from '#/analytics/provider';
 import { getAnalyticsConfig } from '#/analytics/config-function';
 import { browserAnalytics } from '#/analytics/browser';
 import { AuthProvider } from '#/platform/index.ui';
-import { getBrowserSession } from '#/platform/session-function';
+import { getBrowserSession, getSidebarOpen } from '#/platform/session-function';
 import { appName } from '#/lib/app-name';
 import { pageTitle } from '#/lib/page-title';
 
@@ -15,7 +15,7 @@ import appCss from '../styles.css?url';
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   loader: async ({ context }) => {
-    const [analytics, session] = await Promise.all([
+    const [analytics, session, sidebarOpen] = await Promise.all([
       context.queryClient.ensureQueryData(
         queryOptions({
           queryKey: ['analytics-config'],
@@ -29,8 +29,16 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           queryFn: () => getBrowserSession(),
         }),
       ),
+      // Only the first render needs it; later toggles stay in the browser.
+      context.queryClient.ensureQueryData(
+        queryOptions({
+          queryKey: ['sidebar-open'],
+          queryFn: () => getSidebarOpen(),
+          staleTime: Infinity,
+        }),
+      ),
     ]);
-    return { analytics, session };
+    return { analytics, session, sidebarOpen };
   },
   headers: () => ({ 'Cache-Control': 'private, no-store' }),
   onCatch: (error) => browserAnalytics()?.captureException(error),
