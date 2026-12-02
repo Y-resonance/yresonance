@@ -47,8 +47,8 @@ export function useTrackPageView(dashboardId?: string, pageId?: string, shareTok
   }, [dashboardId, pageId, shareToken, callApi]);
 }
 
-// The builder saves the open page, and leaving it mid-save would drop that save. The dashboard
-// route reports its saving state here because the sidebar renders outside the route.
+// Page switches wait for a running builder save, as they did with the tabs. The dashboard route
+// reports its saving state here because the sidebar renders outside the route.
 let navigationLocked = false;
 const lockListeners = new Set<() => void>();
 

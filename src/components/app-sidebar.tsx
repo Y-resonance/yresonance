@@ -158,9 +158,9 @@ function DashboardPagesList({
             <SidebarMenuButton
               isActive={page.id === activeId}
               tooltip={page.name}
-              aria-disabled={locked}
               render={
                 <Link
+                  disabled={locked}
                   to="/dashboards/$dashboardId"
                   params={{ dashboardId }}
                   search={{ ...search, page: page.id }}
