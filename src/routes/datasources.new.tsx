@@ -1,5 +1,5 @@
 import { ClientOnly, createFileRoute, Link, useNavigate } from '@tanstack/react-router';
-import { datasourceProviders, type DatasourceProviderDefinition } from '#/data/providers/catalog';
+import type { DatasourceProviderDefinition } from '#/data/providers/catalog';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '#/components/ui/card';
 import { ArrowRightIcon, ArrowLeftIcon, CloudIcon, KeyRoundIcon } from 'lucide-react';
 import { AppShell } from '#/components/app-shell';
@@ -14,11 +14,8 @@ import { appName } from '#/lib/app-name';
 
 export const Route = createFileRoute('/datasources/new')({
   validateSearch: (search: Record<string, unknown>): { provider?: string } => ({
-    provider:
-      typeof search.provider === 'string' &&
-      datasourceProviders.some((provider) => provider.id === search.provider)
-        ? search.provider
-        : undefined,
+    // The configured provider list decides whether this ID opens a form.
+    provider: typeof search.provider === 'string' ? search.provider : undefined,
   }),
   component: NewDatasourcePage,
   head: () => ({
