@@ -31,6 +31,24 @@ test('a widget another editor holds is marked and cannot be selected', async ({ 
   await expect.poll(() => state.presence.claims.at(-1)).toEqual(['w_campaigns']);
 });
 
+test('a selection someone else takes over is dropped with a notice', async ({ page }) => {
+  const state = await mockYresonanceApi(page, { role: 'editor' });
+  await page.goto('/dashboards/dash_demo');
+  await expect(page.getByRole('status', { name: 'Changes saved' })).toBeVisible();
+  const settings = page.getByRole('complementary');
+  await page.getByRole('button', { name: 'Edit Campaigns' }).click();
+  await expect(settings.getByRole('heading', { name: 'Campaigns' })).toBeVisible();
+
+  // The next heartbeat reports the widget as held by Anna, e.g. after this tab's lock lapsed.
+  state.presence.locks = [
+    { widgetId: 'w_campaigns', userId: 'user_anna', name: 'Anna Analyst', color: '#e11d48' },
+  ];
+  await expect(
+    page.getByText('Anna Analyst started editing a widget you had selected.'),
+  ).toBeVisible();
+  await expect(settings.getByText('Select a widget to edit it.')).toBeVisible();
+});
+
 test('Cmd+Z undoes on the canvas and leaves text fields their own undo', async ({ page }) => {
   const state = await mockYresonanceApi(page, { role: 'editor' });
   await page.goto('/dashboards/dash_demo');

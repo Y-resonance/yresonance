@@ -36,17 +36,23 @@ export interface PendingCanvasWidget {
   layout: DashboardWidget['layout'];
 }
 
-/** Outline and name of whoever holds a widget, in their colour. */
-function HeldWidgetMark({ lock }: { lock: WidgetLock }) {
+/**
+ * Outline and name of whoever holds a widget, in their colour. The desktop grid cell clips
+ * overflow, so there the name sits inside the top-right corner, where the hidden remove button
+ * was; the mobile frame does not clip and keeps its buttons top-right, so the name sits on the
+ * top-left edge.
+ */
+function HeldWidgetMark({ lock, inside }: { lock: WidgetLock; inside: boolean }) {
   return (
     <div
       className="pointer-events-none absolute inset-0 z-20 rounded-[inherit] border-2"
       style={{ borderColor: lock.color }}
     >
       <span
-        // Inside the frame: the canvas cell clips overflow. Top-right is free since held widgets
-        // hide their remove button.
-        className="absolute top-0 right-0 max-w-[calc(100%-2rem)] truncate rounded-bl-md px-1.5 text-xs leading-5 font-medium text-white"
+        className={cn(
+          'absolute top-0 max-w-[calc(100%-2rem)] truncate px-1.5 text-xs leading-5 font-medium text-white',
+          inside ? 'right-0 rounded-bl-md' : 'left-2 -translate-y-1/2 rounded',
+        )}
         style={{ backgroundColor: lock.color }}
       >
         {lockHolderLabel(lock)}
@@ -442,7 +448,7 @@ export function BuilderCanvas({
                     onClick={(event) => selectFromClick(widget.id, event)}
                   >
                     {heldByOthers.has(widget.id) ? (
-                      <HeldWidgetMark lock={heldByOthers.get(widget.id)!} />
+                      <HeldWidgetMark lock={heldByOthers.get(widget.id)!} inside />
                     ) : null}
                     {/* Pointer users drag it; Enter selects the widget for the settings form. */}
                     <Button
@@ -517,7 +523,7 @@ export function BuilderCanvas({
                 style={frames.get(widget.id)?.style}
               >
                 {heldByOthers.has(widget.id) ? (
-                  <HeldWidgetMark lock={heldByOthers.get(widget.id)!} />
+                  <HeldWidgetMark lock={heldByOthers.get(widget.id)!} inside={false} />
                 ) : null}
                 <div className="absolute top-2 right-2 z-30 flex gap-1">
                   <Button
