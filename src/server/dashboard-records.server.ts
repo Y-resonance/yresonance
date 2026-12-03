@@ -19,6 +19,7 @@ import {
   documentChanges,
   editedWidgetIds,
   guardedWidgetIds,
+  continuesFrom,
   mergeChanges,
   type DocumentChange,
 } from '#/domain/document-changes';
@@ -225,9 +226,11 @@ async function recordUndoStep(
   changes: DocumentChange[],
   now: string,
 ) {
+  // The user too: someone signing in to another account in the same tab gets a separate stack.
   const session = and(
     eq(dashboardEditSteps.dashboardId, dashboardId),
     eq(dashboardEditSteps.sessionId, actor.sessionId),
+    eq(dashboardEditSteps.userId, actor.userId),
   );
   const mergeKey = burstKey(changes);
   const [top] = await tx
@@ -240,7 +243,8 @@ async function recordUndoStep(
   if (
     mergeKey &&
     top?.mergeKey === mergeKey &&
-    Date.parse(top.updatedAt) > Date.parse(now) - UNDO_BURST_MS
+    Date.parse(top.updatedAt) > Date.parse(now) - UNDO_BURST_MS &&
+    continuesFrom(top.changes, changes)
   ) {
     const merged = mergeChanges(top.changes, changes);
     if (merged.length)
@@ -313,7 +317,15 @@ async function claimEditedWidgets(
         source: sql`excluded.source`,
         expiresAt: sql`excluded.expires_at`,
       },
-      setWhere: lt(widgetLocks.expiresAt, now),
+      // Takes over expired claims and renews this session's own edit claim, never a selection.
+      setWhere: or(
+        lt(widgetLocks.expiresAt, now),
+        and(
+          eq(widgetLocks.sessionId, actor.sessionId),
+          eq(widgetLocks.userId, actor.userId),
+          eq(widgetLocks.source, 'edit'),
+        ),
+      ),
     });
 }
 

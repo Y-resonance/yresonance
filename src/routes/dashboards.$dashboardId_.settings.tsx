@@ -146,7 +146,7 @@ function DashboardSettingsContent() {
         theme={payload.dashboard.theme}
         onChange={(theme) => void updateTheme(theme)}
       />
-      <DashboardVersions dashboardId={dashboardId} onRestored={() => void refetch()} />
+      <DashboardVersions dashboardId={dashboardId} onRestored={refreshAfterTool} />
     </main>
   );
 }

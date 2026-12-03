@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   burstKey,
+  continuesFrom,
   documentChanges,
   guardedWidgetIds,
   mergeChanges,
@@ -119,6 +120,40 @@ describe('undoing a step', () => {
       [{ id: 'p2', name: 'New', hidden: false, canvasRows: 10, widgets: [b] }],
     );
     expect(undo(before, added, filled)).toMatchObject({ ok: false, pageId: 'p2' });
+    const renamed = dashboard(
+      [a],
+      [{ id: 'p2', name: 'Their name', hidden: false, canvasRows: 10, widgets: [] }],
+    );
+    expect(undo(before, added, renamed)).toMatchObject({ ok: false, pageId: 'p2' });
+  });
+
+  it('reverts only the page fields the step changed', () => {
+    const before = dashboard([a]);
+    const renamed = { ...before, pages: [{ ...before.pages[0], name: 'Mine' }] };
+    const hidden = { ...renamed, pages: [{ ...renamed.pages[0], hidden: true, canvasRows: 14 }] };
+    expect(undo(before, renamed, hidden)).toMatchObject({
+      ok: true,
+      document: { pages: [{ name: 'Overview', hidden: true, canvasRows: 14 }] },
+    });
+  });
+
+  it('puts removed pages back at their place when the step also added pages', () => {
+    const page = (id: string) => ({ id, name: id, hidden: false, canvasRows: 10, widgets: [] });
+    const before = { ...dashboard([]), pages: [page('C'), page('A')] };
+    const restored = { ...before, pages: [page('X'), page('C')] };
+    const result = undo(before, restored);
+    expect(result.ok && result.document.pages.map((item) => item.id)).toEqual(['C', 'A']);
+  });
+
+  it('undoes a page reorder unless a colleague reordered the pages since', () => {
+    const page = (id: string) => ({ id, name: id, hidden: false, canvasRows: 10, widgets: [] });
+    const [pa, pb, pc, pd] = ['A', 'B', 'C', 'D'].map(page);
+    const before = { ...dashboard([]), pages: [pa, pb, pc, pd] };
+    const mine = { ...before, pages: [pb, pa, pc, pd] };
+    const result = undo(before, mine);
+    expect(result.ok && result.document.pages.map((item) => item.id)).toEqual(['A', 'B', 'C', 'D']);
+    const theirs = { ...mine, pages: [pb, pa, pd, pc] };
+    expect(undo(before, mine, theirs)).toMatchObject({ ok: false });
   });
 
   it('restores a dashboard rename and leaves a colleague theme alone', () => {
@@ -159,5 +194,15 @@ describe('lock and burst rules', () => {
       document: { pages: [{ widgets: [a] }] },
     });
     expect(mergeChanges(earlier, documentChanges(second, first))).toEqual([]);
+  });
+
+  it('does not continue a step across a colleague edit in between', () => {
+    const first = dashboard([a]);
+    const mine = withWidgets(first, [text('a', 'B')]);
+    const theirs = withWidgets(first, [text('a', 'C')]);
+    const later = withWidgets(first, [text('a', 'D')]);
+    const earlier = documentChanges(first, mine);
+    expect(continuesFrom(earlier, documentChanges(mine, later))).toBe(true);
+    expect(continuesFrom(earlier, documentChanges(theirs, later))).toBe(false);
   });
 });

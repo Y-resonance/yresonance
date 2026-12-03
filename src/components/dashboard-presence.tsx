@@ -50,6 +50,8 @@ export function useDashboardPresence({
   const [locks, setLocks] = useState<WidgetLock[]>([]);
   const claims = useRef<string[]>([]);
   const queue = useRef(createSerialQueue());
+  // Cleared on cleanup, so a heartbeat answered after that cannot bring the editors back.
+  const active = useRef(false);
   const onSavedRef = useRef(onSaved);
   onSavedRef.current = onSaved;
 
@@ -62,6 +64,7 @@ export function useDashboardPresence({
           dashboardId,
           claims: claims.current,
         });
+        if (!active.current) return result;
         setEditors(result.editors);
         setLocks(result.locks);
         onSavedRef.current(result.updatedAt);
@@ -72,6 +75,7 @@ export function useDashboardPresence({
 
   useEffect(() => {
     if (!enabled) return;
+    active.current = true;
     const beat = () => void sync().catch(() => undefined);
     beat();
     const timer = window.setInterval(beat, HEARTBEAT_MS);
@@ -83,6 +87,7 @@ export function useDashboardPresence({
     return () => {
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisible);
+      active.current = false;
       setEditors([]);
       setLocks([]);
       void queue

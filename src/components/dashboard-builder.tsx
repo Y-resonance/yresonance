@@ -642,6 +642,8 @@ function Builder({
       await refreshUnlessOutdated(revision);
     } catch (caught) {
       if (revision === mutationRevisionRef.current) setError(message(caught));
+      // Queued saves this undo superseded skip their own rollback, so show the stored document.
+      void refreshUnlessOutdated(revision);
     } finally {
       finishSaving();
     }

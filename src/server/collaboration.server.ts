@@ -9,7 +9,7 @@ import {
   widgetLocks,
 } from '#/db/schema';
 import { dashboardDocumentSchema, dashboardWidgets } from '#/domain/schema';
-import { changedWidgetIds, revertChanges } from '#/domain/document-changes';
+import { guardedWidgetIds, invertChanges, revertChanges } from '#/domain/document-changes';
 import { PRESENCE_TTL_MS, pickEditorColor } from '#/domain/collaboration';
 import { widgetLabel } from '#/domain/widget-label';
 import { recordProductMetric } from '#/observability';
@@ -273,13 +273,6 @@ export async function getVersion(request: Extract<ApiRequest, { action: 'getVers
 export async function restoreVersion(request: Extract<ApiRequest, { action: 'restoreVersion' }>) {
   const access = await authorizeDashboard(request.dashboardId, 'editor');
   const session = { sessionId: requireEditSession(), userId: access.session!.userId };
-  const [lock] = await locksHeldByOthers(database(), request.dashboardId, session);
-  if (lock)
-    throw new ApiError(
-      423,
-      'widget_locked',
-      `${lockedMessage(access.document, lock)} Restore once they are done.`,
-    );
   const version = await loadVersion(request.dashboardId, request.versionId);
   const restored = {
     ...version.document,
@@ -289,7 +282,19 @@ export async function restoreVersion(request: Extract<ApiRequest, { action: 'res
     createdAt: access.document.createdAt,
     updatedAt: nextDashboardTimestamp(access.row.updatedAt),
   };
-  await persistDashboard(access, restored, { newVersion: true });
+  await persistDashboard(access, restored, {
+    newVersion: true,
+    // Checked under the dashboard's row lock, so a widget claimed meanwhile still refuses it.
+    inTransaction: async (tx) => {
+      const [lock] = await locksHeldByOthers(tx, request.dashboardId, session);
+      if (lock)
+        throw new ApiError(
+          423,
+          'widget_locked',
+          `${lockedMessage(access.document, lock)} Restore once they are done.`,
+        );
+    },
+  });
   const versionAgeSeconds = Math.round((Date.now() - Date.parse(version.updatedAt)) / 1000);
   console.info('yresonance.version_restore', {
     dashboardId: request.dashboardId,
@@ -324,14 +329,23 @@ export async function undoStep(request: Extract<ApiRequest, { action: 'undo' | '
     .where(and(own, eq(dashboardEditSteps.stack, direction)))
     .orderBy(desc(dashboardEditSteps.seq))
     .limit(1);
-  const outcome = async (result: 'applied' | 'dropped' | 'empty', message?: string) => {
-    const depths = await db
+  // Read in the same transaction as the step change, so a failed read never reports an error
+  // for an undo that was saved.
+  const stackDepths = async (executor: Pick<typeof db, 'select'>) => {
+    const depths = await executor
       .select({ stack: dashboardEditSteps.stack, steps: count() })
       .from(dashboardEditSteps)
       .where(own)
       .groupBy(dashboardEditSteps.stack);
     const depth = (stack: 'undo' | 'redo') => depths.find((row) => row.stack === stack)?.steps ?? 0;
-    const summary = { result, undoDepth: depth('undo'), redoDepth: depth('redo') };
+    return { undoDepth: depth('undo'), redoDepth: depth('redo') };
+  };
+  const outcome = (
+    result: 'applied' | 'dropped' | 'empty',
+    depths: { undoDepth: number; redoDepth: number },
+    message?: string,
+  ) => {
+    const summary = { result, ...depths };
     console.info('yresonance.dashboard_undo', {
       dashboardId: request.dashboardId,
       direction,
@@ -344,18 +358,22 @@ export async function undoStep(request: Extract<ApiRequest, { action: 'undo' | '
     });
     return { ...summary, ...(message ? { message } : {}) };
   };
-  if (!step) return outcome('empty');
+  if (!step) return outcome('empty', await stackDepths(db));
 
   const drop = async (message: string) => {
-    await db.delete(dashboardEditSteps).where(eq(dashboardEditSteps.seq, step.seq));
-    return outcome('dropped', message);
+    const depths = await db.transaction(async (tx) => {
+      await tx.delete(dashboardEditSteps).where(eq(dashboardEditSteps.seq, step.seq));
+      return stackDepths(tx);
+    });
+    return outcome('dropped', depths, message);
   };
   const verb = direction === 'undo' ? 'Undo' : 'Redo';
+  // The save rule applied to what this undo or redo writes: moving a held widget is fine.
   const [lock] = await locksHeldByOthers(
     db,
     request.dashboardId,
     session,
-    changedWidgetIds(step.changes),
+    guardedWidgetIds(direction === 'undo' ? invertChanges(step.changes) : step.changes),
   );
   if (lock) return drop(`${verb} skipped: ${lockedMessage(access.document, lock)}`);
   const reverted = revertChanges(access.document, step.changes, direction);
@@ -371,6 +389,7 @@ export async function undoStep(request: Extract<ApiRequest, { action: 'undo' | '
     return drop(
       `${verb} skipped: ${reverted.widget ? widgetLabel(reverted.widget) : 'This change'} was changed by someone else since.`,
     );
+  let depths = { undoDepth: 0, redoDepth: 0 };
   await persistDashboard(
     access,
     { ...reverted.document, updatedAt: nextDashboardTimestamp(access.row.updatedAt) },
@@ -386,8 +405,9 @@ export async function undoStep(request: Extract<ApiRequest, { action: 'undo' | '
           mergeKey: null,
           updatedAt: new Date().toISOString(),
         });
+        depths = await stackDepths(tx);
       },
     },
   );
-  return outcome('applied');
+  return outcome('applied', depths);
 }

@@ -168,7 +168,10 @@ function DashboardContent() {
       if (!shown || updatedAt <= shown || saveStatusRef.current === 'saving') return;
       if (reloadingFor.current === updatedAt) return;
       reloadingFor.current = updatedAt;
-      void refresh().finally(() => {
+      // A local edit started meanwhile owns what is shown; its own refresh follows.
+      const isCurrent = () =>
+        saveStatusRef.current !== 'saving' && shownUpdatedAt.current === shown;
+      void refresh(isCurrent).finally(() => {
         if (reloadingFor.current === updatedAt) reloadingFor.current = undefined;
       });
     },

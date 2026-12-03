@@ -167,9 +167,11 @@ export function editedWidgetIds(changes: DocumentChange[]) {
   );
 }
 
-/** Every widget an undo step would touch. */
-export function changedWidgetIds(changes: DocumentChange[]) {
-  return changes.flatMap((change) => (change.kind === 'widget' ? [change.id] : []));
+/** The same changes the other way round: what undoing them does. */
+export function invertChanges(changes: DocumentChange[]) {
+  return changes.map(
+    (change) => ({ ...change, before: change.after, after: change.before }) as DocumentChange,
+  );
 }
 
 /**
@@ -187,6 +189,21 @@ export function burstKey(changes: DocumentChange[]) {
 
 const changeKey = (change: DocumentChange) =>
   change.kind === 'settings' ? 'settings' : `${change.kind}:${change.id}`;
+
+/**
+ * Whether `later` starts exactly where `earlier` left everything both touch. Otherwise someone
+ * else edited in between, and merging would make undo erase their edit.
+ */
+export function continuesFrom(earlier: DocumentChange[], later: DocumentChange[]) {
+  const ends = new Map(earlier.map((change) => [changeKey(change), change.after]));
+  // `index` only places a returning entity; others adding or removing widgets shift it.
+  const content = (entry: DocumentChange['after']) =>
+    entry && 'index' in entry ? { ...entry, index: 0 } : entry;
+  return later.every((change) => {
+    const key = changeKey(change);
+    return !ends.has(key) || same(content(ends.get(key) ?? null), content(change.before));
+  });
+}
 
 /** Composes two consecutive steps into one: the earliest before, the latest after. */
 export function mergeChanges(earlier: DocumentChange[], later: DocumentChange[]) {
@@ -211,7 +228,7 @@ function reorder<T>(items: T[], idOf: (item: T) => string, order: string[]) {
 /**
  * Applies a step backwards (`undo`) or forwards (`redo`) to the current document. Every changed
  * field must still hold what the step left there; otherwise someone else changed it since and the
- * whole step is refused. Canvas heights and paint order never refuse a step.
+ * whole step is refused. Canvas heights and widget paint order never refuse a step.
  */
 export function revertChanges(
   document: DashboardDocument,
@@ -241,10 +258,14 @@ export function revertChanges(
     }
   }
 
+  // Returning pages go in first so their widgets have somewhere to land, and get their final
+  // position once the pages this step removes are gone.
+  const returning: { id: string; index: number }[] = [];
   for (const change of changes) {
     if (change.kind !== 'page' || from(change) || !to(change)) continue;
     const target = to(change)!;
     if (pages.some((page) => page.id === change.id)) return { ok: false, pageId: change.id };
+    returning.push({ id: change.id, index: target.index });
     pages.splice(Math.min(target.index, pages.length), 0, {
       id: change.id,
       name: target.name,
@@ -298,9 +319,10 @@ export function revertChanges(
     const target = to(change);
     const page = pages.find((item) => item.id === change.id);
     if (!source) continue;
-    // A page goes away only once every widget on it went with this step.
+    // A page goes away only once every widget on it went with this step and nobody renamed it.
     if (!target) {
-      if (!page || page.widgets.length) return { ok: false, pageId: change.id };
+      if (!page || page.widgets.length || pageFields.some((field) => page[field] !== source[field]))
+        return { ok: false, pageId: change.id };
       pages = pages.filter((item) => item.id !== change.id);
       continue;
     }
@@ -308,23 +330,31 @@ export function revertChanges(
     for (const field of pageFields)
       if (source[field] !== target[field] && page[field] !== source[field])
         return { ok: false, pageId: change.id };
-    Object.assign(page, {
-      name: target.name,
-      hidden: target.hidden,
-      canvasRows: target.canvasRows,
-      widgets: sameRelativeOrder(source.widgetOrder, target.widgetOrder)
-        ? page.widgets
-        : reorder(page.widgets, (widget) => widget.id, target.widgetOrder),
-    });
+    // Only fields this step changed; a colleague may have changed the others since.
+    for (const field of [...pageFields, 'canvasRows'] as const)
+      if (source[field] !== target[field]) Object.assign(page, { [field]: target[field] });
+    if (!sameRelativeOrder(source.widgetOrder, target.widgetOrder))
+      page.widgets = reorder(page.widgets, (widget) => widget.id, target.widgetOrder);
   }
 
   if (!pages.length) return { ok: false };
+  for (const { id, index } of returning.sort((left, right) => left.index - right.index)) {
+    const [page] = pages.splice(
+      pages.findIndex((item) => item.id === id),
+      1,
+    );
+    pages.splice(Math.min(index, pages.length), 0, page);
+  }
   const settingsChange = changes.find((change) => change.kind === 'settings');
   if (
     settingsChange &&
     !sameRelativeOrder(settingsChange.before.pageOrder, settingsChange.after.pageOrder)
-  )
+  ) {
+    // A colleague reordered pages since: their order wins and the step is refused.
+    const current = document.pages.map((page) => page.id);
+    if (!sameRelativeOrder(current, from(settingsChange).pageOrder)) return { ok: false };
     pages = reorder(pages, (page) => page.id, to(settingsChange).pageOrder);
+  }
   return {
     ok: true,
     document: {

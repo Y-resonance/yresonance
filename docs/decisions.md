@@ -238,9 +238,10 @@ Sized for two or three editors on one dashboard at a time, occasionally (#221).
 - Undo is per tab and kept on the server, so builder and agent edits in a tab share one stack.
   Each step lists the entities a save changed, before and after; undoing compares only the fields
   that step changed, so a colleague moving a widget does not block undoing your edit of its
-  settings. A step someone else changed or holds since is dropped with a short message. Settings-only
-  saves to one widget within 15 seconds (style presses, text autosave) merge into one step; a
-  structural step such as a row insert or a new page is undone as a whole. A new edit clears redo.
+  settings. A step someone else changed since, or one that would change or delete a widget someone
+  else holds, is dropped with a short message; moving a held widget back works like any move.
+  Settings-only saves to one widget within 15 seconds (style presses, text autosave) merge into one
+  step unless someone else edited that widget in between; a structural step such as a row insert or a new page is undone as a whole. A new edit clears redo.
   Cmd+Z only acts while focus is on the canvas, so text fields keep their own undo. Undo restores
   the dashboard document only: library metrics, uploaded images and sharing stay.
 - The numbers (100 versions, 10-minute merge window, 2-minute idle release, expected editor count)

@@ -327,3 +327,29 @@ test('undo never brings back a second date control', async () => {
     ),
   ).toHaveLength(1);
 });
+
+test('undo moves a widget back even while someone else holds it', async () => {
+  const { dashboard, widget, asOwner, asColleague } = await sharedDashboard();
+  asOwner();
+  const original = (await storedWidgets(dashboard.id))[0].layout;
+  await inTab(ownerTab, {
+    action: 'moveWidget',
+    dashboardId: dashboard.id,
+    widgetId: widget.id,
+    placement: { x: 4, y: 0, width: 4, height: 3 },
+  });
+  later();
+  asColleague();
+  await inTab(colleagueTab, {
+    action: 'syncPresence',
+    dashboardId: dashboard.id,
+    claims: [widget.id],
+  });
+  asOwner();
+  expect(await inTab(ownerTab, { action: 'undo', dashboardId: dashboard.id })).toMatchObject({
+    result: 'applied',
+    undoDepth: 0,
+    redoDepth: 1,
+  });
+  expect((await storedWidgets(dashboard.id))[0].layout).toEqual(original);
+});
