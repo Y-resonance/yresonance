@@ -171,6 +171,11 @@ export async function managePreviewPostgres(
       await direct.query(
         `ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ${runtimeRole}`,
       );
+      // Serial columns call nextval() on insert, which needs USAGE on their sequence.
+      await direct.query(`GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO ${runtimeRole}`);
+      await direct.query(
+        `ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE ON SEQUENCES TO ${runtimeRole}`,
+      );
     } finally {
       try {
         await direct.end();
