@@ -44,7 +44,9 @@ function HeldWidgetMark({ lock }: { lock: WidgetLock }) {
       style={{ borderColor: lock.color }}
     >
       <span
-        className="absolute top-0 left-2 max-w-[calc(100%-1rem)] -translate-y-1/2 truncate rounded px-1.5 text-xs leading-5 font-medium text-white"
+        // Inside the frame: the canvas cell clips overflow. Top-right is free since held widgets
+        // hide their remove button.
+        className="absolute top-0 right-0 max-w-[calc(100%-2rem)] truncate rounded-bl-md px-1.5 text-xs leading-5 font-medium text-white"
         style={{ backgroundColor: lock.color }}
       >
         {lockHolderLabel(lock)}
