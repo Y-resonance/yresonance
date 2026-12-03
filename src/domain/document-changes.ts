@@ -338,13 +338,15 @@ export function revertChanges(
   }
 
   if (!pages.length) return { ok: false };
-  for (const { id, index } of returning.sort((left, right) => left.index - right.index)) {
-    const [page] = pages.splice(
-      pages.findIndex((item) => item.id === id),
-      1,
-    );
-    pages.splice(Math.min(index, pages.length), 0, page);
-  }
+  // All out first, then in by saved index, so placing one never shifts another.
+  const returned = new Map(
+    pages
+      .filter((page) => returning.some((item) => item.id === page.id))
+      .map((page) => [page.id, page]),
+  );
+  pages = pages.filter((page) => !returned.has(page.id));
+  for (const { id, index } of returning.sort((left, right) => left.index - right.index))
+    pages.splice(Math.min(index, pages.length), 0, returned.get(id)!);
   const settingsChange = changes.find((change) => change.kind === 'settings');
   if (
     settingsChange &&

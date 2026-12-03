@@ -50,32 +50,32 @@ export function useDashboardPresence({
   const [locks, setLocks] = useState<WidgetLock[]>([]);
   const claims = useRef<string[]>([]);
   const queue = useRef(createSerialQueue());
-  // Cleared on cleanup, so a heartbeat answered after that cannot bring the editors back.
-  const active = useRef(false);
+  // Advances on every enable and cleanup. A heartbeat answered after its generation ended (even if
+  // presence is enabled again meanwhile) cannot bring old editors or locks back.
+  const generation = useRef(0);
   const onSavedRef = useRef(onSaved);
   onSavedRef.current = onSaved;
 
   // One heartbeat at a time, so a claim never races an older heartbeat that releases it.
-  const sync = useCallback(
-    () =>
-      queue.current(async () => {
-        const result = await callApi<PresenceResponse>({
-          action: 'syncPresence',
-          dashboardId,
-          claims: claims.current,
-        });
-        if (!active.current) return result;
-        setEditors(result.editors);
-        setLocks(result.locks);
-        onSavedRef.current(result.updatedAt);
-        return result;
-      }),
-    [dashboardId],
-  );
+  const sync = useCallback(() => {
+    const sent = generation.current;
+    return queue.current(async () => {
+      const result = await callApi<PresenceResponse>({
+        action: 'syncPresence',
+        dashboardId,
+        claims: claims.current,
+      });
+      if (sent !== generation.current) return result;
+      setEditors(result.editors);
+      setLocks(result.locks);
+      onSavedRef.current(result.updatedAt);
+      return result;
+    });
+  }, [dashboardId]);
 
   useEffect(() => {
     if (!enabled) return;
-    active.current = true;
+    generation.current += 1;
     const beat = () => void sync().catch(() => undefined);
     beat();
     const timer = window.setInterval(beat, HEARTBEAT_MS);
@@ -87,7 +87,7 @@ export function useDashboardPresence({
     return () => {
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisible);
-      active.current = false;
+      generation.current += 1;
       setEditors([]);
       setLocks([]);
       void queue

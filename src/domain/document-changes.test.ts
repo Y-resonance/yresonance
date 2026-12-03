@@ -143,6 +143,9 @@ describe('undoing a step', () => {
     const restored = { ...before, pages: [page('X'), page('C')] };
     const result = undo(before, restored);
     expect(result.ok && result.document.pages.map((item) => item.id)).toEqual(['C', 'A']);
+    const three = { ...before, pages: [page('C'), page('A'), page('B')] };
+    const several = undo(three, restored);
+    expect(several.ok && several.document.pages.map((item) => item.id)).toEqual(['C', 'A', 'B']);
   });
 
   it('undoes a page reorder unless a colleague reordered the pages since', () => {
