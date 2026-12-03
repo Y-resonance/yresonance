@@ -92,5 +92,19 @@ test.describe('on a phone', () => {
     await page.getByRole('button', { name: 'Edit Media spend' }).click();
     await expect(page.getByText('Media spend is being edited by Anna Analyst.')).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    // Anna also takes Campaigns while its settings are open: the sheet closes on the notice.
+    await page.getByRole('button', { name: 'Edit Campaigns' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    state.presence.locks.push({
+      widgetId: 'w_campaigns',
+      userId: 'user_anna',
+      name: 'Anna Analyst',
+      color: '#e11d48',
+    });
+    await expect(
+      page.getByText('Anna Analyst started editing a widget you had selected.'),
+    ).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 });

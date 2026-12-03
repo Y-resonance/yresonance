@@ -200,6 +200,8 @@ function Builder({
     void claimRef.current?.(selectedIds).then((refused) => {
       if (!current || !refused.length) return;
       setSelectedIds((ids) => ids.filter((id) => !refused.includes(id)));
+      // The mobile sheet would fall back to the catalog and cover the notice.
+      setMobileOpen(false);
       setNotice('Someone else started editing that widget first.');
     });
     return () => {
@@ -212,6 +214,7 @@ function Builder({
     const lost = selectedIdsRef.current.filter((id) => heldByOthers.has(id));
     if (!lost.length) return;
     setSelectedIds((ids) => ids.filter((id) => !lost.includes(id)));
+    setMobileOpen(false);
     setNotice(
       `${lockHolderLabel(heldByOthers.get(lost[0])!)} started editing a widget you had selected.`,
     );
