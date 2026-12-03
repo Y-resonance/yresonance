@@ -93,6 +93,18 @@ describe('undoing a step', () => {
     expect(redone && redone.ok && redone.document.pages[0].widgets).toEqual([b]);
   });
 
+  it('puts removed widgets back in their paint order when the step also added widgets', () => {
+    const c = text('c', 'C', 6);
+    const before = dashboard([c, a, b]);
+    const restored = withWidgets(before, [text('x', 'X'), c]);
+    const result = undo(before, restored);
+    expect(result.ok && result.document.pages[0].widgets.map((widget) => widget.id)).toEqual([
+      'c',
+      'a',
+      'b',
+    ]);
+  });
+
   it('undoes a row insertion as a whole, unless a colleague moved one of its widgets', () => {
     const before = dashboard([a, b]);
     const inserted = {

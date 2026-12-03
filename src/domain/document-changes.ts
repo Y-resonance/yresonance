@@ -275,6 +275,9 @@ export function revertChanges(
     });
   }
 
+  // Widgets that land at a saved index go in once this step's removals are done, lowest index
+  // first, so placing one never shifts another.
+  const landing: { page: (typeof pages)[number]; index: number; widget: DashboardWidget }[] = [];
   for (const change of changes) {
     if (change.kind !== 'widget') continue;
     const source = from(change);
@@ -283,7 +286,7 @@ export function revertChanges(
     if (!source) {
       const page = pages.find((item) => item.id === target!.pageId);
       if (current || !page) return { ok: false, widget: target!.widget };
-      page.widgets.splice(Math.min(target!.index, page.widgets.length), 0, target!.widget);
+      landing.push({ page, index: target!.index, widget: target!.widget });
       continue;
     }
     if (!current) return { ok: false, widget: source.widget };
@@ -310,8 +313,10 @@ export function revertChanges(
     }
     const page = pages.find((item) => item.id === target.pageId);
     if (!page) return { ok: false, widget: current.widget };
-    page.widgets.splice(Math.min(target.index, page.widgets.length), 0, widget);
+    landing.push({ page, index: target.index, widget });
   }
+  for (const { page, index, widget } of landing.sort((left, right) => left.index - right.index))
+    page.widgets.splice(Math.min(index, page.widgets.length), 0, widget);
 
   for (const change of changes) {
     if (change.kind !== 'page') continue;
