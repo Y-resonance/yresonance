@@ -28,11 +28,37 @@ import { type DashboardWidget } from '#/domain/schema';
 import { type Layout } from 'react-grid-layout';
 import { Button } from '#/components/ui/button';
 import { PlusIcon, MinusIcon } from 'lucide-react';
+import { lockHolderLabel, type WidgetLock } from '#/components/dashboard-presence';
 
 export interface PendingCanvasWidget {
   id: string;
   title: string;
   layout: DashboardWidget['layout'];
+}
+
+/**
+ * Outline and name of whoever holds a widget, in their colour. The desktop grid cell clips
+ * overflow, so there the name sits inside the top-right corner, where the hidden remove button
+ * was; the mobile frame does not clip and keeps its buttons top-right, so the name sits on the
+ * top-left edge.
+ */
+function HeldWidgetMark({ lock, inside }: { lock: WidgetLock; inside: boolean }) {
+  return (
+    <div
+      className="pointer-events-none absolute inset-0 z-20 rounded-[inherit] border-2"
+      style={{ borderColor: lock.color }}
+    >
+      <span
+        className={cn(
+          'absolute top-0 max-w-[calc(100%-2rem)] truncate px-1.5 text-xs leading-5 font-medium text-white',
+          inside ? 'right-0 rounded-bl-md' : 'left-2 -translate-y-1/2 rounded',
+        )}
+        style={{ backgroundColor: lock.color }}
+      >
+        {lockHolderLabel(lock)}
+      </span>
+    </div>
+  );
 }
 
 function PendingWidget({ widget }: { widget: PendingCanvasWidget }) {
@@ -187,6 +213,7 @@ export function BuilderCanvas({
   saveLayout,
   saveRowInsertion,
   saveRowRemoval,
+  heldByOthers = new Map(),
 }: {
   dashboard: DashboardCanvas;
   desktop: boolean | undefined;
@@ -205,6 +232,8 @@ export function BuilderCanvas({
   saveLayout: (next: Layout, requestedCanvasRows?: number) => Promise<void>;
   saveRowInsertion: (cut: number) => void;
   saveRowRemoval: (row: number) => void;
+  // Widgets other sessions hold: marked and not removable or selectable here, but still movable.
+  heldByOthers?: ReadonlyMap<string, WidgetLock>;
 }) {
   const [chartRevision, setChartRevision] = useState(0);
   // Set while the grid is moving or resizing a widget: the click that ends such a gesture
@@ -221,8 +250,10 @@ export function BuilderCanvas({
     // Keeps the canvas background click from deselecting again, and the frame from handling a
     // click on its drag handle a second time.
     event.stopPropagation();
-    // The click that ends a drag or resize keeps a selection the widget already belongs to.
-    if (gridGestureRef.current && selectedIds.includes(widgetId)) return;
+    // The click that ends a drag or resize keeps a selection the widget already belongs to, and
+    // moving a widget someone else holds does not try to select it.
+    if (gridGestureRef.current && (selectedIds.includes(widgetId) || heldByOthers.has(widgetId)))
+      return;
     setSelectedIds((current) => toggledSelection(current, widgetId, event.nativeEvent));
   }
   const compactor = useMemo<Compactor>(
@@ -416,6 +447,9 @@ export function BuilderCanvas({
                     style={frames.get(widget.id)?.style}
                     onClick={(event) => selectFromClick(widget.id, event)}
                   >
+                    {heldByOthers.has(widget.id) ? (
+                      <HeldWidgetMark lock={heldByOthers.get(widget.id)!} inside />
+                    ) : null}
                     {/* Pointer users drag it; Enter selects the widget for the settings form. */}
                     <Button
                       className="widget-drag-handle absolute top-2 left-1/2 z-10 -translate-x-1/2 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
@@ -426,18 +460,20 @@ export function BuilderCanvas({
                     >
                       <GripVerticalIcon />
                     </Button>
-                    <Button
-                      className="absolute top-2 right-2 z-10 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={`Remove ${widgetLabel(widget)}`}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        setRemoveTargets([widget]);
-                      }}
-                    >
-                      <Trash2Icon />
-                    </Button>
+                    {heldByOthers.has(widget.id) ? null : (
+                      <Button
+                        className="absolute top-2 right-2 z-10 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Remove ${widgetLabel(widget)}`}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setRemoveTargets([widget]);
+                        }}
+                      >
+                        <Trash2Icon />
+                      </Button>
+                    )}
                     <div
                       key={`${widget.id}-${chartRevision}`}
                       className="h-full [&>[data-slot=card]]:h-full"
@@ -486,14 +522,18 @@ export function BuilderCanvas({
                 )}
                 style={frames.get(widget.id)?.style}
               >
-                <div className="absolute top-2 right-2 z-10 flex gap-1">
+                {heldByOthers.has(widget.id) ? (
+                  <HeldWidgetMark lock={heldByOthers.get(widget.id)!} inside={false} />
+                ) : null}
+                <div className="absolute top-2 right-2 z-30 flex gap-1">
                   <Button
                     variant="outline"
                     size="sm"
                     aria-label={`Edit ${widgetLabel(widget)}`}
                     onClick={() => {
                       setSelectedIds([widget.id]);
-                      setMobileOpen(true);
+                      // A held widget is refused with a notice; an open sheet would hide it.
+                      if (!heldByOthers.has(widget.id)) setMobileOpen(true);
                     }}
                   >
                     Edit
@@ -502,6 +542,7 @@ export function BuilderCanvas({
                     variant="outline"
                     size="icon-sm"
                     aria-label={`Remove ${widgetLabel(widget)}`}
+                    disabled={heldByOthers.has(widget.id)}
                     onClick={() => setRemoveTargets([widget])}
                   >
                     <Trash2Icon />

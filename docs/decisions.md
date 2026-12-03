@@ -206,6 +206,47 @@ explain. Update it when a decision changes, not when an implementation detail do
   every other widget's settings. Viewers don't see a widget without an image, so a published page
   never shows an empty box.
 
+## Simultaneous editing
+
+Sized for two or three editors on one dashboard at a time, occasionally (#221).
+
+- Presence and locks live in Postgres. Each open builder sends a heartbeat every 2.5 seconds that
+  renews its rows and returns the other editors, the widgets they hold and the dashboard's
+  `updatedAt`, so every open builder reloads within seconds of someone else's save. No Durable
+  Object, no CRDT, no new adapter slot, so Cloudflare and self-hosted installs behave the same.
+- A session is a browser tab, identified by a random id in the `X-YRESONANCE-SESSION` header of
+  every request. Your other tab shows a widget you selected as locked by you.
+- Selecting a widget claims it; a unique key on dashboard and widget decides who was first. A
+  locked widget cannot be selected or join a multi-selection. Release is deselecting, closing the
+  tab (the heartbeat stops and the lock expires after 10 seconds) or two minutes without input.
+  There is no manual takeover; if agents hit stale locks often, takeover is the first thing to
+  revisit.
+- The server checks locks inside the `persistDashboard` transaction, so every write path is
+  covered: a save may not change or delete a widget someone else holds. Pages, canvas rows, filters
+  and settings are never locked, and held widgets may still be moved, also by dragging them.
+  Removing a page fails while someone else holds a widget on it. A claim does not wait for a save
+  already past its lock check; for a few editors that millisecond window is accepted.
+- Agents follow the same rules. An agent's edit briefly claims the widget it changed in its user's
+  colour, and a held widget fails the tool call with `widget_locked`.
+- Only editors with the builder open see each other. Viewers are neither shown nor see anyone.
+- Every save also writes `dashboard_versions` in the same transaction. Saves by one person within
+  10 minutes update their latest version (text autosaves while typing); about 100 versions are
+  kept. Restoring writes the old document as a new save, so it can be restored away again. Any
+  editor may restore, not while another editor holds a widget. Versions can be previewed
+  read-only; widgets in a preview query their definitions from that version. No named or pinned
+  versions.
+- Undo is per tab and kept on the server, so builder and agent edits in a tab share one stack.
+  Each step lists the entities a save changed, before and after; undoing compares only the fields
+  that step changed, so a colleague moving a widget does not block undoing your edit of its
+  settings. A step someone else changed since, or one that would change or delete a widget someone
+  else holds, is dropped with a short message; moving a held widget back works like any move.
+  Settings-only saves to one widget within 15 seconds (style presses, text autosave) merge into one
+  step unless someone else edited that widget in between; a structural step such as a row insert or a new page is undone as a whole. A new edit clears redo.
+  Cmd+Z only acts while focus is on the canvas, so text fields keep their own undo. Undo restores
+  the dashboard document only: library metrics, uploaded images and sharing stay.
+- The numbers (100 versions, 10-minute merge window, 2-minute idle release, expected editor count)
+  are estimates.
+
 ## Deferred
 
 Data catalog beyond the field lookup table. Ingestion and transformation pipelines. Blends and

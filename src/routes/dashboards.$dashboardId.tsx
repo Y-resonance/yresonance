@@ -25,6 +25,7 @@ import { DataAvailability } from '#/components/data-availability';
 import { DuplicateDashboard } from '#/components/duplicate-dashboard';
 import { ErrorState, LoadingState } from '#/components/request-state';
 import { SaveStatusIndicator } from '#/components/save-status-indicator';
+import { PresentEditors, useDashboardPresence } from '#/components/dashboard-presence';
 import { buttonVariants } from '#/components/ui/button';
 import { Label } from '#/components/ui/label';
 import { Switch } from '#/components/ui/switch';
@@ -152,6 +153,29 @@ function DashboardContent() {
     onToolUse: activateAgentMode,
     onMutation: refreshAfterTool,
   });
+  // Only editors with the builder (or agent mode) open take part. A heartbeat that sees a newer
+  // save than the one shown reloads, unless this tab is saving itself: its own refresh follows.
+  const shownUpdatedAt = useRef<string>(undefined);
+  shownUpdatedAt.current = payload?.dashboard.updatedAt;
+  const saveStatusRef = useRef(saveStatus);
+  saveStatusRef.current = saveStatus;
+  const reloadingFor = useRef<string>(undefined);
+  const presence = useDashboardPresence({
+    dashboardId,
+    enabled: editing,
+    onSaved: (updatedAt) => {
+      const shown = shownUpdatedAt.current;
+      if (!shown || updatedAt <= shown || saveStatusRef.current === 'saving') return;
+      if (reloadingFor.current === updatedAt) return;
+      reloadingFor.current = updatedAt;
+      // A local edit started meanwhile owns what is shown; its own refresh follows.
+      const isCurrent = () =>
+        saveStatusRef.current !== 'saving' && shownUpdatedAt.current === shown;
+      void refresh(isCurrent).finally(() => {
+        if (reloadingFor.current === updatedAt) reloadingFor.current = undefined;
+      });
+    },
+  });
   const displayedDashboard =
     payload &&
     (previewingAsViewer
@@ -190,6 +214,7 @@ function DashboardContent() {
                 <DashboardRefreshButton />
                 {canEdit ? (
                   <div className="flex min-w-0 flex-wrap items-center gap-3">
+                    <PresentEditors editors={presence.editors} />
                     {editing && webMcpAvailable ? (
                       <Label className="text-muted-foreground" htmlFor="agent-mode">
                         Agent mode
@@ -272,6 +297,8 @@ function DashboardContent() {
                   assets={payload.assets}
                   refresh={refresh}
                   onSaveStatusChange={setSaveStatus}
+                  locks={presence.locks}
+                  claim={presence.claim}
                 />
               ) : (
                 <DashboardView

@@ -6,6 +6,7 @@ import { useApi } from '#/api/query';
 import { AppShell } from '#/components/app-shell';
 import { ThemeSettings } from '#/components/dashboard-builder/appearance-settings';
 import { useDashboardPayload } from '#/components/dashboard-payload';
+import { DashboardVersions } from '#/components/dashboard-versions';
 import { ErrorState, LoadingState } from '#/components/request-state';
 import { SaveStatusIndicator } from '#/components/save-status-indicator';
 import { Alert, AlertDescription } from '#/components/ui/alert';
@@ -24,7 +25,10 @@ export const Route = createFileRoute('/dashboards/$dashboardId_/settings')({
   head: () => ({
     meta: [
       { title: pageTitle('Dashboard settings') },
-      { name: 'description', content: `Set the theme of a dashboard in ${appName}.` },
+      {
+        name: 'description',
+        content: `Set the theme of a dashboard and restore earlier versions in ${appName}.`,
+      },
     ],
   }),
 });
@@ -142,6 +146,7 @@ function DashboardSettingsContent() {
         theme={payload.dashboard.theme}
         onChange={(theme) => void updateTheme(theme)}
       />
+      <DashboardVersions dashboardId={dashboardId} onRestored={refreshAfterTool} />
     </main>
   );
 }

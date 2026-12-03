@@ -176,6 +176,27 @@ export const apiRequestSchema = z.discriminatedUnion('action', [
     pageId: z.string().min(1).optional(),
     refresh: z.boolean().optional(),
   }),
+  // The builder's heartbeat. The tab's session comes from the X-YRESONANCE-SESSION header, like
+  // for every write: it decides whose lock, presence and undo stack a request belongs to.
+  z.object({
+    action: z.literal('syncPresence'),
+    dashboardId: z.string().min(1),
+    claims: z.array(z.string().min(1)).max(1_000).default([]),
+    leave: z.boolean().optional(),
+  }),
+  z.object({ action: z.literal('listVersions'), dashboardId: z.string().min(1) }),
+  z.object({
+    action: z.literal('getVersion'),
+    dashboardId: z.string().min(1),
+    versionId: z.string().min(1),
+  }),
+  z.object({
+    action: z.literal('restoreVersion'),
+    dashboardId: z.string().min(1),
+    versionId: z.string().min(1),
+  }),
+  z.object({ action: z.literal('undo'), dashboardId: z.string().min(1) }),
+  z.object({ action: z.literal('redo'), dashboardId: z.string().min(1) }),
   z.object({ action: z.literal('listAssets'), dashboardId: z.string().min(1) }),
   z.object({ action: z.literal('listDataSources') }),
   z.object({ action: z.literal('listDatasourceProviders') }),

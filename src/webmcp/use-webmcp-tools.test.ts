@@ -26,12 +26,18 @@ describe('WebMCP input schemas', () => {
       inputSchemaFor('updateFieldMetadata', dashboardId),
       inputSchemaFor('upsertLibraryMetric', dashboardId),
       inputSchemaFor('shareDashboard', dashboardId),
+      inputSchemaFor('listVersions', dashboardId),
+      inputSchemaFor('getVersion', dashboardId),
+      inputSchemaFor('restoreVersion', dashboardId),
+      inputSchemaFor('undo', dashboardId),
+      inputSchemaFor('redo', dashboardId),
       inputSchemaFor('createDashboard'),
     ];
     const bytes = new TextEncoder().encode(JSON.stringify(schemas)).byteLength;
 
-    // Leave room for tool names, descriptions, annotations, and browser-added metadata.
-    expect(bytes).toBeLessThan(48 * 1024);
+    // Leave room for tool names, descriptions, annotations, and browser-added metadata. Raised from
+    // 48 KiB for the five version and undo tools (about 300 bytes); the widget tools dominate.
+    expect(bytes).toBeLessThan(50 * 1024);
   });
 
   it('keeps schema shapes while compacting descriptor noise', () => {

@@ -30,6 +30,8 @@ const reads = new Set<ApiRequest['action']>([
   'getControlOptions',
   'getDataAvailability',
   'listAssets',
+  'listVersions',
+  'getVersion',
   'listDataSources',
   'listDatasourceProviders',
   'browseDatasource',

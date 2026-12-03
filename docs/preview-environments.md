@@ -32,7 +32,8 @@ with `bun run deploy:preview`.
 
 All non-production databases live on the single PlanetScale `preview` branch. Preparation
 creates `yresonance_preview_<branch-hash>`, applies the baseline and grants the shared
-`yresonance_preview_runtime` role table access. It creates that login if missing with
+`yresonance_preview_runtime` role table and sequence access (`serial` columns need sequence
+`USAGE` to insert). It creates that login if missing with
 `NOCREATEDB NOCREATEROLE`. The role has no schema-create grants and never receives the
 provisioning credentials. Each Hyperdrive config disables query caching and limits origin
 connections to five. Cleanup deletes Hyperdrive first, then uses `DROP DATABASE ... WITH (FORCE)`.
@@ -57,7 +58,8 @@ Before the first build, configure:
   calls; all other resources keep the existing token. Workers Builds can use the same optional
   variable or a build token that already has Hyperdrive access.
 - Shared preview: provision `yresonance_preview_shared`, migrate with
-  `POSTGRES_PREVIEW_SHARED_URL`, grant the same runtime role access, and create its own
+  `POSTGRES_PREVIEW_SHARED_URL`, grant the same runtime role table and sequence access (the
+  grants in `cloud/scripts/postgres-preview.ts`), and create its own
   Hyperdrive with caching disabled and five origin connections. Its ID is recorded in
   `cloud/wrangler.jsonc` under `env.preview`; update that binding when recreating it.
 

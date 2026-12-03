@@ -115,12 +115,15 @@ function DashboardGrid({
   shareToken,
   dateRange,
   onDateRangeChange,
+  preview,
 }: {
   dashboard: DashboardDocument;
   pageId?: string;
   shareToken?: string;
   dateRange?: DateRange;
   onDateRangeChange?: (range: DateRange) => void;
+  // Queries run from the shown definitions rather than the stored ones, as for an earlier version.
+  preview?: boolean;
 }) {
   const defaultDateRange = dashboardDateControlRange(dashboard);
   const [controlState, setControlState] = useState<ControlState>(() => ({
@@ -182,6 +185,7 @@ function DashboardGrid({
         timezone={dashboard.timezone}
         defaultDateRange={defaultDateRange}
         shareToken={shareToken}
+        preview={preview}
         controlState={controlState}
         setControlState={setControlState}
         onDateRangeChange={onDateRangeChange}

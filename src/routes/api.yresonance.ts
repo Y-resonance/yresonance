@@ -6,6 +6,7 @@ import type {} from '@tanstack/react-start';
 import { apiRequestSchema, type ApiResponse } from '#/api/contracts';
 import { ApiError } from '#/server/errors';
 import { executeRequest } from '#/server/service.server';
+import { withEditSession } from '#/server/edit-session.server';
 import { trackApiRequest } from '#/analytics/server';
 import type { ApiRequest } from '#/api/contracts';
 
@@ -49,10 +50,15 @@ export const Route = createFileRoute('/api/yresonance')({
             throw error;
           }
           input = apiRequestSchema.parse(payload);
-          const body: ApiResponse = { ok: true, data: await executeRequest(input) };
+          const parsed = input;
+          const data = await withEditSession(request.headers.get('X-YRESONANCE-SESSION'), () =>
+            executeRequest(parsed),
+          );
+          const body: ApiResponse = { ok: true, data };
           trackApiRequest({
             request,
             input,
+            output: data,
             status: 200,
             durationMs: Date.now() - startedAt,
             userId: session.userId,
