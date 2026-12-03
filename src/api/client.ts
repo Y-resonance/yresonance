@@ -10,6 +10,17 @@ export class ApiClientError extends Error {
   }
 }
 
+let sessionId: string | undefined;
+
+/**
+ * This tab's editor session. Every request carries it, so presence, widget locks and undo belong
+ * to the tab: a reload or a second tab is a new session.
+ */
+export function editorSessionId() {
+  sessionId ??= crypto.randomUUID();
+  return sessionId;
+}
+
 export async function callApi<T>(
   request: ApiRequest,
   options: { signal?: AbortSignal; source?: 'gui' | 'webmcp'; trigger?: 'autosave' } = {},
@@ -21,6 +32,7 @@ export async function callApi<T>(
         'Content-Type': 'application/json',
         ...analyticsHeaders(),
         'X-YRESONANCE-SOURCE': options.source ?? 'gui',
+        'X-YRESONANCE-SESSION': editorSessionId(),
         ...(options.trigger ? { 'X-YRESONANCE-TRIGGER': options.trigger } : {}),
       },
       body: JSON.stringify(request),

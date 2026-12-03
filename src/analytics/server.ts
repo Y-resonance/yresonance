@@ -22,6 +22,7 @@ export function trackApiRequest(options: Parameters<typeof exportApiRequest>[0])
 function exportApiRequest({
   request,
   input,
+  output,
   status,
   durationMs,
   error,
@@ -31,6 +32,8 @@ function exportApiRequest({
 }: {
   request: Request;
   input?: ApiRequest;
+  // The successful response, for actions whose outcome is not in the request (see outcomeProperties).
+  output?: unknown;
   status: number;
   durationMs: number;
   error?: unknown;
@@ -40,6 +43,8 @@ function exportApiRequest({
 }) {
   const config = analyticsConfig();
   if (!config) return;
+  // Heartbeats run every few seconds per open builder. Only joins and refused claims are events.
+  if (input?.action === 'syncPresence' && status < 400 && !presenceWorthTracking(output)) return;
   // Keep SDK queues request-local: Workers cannot reuse another request's in-flight I/O.
   const client = new PostHog(config.token, {
     host: config.host,
@@ -123,6 +128,7 @@ function exportApiRequest({
     ...(input?.action === 'addWidget' || input?.action === 'updateWidget'
       ? widgetProperties(input.definition)
       : {}),
+    ...outcomeProperties(input, output),
   };
   if (distinctId) {
     client.capture({ distinctId, event: 'product_action', properties });
@@ -159,6 +165,31 @@ function exportApiRequest({
         console.warn('yresonance.telemetry_export_failed');
     }),
   );
+}
+
+function presenceWorthTracking(output: unknown) {
+  const presence = output as { joined?: boolean; refused?: string[] } | undefined;
+  return Boolean(presence?.joined || presence?.refused?.length);
+}
+
+/**
+ * Collaboration outcomes: editors present when someone joins, refused widget claims, undo and redo
+ * results with the stack depths after them, and the age of a restored version. Lock refusals of
+ * saves arrive as `error_code: widget_locked` with their `source`.
+ */
+function outcomeProperties(input: ApiRequest | undefined, output: unknown) {
+  if (!input || !output || typeof output !== 'object') return {};
+  const data = output as Record<string, unknown>;
+  if (input.action === 'syncPresence')
+    return {
+      editor_count: Array.isArray(data.editors) ? data.editors.length + 1 : undefined,
+      presence_joined: data.joined,
+      refused_claims: Array.isArray(data.refused) ? data.refused.length : undefined,
+    };
+  if (input.action === 'undo' || input.action === 'redo')
+    return { undo_result: data.result, undo_depth: data.undoDepth, redo_depth: data.redoDepth };
+  if (input.action === 'restoreVersion') return { version_age_seconds: data.versionAgeSeconds };
+  return {};
 }
 
 // Widget writes record their type; text widgets also whether they use links or formatting, to

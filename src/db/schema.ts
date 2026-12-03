@@ -1,4 +1,5 @@
 import type { DatasourceCachePolicy } from '#/domain/schema';
+import type { DocumentChange } from '#/domain/document-changes';
 import {
   boolean,
   jsonb,
@@ -6,6 +7,7 @@ import {
   integer,
   primaryKey,
   pgTable,
+  serial,
   text,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
@@ -301,4 +303,80 @@ export const dashboardAssets = pgTable(
     createdAt: text('created_at').notNull(),
   },
   (table) => [index('dashboard_assets_workspace_id_idx').on(table.workspaceId)],
+);
+
+// Editors with the builder open. Each browser tab is its own session and renews its row with a
+// heartbeat; a row older than the presence timeout no longer counts. Name, picture and colour are
+// resolved once per join so heartbeats never call the user directory.
+export const dashboardPresence = pgTable(
+  'dashboard_presence',
+  {
+    dashboardId: text('dashboard_id')
+      .notNull()
+      .references(() => dashboards.id, { onDelete: 'cascade' }),
+    sessionId: text('session_id').notNull(),
+    userId: text('user_id').notNull(),
+    name: text(),
+    imageUrl: text('image_url'),
+    color: text().notNull(),
+    lastSeenAt: text('last_seen_at').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.dashboardId, table.sessionId] })],
+);
+
+// A widget someone works on. The primary key decides who was first. `selection` locks follow the
+// session's selection and heartbeat; `edit` locks are the short claim of an agent's edit.
+export const widgetLocks = pgTable(
+  'widget_locks',
+  {
+    dashboardId: text('dashboard_id')
+      .notNull()
+      .references(() => dashboards.id, { onDelete: 'cascade' }),
+    widgetId: text('widget_id').notNull(),
+    sessionId: text('session_id').notNull(),
+    userId: text('user_id').notNull(),
+    source: text({ enum: ['selection', 'edit'] }).notNull(),
+    expiresAt: text('expires_at').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.dashboardId, table.widgetId] })],
+);
+
+// Earlier documents of a dashboard, written with every save. Saves by the same person shortly
+// after each other update their latest version instead of adding one. `createdBy` is null for the
+// document a dashboard had before version history existed.
+export const dashboardVersions = pgTable(
+  'dashboard_versions',
+  {
+    id: text().primaryKey(),
+    dashboardId: text('dashboard_id')
+      .notNull()
+      .references(() => dashboards.id, { onDelete: 'cascade' }),
+    document: jsonb().notNull(),
+    createdBy: text('created_by'),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => [index('dashboard_versions_dashboard_idx').on(table.dashboardId, table.createdAt)],
+);
+
+// Undo and redo stacks of one editor session (browser tab). Each step lists the entities a save
+// changed, before and after (see `src/domain/document-changes.ts`). Old steps are removed by age.
+export const dashboardEditSteps = pgTable(
+  'dashboard_edit_steps',
+  {
+    seq: serial().primaryKey(),
+    dashboardId: text('dashboard_id')
+      .notNull()
+      .references(() => dashboards.id, { onDelete: 'cascade' }),
+    sessionId: text('session_id').notNull(),
+    userId: text('user_id').notNull(),
+    stack: text({ enum: ['undo', 'redo'] }).notNull(),
+    changes: jsonb().$type<DocumentChange[]>().notNull(),
+    // Set when later saves of the same kind may merge into this step, such as text autosaves.
+    mergeKey: text('merge_key'),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => [
+    index('dashboard_edit_steps_session_idx').on(table.dashboardId, table.sessionId, table.stack),
+  ],
 );

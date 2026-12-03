@@ -47,7 +47,12 @@ import {
   compiledSql,
 } from './widget-queries.server';
 import { sharingState, dashboardCollaborators } from './sharing.server';
-import { persistDashboard, widgetById, nextDashboardTimestamp } from './dashboard-records.server';
+import {
+  insertVersion,
+  persistDashboard,
+  widgetById,
+  nextDashboardTimestamp,
+} from './dashboard-records.server';
 import { validateLibraryMetricInput, newLibraryMetricValues } from './formulas.server';
 import { dashboardImageAssets } from './image-assets.server';
 
@@ -227,7 +232,8 @@ export async function createDashboard(request: Extract<ApiRequest, { action: 'cr
   return document;
 }
 
-// Stores a new dashboard and grants its creator editor access in one transaction.
+// Stores a new dashboard, grants its creator editor access and starts its version history in one
+// transaction.
 async function insertDashboard(document: DashboardDocument) {
   await database().transaction(async (tx) => {
     await tx.insert(dashboards).values({
@@ -246,6 +252,7 @@ async function insertDashboard(document: DashboardDocument) {
       grantedBy: document.createdBy,
       grantedAt: document.createdAt,
     });
+    await insertVersion(tx, document, document.createdBy);
   });
 }
 
@@ -419,7 +426,7 @@ export async function updateDashboard(request: Extract<ApiRequest, { action: 'up
     theme: request.theme ?? access.document.theme,
     updatedAt: nextDashboardTimestamp(access.row.updatedAt),
   };
-  await persistDashboard(updated, access.row.updatedAt);
+  await persistDashboard(access, updated);
   return updated;
 }
 
@@ -449,7 +456,7 @@ export async function addPage(request: Extract<ApiRequest, { action: 'addPage' }
     pages: [...access.document.pages, page],
     updatedAt: nextDashboardTimestamp(access.row.updatedAt),
   };
-  await persistDashboard(updated, access.row.updatedAt);
+  await persistDashboard(access, updated);
   return updated;
 }
 
@@ -470,7 +477,7 @@ export async function updatePage(request: Extract<ApiRequest, { action: 'updateP
     updatedAt: nextDashboardTimestamp(access.row.updatedAt),
   };
   assertRemainingPage(pages);
-  await persistDashboard(updated, access.row.updatedAt);
+  await persistDashboard(access, updated);
   return updated;
 }
 
@@ -490,7 +497,7 @@ export async function removePage(request: Extract<ApiRequest, { action: 'removeP
     pages,
     updatedAt: nextDashboardTimestamp(access.row.updatedAt),
   };
-  await persistDashboard(updated, access.row.updatedAt);
+  await persistDashboard(access, updated);
   return updated;
 }
 
@@ -534,7 +541,7 @@ export async function addWidget(request: Extract<ApiRequest, { action: 'addWidge
     updatedAt: nextDashboardTimestamp(access.row.updatedAt),
   };
   const sql = await compiledSql(updated, widget, context);
-  await persistDashboard(updated, access.row.updatedAt);
+  await persistDashboard(access, updated);
   return { widget, compiledSql: sql };
 }
 
@@ -567,7 +574,7 @@ export async function updateWidget(request: Extract<ApiRequest, { action: 'updat
   };
   const sql = await compiledSql(updated, widget, context);
   if (!request.libraryMetric) {
-    await persistDashboard(updated, access.row.updatedAt);
+    await persistDashboard(access, updated);
     return { widget, compiledSql: sql };
   }
 
@@ -576,7 +583,7 @@ export async function updateWidget(request: Extract<ApiRequest, { action: 'updat
     access.session!,
   );
   const libraryMetric = newLibraryMetricValues(request.libraryMetric, access.document.workspaceId);
-  await persistDashboard(updated, access.row.updatedAt, libraryMetric);
+  await persistDashboard(access, updated, { libraryMetric });
   return { widget, libraryMetric, compiledSql: sql };
 }
 
@@ -591,7 +598,7 @@ export async function removeWidget(request: Extract<ApiRequest, { action: 'remov
     })),
     updatedAt: nextDashboardTimestamp(access.row.updatedAt),
   };
-  await persistDashboard(updated, access.row.updatedAt);
+  await persistDashboard(access, updated);
   return updated;
 }
 
@@ -632,7 +639,7 @@ export async function moveWidget(request: Extract<ApiRequest, { action: 'moveWid
     }),
     updatedAt: nextDashboardTimestamp(access.row.updatedAt),
   };
-  await persistDashboard(updated, access.row.updatedAt);
+  await persistDashboard(access, updated);
   return updatedWidget;
 }
 
@@ -664,7 +671,7 @@ export async function updateLayout(request: Extract<ApiRequest, { action: 'updat
     ),
     updatedAt: nextDashboardTimestamp(access.row.updatedAt),
   };
-  await persistDashboard(updated, access.row.updatedAt);
+  await persistDashboard(access, updated);
   return updated;
 }
 

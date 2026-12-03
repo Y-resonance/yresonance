@@ -52,6 +52,13 @@ import {
 } from './formulas.server';
 import { authorizeDashboard } from './dashboard-access.server';
 import { shareDashboard } from './sharing.server';
+import {
+  getVersion,
+  listVersions,
+  restoreVersion,
+  syncPresence,
+  undoStep,
+} from './collaboration.server';
 import { listAssets } from './image-assets.server';
 import {
   listDatasourceConnections,
@@ -169,6 +176,17 @@ async function dispatchRequest(request: ApiRequest): Promise<unknown> {
       );
     case 'listDatasourceProviders':
       return listDatasourceProviders();
+    case 'syncPresence':
+      return syncPresence(request);
+    case 'listVersions':
+      return listVersions(request.dashboardId);
+    case 'getVersion':
+      return getVersion(request);
+    case 'restoreVersion':
+      return restoreVersion(request);
+    case 'undo':
+    case 'redo':
+      return undoStep(request);
     case 'listAssets':
       return listAssets(request.dashboardId);
     case 'listDataSources':
@@ -236,6 +254,9 @@ const dashboardSaveActions = new Set<ApiRequest['action']>([
   'moveWidget',
   'updateLayout',
   'copyWidget',
+  'restoreVersion',
+  'undo',
+  'redo',
 ]);
 
 function safeRequestIdentifiers(request: ApiRequest) {
