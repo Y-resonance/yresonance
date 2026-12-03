@@ -171,7 +171,7 @@ export function useWebMcpTools(options: WebMcpOptions) {
             {
               action: 'updateWidget',
               description:
-                'Replace a widget definition on the open dashboard after reading it with getDashboard. Table metrics support ordered conditionalFormat threshold rules with semantic colors or a colorScale heatmap or in-cell bar (invert when lower is better), not both; showSubtotals groups by the first dimension, and pivotDimension creates grouped columns. Bar charts take colorBy to paint one color per metric or one per bar. Combo charts give each metric a mark (bar or line) and an axis (left or right); metrics on one axis must share a dataType. Card titles take titleStyle, scorecard and gauge values take valueStyle (its size sm, base or lg steps around the default that scales with the tile), and text widgets take textStyle. Every widget takes an optional appearance (background, border, radius, shadow) that overrides the theme widgetDefaults field by field.',
+                'Replace a widget definition on the open dashboard after reading it with getDashboard. Table metrics support ordered conditionalFormat threshold rules with semantic colors or a colorScale heatmap or in-cell bar (invert when lower is better), not both; showSubtotals groups by the first dimension, and pivotDimension creates grouped columns. Bar charts take colorBy to paint one color per metric or one per bar. Combo charts give each metric a mark (bar or line) and an axis (left or right); metrics on one axis must share a dataType. Card titles take titleStyle, scorecard and gauge values take valueStyle (its size sm, base or lg steps around the default that scales with the tile), and text widgets take textStyle. Every widget takes an optional appearance (background, border, radius, shadow) that overrides the theme widgetDefaults field by field. Fails with widget_locked while another editor holds the widget.',
               readOnly: false,
               fixed,
             },
@@ -184,7 +184,8 @@ export function useWebMcpTools(options: WebMcpOptions) {
             },
             {
               action: 'removeWidget',
-              description: 'Permanently remove a widget from the open dashboard.',
+              description:
+                'Permanently remove a widget from the open dashboard. Fails with widget_locked while another editor holds the widget.',
               readOnly: false,
               fixed,
             },
@@ -261,6 +262,41 @@ export function useWebMcpTools(options: WebMcpOptions) {
               action: 'shareDashboard',
               description:
                 'Create or revoke an unlisted link, or grant or revoke a user role on the open dashboard. This changes access.',
+              readOnly: false,
+              fixed,
+            },
+            {
+              action: 'listVersions',
+              description:
+                'List earlier versions of the open dashboard, newest first, with author and time. Saves by one person within 10 minutes share a version. Returns ids for getVersion and restoreVersion.',
+              readOnly: true,
+              fixed,
+            },
+            {
+              action: 'getVersion',
+              description:
+                'Return one earlier version of the open dashboard with its full document, to compare before restoring.',
+              readOnly: true,
+              fixed,
+            },
+            {
+              action: 'restoreVersion',
+              description:
+                'Save an earlier version as the current dashboard. The restore is itself a new version and can be reverted. Fails with widget_locked while another editor holds a widget. Returns the restored dashboard.',
+              readOnly: false,
+              fixed,
+            },
+            {
+              action: 'undo',
+              description:
+                "Undo this tab's latest change, made in the builder or by tools. A change someone else edited or holds since is skipped and dropped. Returns result (applied, dropped or empty), a message, and the remaining undo and redo depth.",
+              readOnly: false,
+              fixed,
+            },
+            {
+              action: 'redo',
+              description:
+                "Redo this tab's latest undone change. Returns result (applied, dropped or empty), a message, and the remaining undo and redo depth.",
               readOnly: false,
               fixed,
             },

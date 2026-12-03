@@ -9,7 +9,9 @@ import {
   type DateRange,
   type WidgetDefinition,
 } from '#/domain/schema';
-import { useState, useRef, useEffect, type Dispatch, type SetStateAction } from 'react';
+import { useState, useRef, useEffect, useMemo, type Dispatch, type SetStateAction } from 'react';
+import { IDLE_RELEASE_MS } from '#/domain/collaboration';
+import { lockHolderLabel, type WidgetLock } from '#/components/dashboard-presence';
 import { createSerialQueue } from '#/domain/serial-queue';
 import { withoutCardPresentation } from '#/domain/cache';
 import { stableStringify } from '#/domain/hash';
@@ -91,6 +93,8 @@ function Builder({
   dataSources,
   refresh,
   onSaveStatusChange,
+  locks = [],
+  claim,
 }: {
   dashboard: DashboardDocument;
   pageId: string;
@@ -99,12 +103,17 @@ function Builder({
   dataSources: BuilderDataSource[];
   refresh: (isCurrent?: () => boolean) => Promise<void>;
   onSaveStatusChange: (status: DashboardSaveStatus) => void;
+  // Widgets held by any session, and how this tab holds its selection (see useDashboardPresence).
+  locks?: WidgetLock[];
+  claim?: (widgetIds: string[]) => Promise<string[]>;
 }) {
   const callApi = useApi();
   const [dashboard, setDashboard] = useState(() => dashboardCanvas(initialDashboard, pageId));
   // Shift, Cmd or Ctrl clicks select several widgets; the inspector edits one widget at a time.
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [error, setError] = useState<string>();
+  // Short, non-failing messages: a held widget, a skipped undo step.
+  const [notice, setNotice] = useState<string>();
   const [pendingOperations, setPendingOperations] = useState(0);
   const [pendingRestyles, setPendingRestyles] = useState(0);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -123,6 +132,15 @@ function Builder({
     dashboardDateControlRange(initialDashboard),
   );
   const draggedType = useRef<BuilderType | undefined>(undefined);
+  // Widgets other sessions hold. This tab cannot select them; the canvas marks them in their colour.
+  const heldByOthers = useMemo(
+    () => new Map(locks.filter((lock) => !lock.mine).map((lock) => [lock.widgetId, lock])),
+    [locks],
+  );
+  const selectedIdsRef = useRef(selectedIds);
+  selectedIdsRef.current = selectedIds;
+  const claimRef = useRef(claim);
+  claimRef.current = claim;
   const saving = pendingOperations > 0;
   // Style controls save on every press or blur, so locking the inspector for those saves would drop
   // the next press and take focus from the next field. Their saves are queued and never change a
@@ -175,6 +193,45 @@ function Builder({
     window.addEventListener('keydown', deselect);
     return () => window.removeEventListener('keydown', deselect);
   }, []);
+  // The selection is what this tab holds. A widget someone else claimed first is let go again.
+  const selectionKey = selectedIds.join(',');
+  useEffect(() => {
+    let current = true;
+    void claimRef.current?.(selectedIds).then((refused) => {
+      if (!current || !refused.length) return;
+      setSelectedIds((ids) => ids.filter((id) => !refused.includes(id)));
+      setNotice('Someone else started editing that widget first.');
+    });
+    return () => {
+      current = false;
+    };
+  }, [selectionKey]);
+  useEffect(() => () => void claimRef.current?.([]), []);
+  // A selection nobody touches for a while is released, so colleagues and agents are not blocked.
+  const hasSelection = selectedIds.length > 0;
+  useEffect(() => {
+    if (!hasSelection) return;
+    let lastInput = Date.now();
+    const touch = () => {
+      lastInput = Date.now();
+    };
+    const events = ['pointerdown', 'keydown', 'wheel'] as const;
+    for (const name of events) window.addEventListener(name, touch, { passive: true });
+    const timer = window.setInterval(() => {
+      if (Date.now() - lastInput < IDLE_RELEASE_MS) return;
+      setSelectedIds([]);
+      setNotice('Your selection was released after two minutes without input.');
+    }, 10_000);
+    return () => {
+      window.clearInterval(timer);
+      for (const name of events) window.removeEventListener(name, touch);
+    };
+  }, [hasSelection]);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(undefined), 6_000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
   useEffect(() => {
     const dateControl = dashboardControlWidgets(dashboard).find(
       (widget) => widget.definition.type === 'dateControl',
@@ -225,6 +282,21 @@ function Builder({
     if (restyle) setPendingRestyles((current) => Math.max(0, current - 1));
   }
 
+  /** Selection changes from the canvas and inspector. Widgets others hold are left out. */
+  function selectWidgets(action: SetStateAction<string[]>) {
+    const next = typeof action === 'function' ? action(selectedIdsRef.current) : action;
+    const held = next.map((id) => heldByOthers.get(id)).find((lock) => lock !== undefined);
+    if (held) {
+      const widget = dashboardRef.current.widgets.find((item) => item.id === held.widgetId);
+      setNotice(
+        `${widget ? widgetLabel(widget) : 'This widget'} is being edited by ${lockHolderLabel(held)}.`,
+      );
+    }
+    const allowed = next.filter((id) => !heldByOthers.has(id));
+    selectedIdsRef.current = allowed;
+    setSelectedIds(allowed);
+  }
+
   // Ids can outlive their widget when another editor removes it, so the selection reads through.
   const selection = dashboard.widgets.filter((widget) => selectedIds.includes(widget.id));
   const selected = selection.length === 1 ? selection[0] : undefined;
@@ -237,6 +309,17 @@ function Builder({
     const onCanvas =
       target === document.body ||
       (target instanceof Element && target.closest('.widget-drag-handle'));
+    // Cmd+Z only acts on the canvas, so text fields and the Markdown editor keep their own undo.
+    if (
+      !event.defaultPrevented &&
+      onCanvas &&
+      (event.metaKey || event.ctrlKey) &&
+      event.key.toLowerCase() === 'z'
+    ) {
+      event.preventDefault();
+      void undoStep(event.shiftKey ? 'redo' : 'undo');
+      return;
+    }
     if (event.defaultPrevented || !onCanvas || !selection.length || desktop === false) return;
     if (event.key === 'Delete' || event.key === 'Backspace') {
       event.preventDefault();
@@ -531,6 +614,30 @@ function Builder({
     }
   }
 
+  /** Undoes or redoes this tab's latest step on the server, after every queued save. */
+  async function undoStep(direction: 'undo' | 'redo') {
+    const revision = ++mutationRevisionRef.current;
+    startSaving();
+    setError(undefined);
+    setNotice(undefined);
+    try {
+      const result = await enqueueMutation(() =>
+        callApi<{ result: 'applied' | 'dropped' | 'empty'; message?: string }>({
+          action: direction,
+          dashboardId: dashboardRef.current.id,
+        }),
+      );
+      if (result.result === 'empty')
+        setNotice(direction === 'undo' ? 'Nothing to undo.' : 'Nothing to redo.');
+      else if (result.message) setNotice(result.message);
+      await refreshUnlessOutdated(revision);
+    } catch (caught) {
+      if (revision === mutationRevisionRef.current) setError(message(caught));
+    } finally {
+      finishSaving();
+    }
+  }
+
   async function restackWidget(widget: DashboardWidget, stacking: WidgetStacking) {
     const revision = mutationRevisionRef.current;
     startSaving();
@@ -655,7 +762,7 @@ function Builder({
           <LayerSettings
             widgets={dashboard.widgets}
             selected={selected}
-            onSelect={(widgetId) => setSelectedIds([widgetId])}
+            onSelect={(widgetId) => selectWidgets([widgetId])}
             onRestack={(stacking) => void restackWidget(selected, stacking)}
           />
         </>
@@ -722,6 +829,11 @@ function Builder({
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
+      {notice ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          {notice}
+        </p>
+      ) : null}
       <div className="grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_20rem]">
         <div>
           {desktop !== false ? (
@@ -746,7 +858,8 @@ function Builder({
             desktop={desktop}
             saving={saving}
             selectedIds={selectedIds}
-            setSelectedIds={setSelectedIds}
+            setSelectedIds={selectWidgets}
+            heldByOthers={heldByOthers}
             setMobileOpen={setMobileOpen}
             setRemoveTargets={setRemoveTargets}
             pendingWidgets={pendingWidgets}

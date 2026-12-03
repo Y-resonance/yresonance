@@ -1,0 +1,55 @@
+import { test } from './support/ui-test';
+import { expect } from '@playwright/test';
+import { mockYresonanceApi } from './support/yresonance-api';
+
+test.use({ viewport: { width: 1280, height: 900 }, isMobile: false, hasTouch: false });
+
+test('a widget another editor holds is marked and cannot be selected', async ({ page }) => {
+  const state = await mockYresonanceApi(page, { role: 'editor' });
+  state.presence.editors = [
+    { userId: 'user_anna', name: 'Anna Analyst', imageUrl: null, color: '#e11d48' },
+  ];
+  state.presence.locks = [
+    { widgetId: 'w_spend', userId: 'user_anna', name: 'Anna Analyst', color: '#e11d48' },
+  ];
+  await page.goto('/dashboards/dash_demo');
+  await expect(page.getByRole('status', { name: 'Changes saved' })).toBeVisible();
+
+  await expect(page.getByRole('group', { name: 'Also editing: Anna Analyst' })).toBeVisible();
+  const spend = page.locator('[data-widget-id="w_spend"]');
+  await expect(spend.getByText('Anna Analyst')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Remove Media spend' })).toHaveCount(0);
+
+  const settings = page.getByRole('complementary');
+  await page.getByRole('button', { name: 'Edit Media spend' }).click();
+  await expect(page.getByText('Media spend is being edited by Anna Analyst.')).toBeVisible();
+  await expect(settings.getByText('Select a widget to edit it.')).toBeVisible();
+
+  // Selecting a free widget claims it through the heartbeat.
+  await page.getByRole('button', { name: 'Edit Campaigns' }).click();
+  await expect(settings.getByRole('heading', { name: 'Campaigns' })).toBeVisible();
+  await expect.poll(() => state.presence.claims.at(-1)).toEqual(['w_campaigns']);
+});
+
+test('Cmd+Z undoes on the canvas and leaves text fields their own undo', async ({ page }) => {
+  const state = await mockYresonanceApi(page, { role: 'editor' });
+  await page.goto('/dashboards/dash_demo');
+  await expect(page.getByRole('status', { name: 'Changes saved' })).toBeVisible();
+
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.getByText('Nothing to undo.')).toBeVisible();
+  state.undoResult = {
+    result: 'dropped',
+    message: 'Redo skipped: Media spend was changed by someone else since.',
+    undoDepth: 0,
+    redoDepth: 0,
+  };
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await expect(page.getByText('Redo skipped: Media spend was changed')).toBeVisible();
+  expect(state.undoRequests).toEqual(['undo', 'redo']);
+
+  await page.getByRole('button', { name: 'Edit Media spend' }).click();
+  await page.getByRole('complementary').getByLabel('Title', { exact: true }).click();
+  await page.keyboard.press('ControlOrMeta+z');
+  expect(state.undoRequests).toEqual(['undo', 'redo']);
+});

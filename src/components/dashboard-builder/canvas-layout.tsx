@@ -28,11 +28,29 @@ import { type DashboardWidget } from '#/domain/schema';
 import { type Layout } from 'react-grid-layout';
 import { Button } from '#/components/ui/button';
 import { PlusIcon, MinusIcon } from 'lucide-react';
+import { lockHolderLabel, type WidgetLock } from '#/components/dashboard-presence';
 
 export interface PendingCanvasWidget {
   id: string;
   title: string;
   layout: DashboardWidget['layout'];
+}
+
+/** Outline and name of whoever holds a widget, in their colour. */
+function HeldWidgetMark({ lock }: { lock: WidgetLock }) {
+  return (
+    <div
+      className="pointer-events-none absolute inset-0 z-20 rounded-[inherit] border-2"
+      style={{ borderColor: lock.color }}
+    >
+      <span
+        className="absolute top-0 left-2 max-w-[calc(100%-1rem)] -translate-y-1/2 truncate rounded px-1.5 text-xs leading-5 font-medium text-white"
+        style={{ backgroundColor: lock.color }}
+      >
+        {lockHolderLabel(lock)}
+      </span>
+    </div>
+  );
 }
 
 function PendingWidget({ widget }: { widget: PendingCanvasWidget }) {
@@ -187,6 +205,7 @@ export function BuilderCanvas({
   saveLayout,
   saveRowInsertion,
   saveRowRemoval,
+  heldByOthers = new Map(),
 }: {
   dashboard: DashboardCanvas;
   desktop: boolean | undefined;
@@ -205,6 +224,8 @@ export function BuilderCanvas({
   saveLayout: (next: Layout, requestedCanvasRows?: number) => Promise<void>;
   saveRowInsertion: (cut: number) => void;
   saveRowRemoval: (row: number) => void;
+  // Widgets other sessions hold: marked, not draggable, resizable or removable from here.
+  heldByOthers?: ReadonlyMap<string, WidgetLock>;
 }) {
   const [chartRevision, setChartRevision] = useState(0);
   // Set while the grid is moving or resizing a widget: the click that ends such a gesture
@@ -262,6 +283,7 @@ export function BuilderCanvas({
           h: widget.layout.height,
           minW: min.w,
           minH: min.h,
+          ...(heldByOthers.has(widget.id) ? { isDraggable: false, isResizable: false } : {}),
         };
       }),
       ...(pendingAddition
@@ -277,7 +299,7 @@ export function BuilderCanvas({
           ]
         : []),
     ],
-    [dashboard.widgets, pendingAddition],
+    [dashboard.widgets, pendingAddition, heldByOthers],
   );
   const gridRows = Math.max(
     dashboard.canvasRows,
@@ -416,6 +438,9 @@ export function BuilderCanvas({
                     style={frames.get(widget.id)?.style}
                     onClick={(event) => selectFromClick(widget.id, event)}
                   >
+                    {heldByOthers.has(widget.id) ? (
+                      <HeldWidgetMark lock={heldByOthers.get(widget.id)!} />
+                    ) : null}
                     {/* Pointer users drag it; Enter selects the widget for the settings form. */}
                     <Button
                       className="widget-drag-handle absolute top-2 left-1/2 z-10 -translate-x-1/2 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
@@ -426,18 +451,20 @@ export function BuilderCanvas({
                     >
                       <GripVerticalIcon />
                     </Button>
-                    <Button
-                      className="absolute top-2 right-2 z-10 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={`Remove ${widgetLabel(widget)}`}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        setRemoveTargets([widget]);
-                      }}
-                    >
-                      <Trash2Icon />
-                    </Button>
+                    {heldByOthers.has(widget.id) ? null : (
+                      <Button
+                        className="absolute top-2 right-2 z-10 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Remove ${widgetLabel(widget)}`}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setRemoveTargets([widget]);
+                        }}
+                      >
+                        <Trash2Icon />
+                      </Button>
+                    )}
                     <div
                       key={`${widget.id}-${chartRevision}`}
                       className="h-full [&>[data-slot=card]]:h-full"
@@ -486,7 +513,10 @@ export function BuilderCanvas({
                 )}
                 style={frames.get(widget.id)?.style}
               >
-                <div className="absolute top-2 right-2 z-10 flex gap-1">
+                {heldByOthers.has(widget.id) ? (
+                  <HeldWidgetMark lock={heldByOthers.get(widget.id)!} />
+                ) : null}
+                <div className="absolute top-2 right-2 z-30 flex gap-1">
                   <Button
                     variant="outline"
                     size="sm"
@@ -502,6 +532,7 @@ export function BuilderCanvas({
                     variant="outline"
                     size="icon-sm"
                     aria-label={`Remove ${widgetLabel(widget)}`}
+                    disabled={heldByOthers.has(widget.id)}
                     onClick={() => setRemoveTargets([widget])}
                   >
                     <Trash2Icon />

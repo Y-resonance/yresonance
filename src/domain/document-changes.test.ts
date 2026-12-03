@@ -17,20 +17,23 @@ function text(id: string, document: string, y = 0): DashboardWidget {
   };
 }
 
-function dashboard(widgets: DashboardWidget[], extraPages: DashboardDocument['pages'] = []) {
+function dashboard(
+  widgets: DashboardWidget[],
+  extraPages: DashboardDocument['pages'] = [],
+): DashboardDocument {
   return {
     id: 'dash',
     workspaceId: 'ws',
     name: 'Report',
     schemaVersion: 3,
     timezone: 'Europe/Berlin',
-    defaultDateRange: { preset: 'last7Days' },
+    defaultDateRange: { startDate: { fixed: '2030-01-01' }, endDate: { fixed: '2030-01-31' } },
     columns: 12,
     pages: [{ id: 'p1', name: 'Overview', hidden: false, canvasRows: 10, widgets }, ...extraPages],
     createdBy: 'user',
     createdAt: '2030-01-01T00:00:00.000Z',
     updatedAt: '2030-01-01T00:00:00.000Z',
-  } as DashboardDocument;
+  };
 }
 
 const withWidgets = (document: DashboardDocument, widgets: DashboardWidget[]) => ({

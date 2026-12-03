@@ -124,12 +124,8 @@
           "name": "calculated_fields_workspace_id_workspaces_id_fk",
           "tableFrom": "calculated_fields",
           "tableTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -137,12 +133,8 @@
           "name": "calculated_fields_data_source_id_data_sources_id_fk",
           "tableFrom": "calculated_fields",
           "tableTo": "data_sources",
-          "columnsFrom": [
-            "data_source_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["data_source_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -234,12 +226,8 @@
           "name": "dashboard_assets_workspace_id_workspaces_id_fk",
           "tableFrom": "dashboard_assets",
           "tableTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -337,12 +325,8 @@
           "name": "dashboard_edit_steps_dashboard_id_dashboards_id_fk",
           "tableFrom": "dashboard_edit_steps",
           "tableTo": "dashboards",
-          "columnsFrom": [
-            "dashboard_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["dashboard_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -382,12 +366,8 @@
           "name": "dashboard_favorites_dashboard_id_dashboards_id_fk",
           "tableFrom": "dashboard_favorites",
           "tableTo": "dashboards",
-          "columnsFrom": [
-            "dashboard_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["dashboard_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -395,10 +375,7 @@
       "compositePrimaryKeys": {
         "dashboard_favorites_user_id_dashboard_id_pk": {
           "name": "dashboard_favorites_user_id_dashboard_id_pk",
-          "columns": [
-            "user_id",
-            "dashboard_id"
-          ]
+          "columns": ["user_id", "dashboard_id"]
         }
       },
       "uniqueConstraints": {},
@@ -463,12 +440,8 @@
           "name": "dashboard_grants_dashboard_id_dashboards_id_fk",
           "tableFrom": "dashboard_grants",
           "tableTo": "dashboards",
-          "columnsFrom": [
-            "dashboard_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["dashboard_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -476,10 +449,7 @@
       "compositePrimaryKeys": {
         "dashboard_grants_dashboard_id_clerk_user_id_pk": {
           "name": "dashboard_grants_dashboard_id_clerk_user_id_pk",
-          "columns": [
-            "dashboard_id",
-            "clerk_user_id"
-          ]
+          "columns": ["dashboard_id", "clerk_user_id"]
         }
       },
       "uniqueConstraints": {},
@@ -540,12 +510,8 @@
           "name": "dashboard_presence_dashboard_id_dashboards_id_fk",
           "tableFrom": "dashboard_presence",
           "tableTo": "dashboards",
-          "columnsFrom": [
-            "dashboard_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["dashboard_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -553,10 +519,7 @@
       "compositePrimaryKeys": {
         "dashboard_presence_dashboard_id_session_id_pk": {
           "name": "dashboard_presence_dashboard_id_session_id_pk",
-          "columns": [
-            "dashboard_id",
-            "session_id"
-          ]
+          "columns": ["dashboard_id", "session_id"]
         }
       },
       "uniqueConstraints": {},
@@ -633,12 +596,8 @@
           "name": "dashboard_versions_dashboard_id_dashboards_id_fk",
           "tableFrom": "dashboard_versions",
           "tableTo": "dashboards",
-          "columnsFrom": [
-            "dashboard_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["dashboard_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -718,12 +677,8 @@
           "name": "dashboards_workspace_id_workspaces_id_fk",
           "tableFrom": "dashboards",
           "tableTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -837,12 +792,8 @@
           "name": "data_sources_workspace_id_workspaces_id_fk",
           "tableFrom": "data_sources",
           "tableTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -934,12 +885,8 @@
           "name": "datasource_authorizations_workspace_id_workspaces_id_fk",
           "tableFrom": "datasource_authorizations",
           "tableTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -979,12 +926,8 @@
           "name": "datasource_connections_datasource_id_data_sources_id_fk",
           "tableFrom": "datasource_connections",
           "tableTo": "data_sources",
-          "columnsFrom": [
-            "datasource_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["datasource_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -992,12 +935,8 @@
           "name": "datasource_connections_workspace_id_workspaces_id_fk",
           "tableFrom": "datasource_connections",
           "tableTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1077,12 +1016,8 @@
           "name": "datasource_uploads_workspace_id_workspaces_id_fk",
           "tableFrom": "datasource_uploads",
           "tableTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1254,12 +1189,8 @@
           "name": "fields_workspace_id_workspaces_id_fk",
           "tableFrom": "fields",
           "tableTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1267,12 +1198,8 @@
           "name": "fields_data_source_id_data_sources_id_fk",
           "tableFrom": "fields",
           "tableTo": "data_sources",
-          "columnsFrom": [
-            "data_source_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["data_source_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1352,12 +1279,8 @@
           "name": "ingestion_tokens_workspace_id_workspaces_id_fk",
           "tableFrom": "ingestion_tokens",
           "tableTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1455,12 +1378,8 @@
           "name": "library_metrics_workspace_id_workspaces_id_fk",
           "tableFrom": "library_metrics",
           "tableTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1535,12 +1454,8 @@
           "name": "query_read_budgets_workspace_id_workspaces_id_fk",
           "tableFrom": "query_read_budgets",
           "tableTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1608,12 +1523,8 @@
           "name": "share_links_dashboard_id_dashboards_id_fk",
           "tableFrom": "share_links",
           "tableTo": "dashboards",
-          "columnsFrom": [
-            "dashboard_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["dashboard_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1730,12 +1641,8 @@
           "name": "widget_locks_dashboard_id_dashboards_id_fk",
           "tableFrom": "widget_locks",
           "tableTo": "dashboards",
-          "columnsFrom": [
-            "dashboard_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["dashboard_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1743,10 +1650,7 @@
       "compositePrimaryKeys": {
         "widget_locks_dashboard_id_widget_id_pk": {
           "name": "widget_locks_dashboard_id_widget_id_pk",
-          "columns": [
-            "dashboard_id",
-            "widget_id"
-          ]
+          "columns": ["dashboard_id", "widget_id"]
         }
       },
       "uniqueConstraints": {},

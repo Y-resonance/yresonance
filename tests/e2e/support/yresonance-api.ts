@@ -179,6 +179,19 @@ export async function mockYresonanceApi(page: Page, options: MockOptions = {}) {
     nextWidget: 0,
     duplicateRequests: [] as unknown[],
     assets: [] as ImageAsset[],
+    // Other editors and the widgets they hold, as a heartbeat reports them. Tests fill these in.
+    presence: {
+      editors: [] as Array<{ userId: string; name: string; imageUrl: null; color: string }>,
+      locks: [] as Array<{ widgetId: string; userId: string; name: string; color: string }>,
+      claims: [] as string[][],
+    },
+    undoRequests: [] as Array<'undo' | 'redo'>,
+    undoResult: { result: 'empty', undoDepth: 0, redoDepth: 0 } as {
+      result: 'applied' | 'dropped' | 'empty';
+      message?: string;
+      undoDepth: number;
+      redoDepth: number;
+    },
   };
   const ok = (route: Route, data: unknown) =>
     route.fulfill({
@@ -475,6 +488,35 @@ export async function mockYresonanceApi(page: Page, options: MockOptions = {}) {
         return ok(route, { objects: [] });
       case 'listDatasourceProviders':
         return ok(route, datasourceProviders);
+      case 'syncPresence': {
+        const held = new Set(state.presence.locks.map((lock) => lock.widgetId));
+        const claims = request.leave ? [] : request.claims;
+        state.presence.claims.push(claims);
+        const mine = claims.filter((id) => !held.has(id));
+        return ok(route, {
+          updatedAt: state.dashboard.updatedAt,
+          editors: state.presence.editors,
+          locks: [
+            ...state.presence.locks.map((lock) => ({ ...lock, mine: false, you: false })),
+            ...mine.map((widgetId) => ({
+              widgetId,
+              userId: 'user_demo',
+              name: 'You',
+              color: '#2563eb',
+              mine: true,
+              you: true,
+            })),
+          ],
+          refused: claims.filter((id) => held.has(id)),
+          joined: false,
+        });
+      }
+      case 'undo':
+      case 'redo':
+        state.undoRequests.push(request.action);
+        return ok(route, state.undoResult);
+      case 'listVersions':
+        return ok(route, { versions: [] });
       // A blanket success would let a test pass against an action the mock never
       // implemented. Failing loudly points at the missing case instead.
       default:

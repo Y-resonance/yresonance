@@ -23,7 +23,8 @@ dashboard editor, so an agent can set the theme from either page:
   `updateDashboard`, `addPage`, `updatePage`, `removePage`, `addWidget`, `updateWidget`,
   `removeWidget`, `moveWidget`, `updateLayout`, `copyWidget`, `duplicateDashboard`,
   `upsertCalculatedField`, `updateFieldMetadata`, `upsertLibraryMetric`,
-  `shareDashboard`, `createDashboard`.
+  `shareDashboard`, `createDashboard`, `restoreVersion`, `undo`, `redo`. Reads also include
+  `listVersions` and `getVersion`.
 - Unlisted link: `getDashboard`, `queryWidget`, `explainWidget`, `getControlOptions`,
   `getDataAvailability`, `describeDatasource`. No writes.
 - Datasources: `listDataSources`, `listR2Objects`. Writes: `registerDatasource`, and
@@ -58,6 +59,15 @@ Placements may overlap; later widgets on a page paint on top. `moveWidget` and e
 entry accept `stacking: 'front' | 'back'` to move a widget to the top or bottom of that order. A
 widget moved to another page lands on top.
 View tools on shared links and viewer grants can read and query only published pages.
+
+Agents follow the same rules as people editing at the same time. A widget another editor has
+selected is locked: `updateWidget`, `removeWidget`, and `removePage` fail with `widget_locked` and
+name who holds it, while moving it stays allowed. An agent's own edit marks the widget in its
+user's colour for a few seconds. `listVersions` returns the dashboard's versions with author and
+time, `getVersion` one version's document, and `restoreVersion` saves it as a new version (refused
+while anyone else holds a widget). `undo` and `redo` act on the tab's own changes, from the builder
+and from tools alike, and return `result` (`applied`, `dropped` when someone else changed or holds
+that widget since, or `empty`) with the remaining depths.
 
 Styling goes through the same generic writes. `updateDashboard` takes a `theme` that replaces the
 stored one (`{}` clears it): `brandColor`, `canvasBackground`, `chartPalette` (`brand` derives the

@@ -6,6 +6,7 @@ const desktopOnly = [
   '**/builder-keyboard.spec.ts',
   '**/builder-selection.spec.ts',
   '**/builder-formula.spec.ts',
+  '**/builder-collaboration.spec.ts',
 ];
 const mobileOnly = '**/builder-rows-mobile.spec.ts';
 // Owned by the full-stack, Clerk and preview suites.
