@@ -532,7 +532,8 @@ export function BuilderCanvas({
                     aria-label={`Edit ${widgetLabel(widget)}`}
                     onClick={() => {
                       setSelectedIds([widget.id]);
-                      setMobileOpen(true);
+                      // A held widget is refused with a notice; an open sheet would hide it.
+                      if (!heldByOthers.has(widget.id)) setMobileOpen(true);
                     }}
                   >
                     Edit

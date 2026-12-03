@@ -73,3 +73,24 @@ test('Cmd+Z undoes on the canvas and leaves text fields their own undo', async (
   await page.waitForTimeout(500);
   expect(state.undoRequests).toEqual(['undo', 'redo']);
 });
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  test('Edit on a held widget explains who holds it instead of opening the sheet', async ({
+    page,
+  }) => {
+    const state = await mockYresonanceApi(page, { role: 'editor' });
+    state.presence.locks = [
+      { widgetId: 'w_spend', userId: 'user_anna', name: 'Anna Analyst', color: '#e11d48' },
+    ];
+    await page.goto('/dashboards/dash_demo');
+    await expect(page.getByRole('status', { name: 'Changes saved' })).toBeVisible();
+    const spend = page.locator('[data-widget-id="w_spend"]');
+    await expect(spend.getByText('Anna Analyst')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Edit Media spend' }).click();
+    await expect(page.getByText('Media spend is being edited by Anna Analyst.')).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+});
