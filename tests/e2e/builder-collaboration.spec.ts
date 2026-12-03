@@ -51,5 +51,7 @@ test('Cmd+Z undoes on the canvas and leaves text fields their own undo', async (
   await page.getByRole('button', { name: 'Edit Media spend' }).click();
   await page.getByRole('complementary').getByLabel('Title', { exact: true }).click();
   await page.keyboard.press('ControlOrMeta+z');
+  // A request would have been sent right away; give it time to show up before checking none did.
+  await page.waitForTimeout(500);
   expect(state.undoRequests).toEqual(['undo', 'redo']);
 });

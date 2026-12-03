@@ -297,3 +297,33 @@ test('undo reverts only this tab’s steps and drops one someone else changed si
   await inTab(ownerTab, update('Fresh'));
   expect(await step(ownerTab, 'redo')).toMatchObject({ result: 'empty' });
 });
+
+test('undo never brings back a second date control', async () => {
+  const { dashboard, asOwner, asColleague } = await sharedDashboard();
+  const dateControl = await addWidget(dashboard.id, { type: 'dateControl' });
+  asOwner();
+  await inTab(ownerTab, {
+    action: 'removeWidget',
+    dashboardId: dashboard.id,
+    widgetId: dateControl.id,
+  });
+  asColleague();
+  await inTab(colleagueTab, {
+    action: 'addWidget',
+    pageId: `${dashboard.id}_page`,
+    dashboardId: dashboard.id,
+    definition: { type: 'dateControl' },
+    width: 4,
+    height: 1,
+  });
+  asOwner();
+  expect(await inTab(ownerTab, { action: 'undo', dashboardId: dashboard.id })).toMatchObject({
+    result: 'dropped',
+    message: 'Undo skipped: the dashboard already has a date control.',
+  });
+  expect(
+    (await storedWidgets(dashboard.id)).filter(
+      (widget) => widget.definition.type === 'dateControl',
+    ),
+  ).toHaveLength(1);
+});

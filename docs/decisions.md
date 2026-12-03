@@ -223,8 +223,9 @@ Sized for two or three editors on one dashboard at a time, occasionally (#221).
   revisit.
 - The server checks locks inside the `persistDashboard` transaction, so every write path is
   covered: a save may not change or delete a widget someone else holds. Pages, canvas rows, filters
-  and settings are never locked, and held widgets may still be moved. Removing a page fails while
-  someone else holds a widget on it.
+  and settings are never locked, and held widgets may still be moved, also by dragging them.
+  Removing a page fails while someone else holds a widget on it. A claim does not wait for a save
+  already past its lock check; for a few editors that millisecond window is accepted.
 - Agents follow the same rules. An agent's edit briefly claims the widget it changed in its user's
   colour, and a held widget fails the tool call with `widget_locked`.
 - Only editors with the builder open see each other. Viewers are neither shown nor see anyone.

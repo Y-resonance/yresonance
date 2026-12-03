@@ -70,12 +70,14 @@ export async function executeRequest(request: ApiRequest): Promise<unknown> {
   const startedAt = Date.now();
   try {
     const result = await dispatchRequest(request);
-    console.info('yresonance.request', {
-      action: request.action,
-      result: 'success',
-      durationMs: Date.now() - startedAt,
-      ...safeRequestIdentifiers(request),
-    });
+    // Heartbeats run every few seconds per open builder; their failures are still logged.
+    if (request.action !== 'syncPresence')
+      console.info('yresonance.request', {
+        action: request.action,
+        result: 'success',
+        durationMs: Date.now() - startedAt,
+        ...safeRequestIdentifiers(request),
+      });
     recordLatency(request.action, 'success', Date.now() - startedAt);
     return result;
   } catch (error) {

@@ -207,6 +207,15 @@ function Builder({
     };
   }, [selectionKey]);
   useEffect(() => () => void claimRef.current?.([]), []);
+  // A lock this tab lost, for example after its heartbeats stalled, ends its selection too.
+  useEffect(() => {
+    const lost = selectedIdsRef.current.filter((id) => heldByOthers.has(id));
+    if (!lost.length) return;
+    setSelectedIds((ids) => ids.filter((id) => !lost.includes(id)));
+    setNotice(
+      `${lockHolderLabel(heldByOthers.get(lost[0])!)} started editing a widget you had selected.`,
+    );
+  }, [heldByOthers]);
   // A selection nobody touches for a while is released, so colleagues and agents are not blocked.
   const hasSelection = selectedIds.length > 0;
   useEffect(() => {

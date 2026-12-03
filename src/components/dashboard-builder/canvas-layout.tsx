@@ -224,7 +224,7 @@ export function BuilderCanvas({
   saveLayout: (next: Layout, requestedCanvasRows?: number) => Promise<void>;
   saveRowInsertion: (cut: number) => void;
   saveRowRemoval: (row: number) => void;
-  // Widgets other sessions hold: marked, not draggable, resizable or removable from here.
+  // Widgets other sessions hold: marked and not removable or selectable here, but still movable.
   heldByOthers?: ReadonlyMap<string, WidgetLock>;
 }) {
   const [chartRevision, setChartRevision] = useState(0);
@@ -242,8 +242,10 @@ export function BuilderCanvas({
     // Keeps the canvas background click from deselecting again, and the frame from handling a
     // click on its drag handle a second time.
     event.stopPropagation();
-    // The click that ends a drag or resize keeps a selection the widget already belongs to.
-    if (gridGestureRef.current && selectedIds.includes(widgetId)) return;
+    // The click that ends a drag or resize keeps a selection the widget already belongs to, and
+    // moving a widget someone else holds does not try to select it.
+    if (gridGestureRef.current && (selectedIds.includes(widgetId) || heldByOthers.has(widgetId)))
+      return;
     setSelectedIds((current) => toggledSelection(current, widgetId, event.nativeEvent));
   }
   const compactor = useMemo<Compactor>(
@@ -283,7 +285,6 @@ export function BuilderCanvas({
           h: widget.layout.height,
           minW: min.w,
           minH: min.h,
-          ...(heldByOthers.has(widget.id) ? { isDraggable: false, isResizable: false } : {}),
         };
       }),
       ...(pendingAddition
@@ -299,7 +300,7 @@ export function BuilderCanvas({
           ]
         : []),
     ],
-    [dashboard.widgets, pendingAddition, heldByOthers],
+    [dashboard.widgets, pendingAddition],
   );
   const gridRows = Math.max(
     dashboard.canvasRows,

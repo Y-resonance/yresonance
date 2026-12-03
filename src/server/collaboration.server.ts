@@ -129,19 +129,22 @@ export async function syncPresence(request: Extract<ApiRequest, { action: 'syncP
         setWhere: sql`(${widgetLocks.sessionId} = excluded.session_id and ${widgetLocks.userId} = excluded.user_id) or ${widgetLocks.expiresAt} <= ${now}`,
       });
 
-  // Rows of sessions gone for an hour and expired locks are cleaned up on the way.
-  const [, , live, locks, [dashboard]] = await Promise.all([
-    db
-      .delete(dashboardPresence)
-      .where(
-        and(
-          eq(dashboardPresence.dashboardId, dashboardId),
-          lt(dashboardPresence.lastSeenAt, ago(3_600_000)),
+  // A joining session cleans up rows of sessions gone for an hour and expired locks.
+  if (joined)
+    await Promise.all([
+      db
+        .delete(dashboardPresence)
+        .where(
+          and(
+            eq(dashboardPresence.dashboardId, dashboardId),
+            lt(dashboardPresence.lastSeenAt, ago(3_600_000)),
+          ),
         ),
-      ),
-    db
-      .delete(widgetLocks)
-      .where(and(eq(widgetLocks.dashboardId, dashboardId), lt(widgetLocks.expiresAt, now))),
+      db
+        .delete(widgetLocks)
+        .where(and(eq(widgetLocks.dashboardId, dashboardId), lt(widgetLocks.expiresAt, now))),
+    ]);
+  const [live, locks, [dashboard]] = await Promise.all([
     db
       .select()
       .from(dashboardPresence)
@@ -356,6 +359,14 @@ export async function undoStep(request: Extract<ApiRequest, { action: 'undo' | '
   );
   if (lock) return drop(`${verb} skipped: ${lockedMessage(access.document, lock)}`);
   const reverted = revertChanges(access.document, step.changes, direction);
+  // A widget coming back must not break a rule other writes enforce: one date control.
+  const dateControls = reverted.ok
+    ? dashboardWidgets(reverted.document).filter(
+        (widget) => widget.definition.type === 'dateControl',
+      )
+    : [];
+  if (dateControls.length > 1)
+    return drop(`${verb} skipped: the dashboard already has a date control.`);
   if (!reverted.ok)
     return drop(
       `${verb} skipped: ${reverted.widget ? widgetLabel(reverted.widget) : 'This change'} was changed by someone else since.`,

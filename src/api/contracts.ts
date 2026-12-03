@@ -181,7 +181,7 @@ export const apiRequestSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('syncPresence'),
     dashboardId: z.string().min(1),
-    claims: z.array(z.string().min(1)).max(100).default([]),
+    claims: z.array(z.string().min(1)).max(1_000).default([]),
     leave: z.boolean().optional(),
   }),
   z.object({ action: z.literal('listVersions'), dashboardId: z.string().min(1) }),
