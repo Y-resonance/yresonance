@@ -308,6 +308,8 @@ describe('query compiler', () => {
     ])('subtotals=$showSubtotals summary=$showSummaryRow', async ({ groups, ...toggles }) => {
       const instance = await DuckDBInstance.create(':memory:');
       const connection = await instance.connect();
+      // BigQuery sorts NULLs first, so totals must not depend on the engine's default.
+      await connection.run("SET default_null_order = 'nulls_first'");
       try {
         const compiled = compileWidgetQuery({
           dashboard: {

@@ -148,9 +148,11 @@ export function compileWidgetQuery(context: QueryContext): CompiledQuery {
       ? compileSort(definition.sort, dimensions)
       : undefined;
   const stableDimensions = dimensions.map((_, index) => `${index + 1} ASC`).join(', ');
+  // Grouped tables keep each subtotal under its group. The grand total has a NULL first
+  // dimension, and engines disagree where NULLs sort (BigQuery puts them first), so pin it last.
   const order = groupedTable
     ? [
-        tableRowDimensions.length > 1 ? '1 ASC' : undefined,
+        tableRowDimensions.length > 1 ? '1 ASC NULLS LAST' : undefined,
         `${quoteIdentifier('__grouping')} ASC`,
         explicitSort,
         stableDimensions,
