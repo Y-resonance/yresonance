@@ -40,8 +40,8 @@ connections to five and connects to the branch's local PgBouncer on port 6432, w
 in the cluster price. Each preview database gets its own PgBouncer pool, so the PgBouncer
 `max_user_connections` setting caps the shared runtime role's total below the branch's 25 Postgres
 connections; extra work queues in PgBouncer instead of failing. Every preview build moves any
-preview Hyperdrive still on the direct port to PgBouncer, so older previews switch without a
-rebuild.
+Hyperdrive whose database starts with `yresonance_preview_`, including the shared preview, from
+the direct port to PgBouncer, so older previews switch without a rebuild.
 Cleanup deletes Hyperdrive first, then uses `DROP DATABASE ... WITH (FORCE)`.
 Provisioning takes an advisory lock and tolerates partial retries. It refuses an eleventh branch
 preview, keeping all previews within PgBouncer's 100 client connections, and reports the separate

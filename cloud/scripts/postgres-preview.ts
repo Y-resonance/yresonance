@@ -201,13 +201,14 @@ export async function managePreviewPostgres(
       user: [runtimeRole, ...decodeURIComponent(directUrl.username).split('.').slice(1)].join('.'),
       password,
     };
-    // Direct origins bypass the PgBouncer cap, so any build moves every preview still on one.
-    // Workers keep their Hyperdrive ID and switch without a rebuild.
-    operation = 'move Hyperdrive configurations to PgBouncer';
+    // Direct origins bypass the PgBouncer cap, so any build moves every preview still on one,
+    // including the shared preview. Matching the preview database prefix, not the config name,
+    // keeps production out. Workers keep their Hyperdrive ID and switch without a rebuild.
     for (const legacy of configs) {
       const legacyDatabase = legacy.origin?.database;
-      if (!legacy.name.startsWith('yresonance-postgres-') || !legacyDatabase) continue;
+      if (!legacyDatabase?.startsWith('yresonance_preview_')) continue;
       if (legacy.origin?.port === pgbouncerPort) continue;
+      operation = `move Hyperdrive configuration ${legacy.name} to PgBouncer`;
       await api(`/hyperdrive/configs/${legacy.id}`, 'PATCH', {
         origin: { ...origin, database: legacyDatabase },
       });
