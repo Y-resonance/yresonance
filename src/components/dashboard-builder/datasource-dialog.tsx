@@ -42,6 +42,7 @@ export function DatasourceDialog({
         <DatasourceFieldTable
           datasource={source}
           onEdit={fieldDialog.edit}
+          toolbarLabel="Field actions"
           toolbar={
             <Button variant="outline" size="sm" onClick={() => fieldDialog.edit()}>
               <PlusIcon data-icon="inline-start" /> Create calculated field

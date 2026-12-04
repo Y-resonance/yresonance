@@ -122,6 +122,7 @@ function DatasourceContent() {
           <DatasourceFieldTable
             datasource={description}
             onEdit={isAdmin ? fieldDialog.edit : undefined}
+            toolbarLabel="Datasource settings"
             toolbar={
               <DatasourceCacheSettings
                 key={`${datasourceId}:${JSON.stringify(description.cachePolicy)}`}

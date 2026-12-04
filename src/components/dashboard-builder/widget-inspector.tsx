@@ -266,7 +266,8 @@ export function WidgetSettings({
             />
             {source ? (
               <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span>{fields.length} fields</span>
+                {/* Same rows as the Edit fields table, library metrics included. */}
+                <span>{fieldCountLabel(fields.length + source.libraryMetrics.length)}</span>
                 <Button
                   variant="link"
                   size="sm"
@@ -1343,4 +1344,8 @@ function sortWithDirection(sort: SortDefinition, direction: 'asc' | 'desc') {
     },
     ...(sort?.slice(1) ?? []),
   ];
+}
+
+function fieldCountLabel(count: number) {
+  return count === 1 ? '1 field' : `${count} fields`;
 }

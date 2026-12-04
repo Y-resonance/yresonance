@@ -103,16 +103,19 @@ function fieldColumns(onEdit?: (row: DatasourceFieldRow) => void) {
 
 /**
  * Searchable table of a datasource's raw fields, calculated fields and library metrics.
- * Rows only offer Edit when `onEdit` is given. `toolbar` sits left of the search.
+ * Rows only offer Edit when `onEdit` is given. `toolbar` sits left of the search, and
+ * `toolbarLabel` names that row for assistive technology.
  */
 export function DatasourceFieldTable({
   datasource,
   onEdit,
   toolbar,
+  toolbarLabel,
 }: {
   datasource: DatasourceDescription;
   onEdit?: (row: DatasourceFieldRow) => void;
   toolbar?: ReactNode;
+  toolbarLabel: string;
 }) {
   const [search, setSearch] = useState('');
   const rows = useMemo(() => datasourceFieldRows(datasource), [datasource]);
@@ -128,7 +131,7 @@ export function DatasourceFieldTable({
     <>
       <div
         role="toolbar"
-        aria-label="Datasource settings"
+        aria-label={toolbarLabel}
         className="flex flex-wrap items-center justify-between gap-4"
       >
         {toolbar}
