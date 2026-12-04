@@ -30,7 +30,7 @@ import {
   CaseUpperIcon,
   ItalicIcon,
   MinusIcon,
-  PencilIcon,
+  SlidersHorizontalIcon,
   PlusIcon,
   StrikethroughIcon,
   TextAlignCenterIcon,
@@ -255,23 +255,29 @@ export function WidgetSettings({
       ) : null}
       {'dataSourceId' in definition ? (
         <>
-          <div className="flex items-end gap-2">
-            <div className="min-w-0 flex-1">
-              <FieldPicker
-                label="Source"
-                value={definition.dataSourceId}
-                fields={dataSources.map((item) => ({ id: item.id, label: item.name }))}
-                onChange={(dataSourceId) => void selectSource(dataSourceId)}
-              />
-            </div>
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label="Edit datasource fields"
-              onClick={() => setSourceOpen(true)}
-            >
-              <PencilIcon />
-            </Button>
+          {/* Changing the source and editing its fields are separate actions, so the
+              field editor sits below the picker as its own labeled link. */}
+          <div className="flex flex-col gap-1">
+            <FieldPicker
+              label="Source"
+              value={definition.dataSourceId}
+              fields={dataSources.map((item) => ({ id: item.id, label: item.name }))}
+              onChange={(dataSourceId) => void selectSource(dataSourceId)}
+            />
+            {source ? (
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>{fields.length} fields</span>
+                <Button
+                  variant="link"
+                  size="sm"
+                  className="h-auto p-0 text-xs"
+                  onClick={() => setSourceOpen(true)}
+                >
+                  <SlidersHorizontalIcon data-icon="inline-start" />
+                  Edit fields
+                </Button>
+              </div>
+            ) : null}
           </div>
           {definition.type === 'control' ? (
             <FieldPicker
