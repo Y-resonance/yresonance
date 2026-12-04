@@ -211,7 +211,7 @@ function DashboardGrid({
       */}
       {controls.length ? (
         <div
-          className="sticky top-0 z-30 -mx-4 border-b bg-background/95 px-4 py-3 backdrop-blur-sm sm:-mx-6 sm:px-6 md:contents"
+          className="sticky top-(--app-header-height,0px) z-30 -mx-4 border-b bg-background/95 px-4 py-3 backdrop-blur-sm sm:-mx-6 sm:px-6 md:contents"
           role="region"
           aria-label="Dashboard controls"
         >

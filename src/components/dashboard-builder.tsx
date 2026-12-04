@@ -816,7 +816,7 @@ function Builder({
   return (
     <div className="flex flex-col gap-4">
       {desktop === false ? (
-        <div className="sticky top-0 z-40 -mx-2 -my-2 flex items-center justify-end bg-background p-2">
+        <div className="sticky top-(--app-header-height,0px) z-40 -mx-2 -my-2 flex items-center justify-end bg-background p-2">
           <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
             <SheetTrigger render={<Button variant="outline" size="sm" />}>
               {selected ? (
@@ -854,7 +854,7 @@ function Builder({
             <>
               {/* Pinned so a widget can be added from the bottom of a long canvas. z-40 sits above
                 the canvas row controls (z-30) and below the catalog popover (z-50). */}
-              <div className="sticky top-0 z-40 -mt-2 flex items-center gap-2 bg-background py-2">
+              <div className="sticky top-(--app-header-height,0px) z-40 -mt-2 flex items-center gap-2 bg-background py-2">
                 <Popover open={catalogOpen} onOpenChange={setCatalogOpen}>
                   <PopoverTrigger render={<Button variant="outline" size="sm" />}>
                     <Grid2X2PlusIcon data-icon="inline-start" />
@@ -889,7 +889,7 @@ function Builder({
           />
         </div>
         {desktop ? (
-          <aside className="sticky top-4 max-h-[calc(100vh-2rem)] overflow-y-auto pr-1">
+          <aside className="sticky top-[calc(var(--app-header-height,0px)+1rem)] max-h-[calc(100vh-var(--app-header-height,0px)-2rem)] overflow-y-auto pr-1">
             {inspectorPanel}
           </aside>
         ) : null}

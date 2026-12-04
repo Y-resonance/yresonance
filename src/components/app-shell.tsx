@@ -13,18 +13,23 @@ import { WorkspaceGate } from '#/components/workspace-gate';
 import { appName } from '#/lib/app-name';
 import { useAuth } from '#/platform/index.ui';
 
-/** Signed-in visitors get the sidebar; everyone else gets the public header bar. */
+/**
+ * Signed-in visitors get the sidebar; everyone else gets the public header bar. `title` names the
+ * open page in the signed-in header, which stays pinned while the page scrolls.
+ */
 export function AppShell({
   children,
+  title,
   requireWorkspace = false,
 }: {
   children: ReactNode;
+  title?: string;
   requireWorkspace?: boolean;
 }) {
   const { isLoaded, isSignedIn } = useAuth();
   const content = requireWorkspace ? <WorkspaceGate>{children}</WorkspaceGate> : children;
   return isLoaded && isSignedIn ? (
-    <SidebarShell>{content}</SidebarShell>
+    <SidebarShell title={title}>{content}</SidebarShell>
   ) : (
     <div className="min-h-screen bg-background">
       <header className="border-b bg-background">
@@ -55,7 +60,7 @@ export function AppShell({
 // A full page load starts from the cookie the sidebar component writes, read by the root loader.
 let storedOpen: boolean | undefined;
 
-function SidebarShell({ children }: { children: ReactNode }) {
+function SidebarShell({ children, title }: { children: ReactNode; title?: string }) {
   const { sidebarOpen } = useLoaderData({ from: '__root__' });
   const [open, setOpen] = useState(storedOpen ?? sidebarOpen);
 
@@ -70,12 +75,23 @@ function SidebarShell({ children }: { children: ReactNode }) {
     >
       <AppSidebar />
       <div className="flex min-w-0 flex-1 flex-col bg-background">
-        <header className="flex h-[calc(3.5rem+1px)] items-center gap-2 border-b px-2 sm:px-4">
+        {/* data-app-header sets --app-header-height and the scroll padding in styles.css. */}
+        <header
+          data-app-header
+          className="sticky top-0 z-40 flex h-(--app-header-height) items-center gap-2 border-b bg-background px-2 sm:px-4"
+        >
           <SidebarTrigger aria-label="Menu" />
-          {/* The sidebar carries the name on desktop; on mobile it is hidden in the sheet. */}
-          <Link className="min-w-0 truncate font-semibold tracking-tight md:hidden" to="/">
-            {appName}
-          </Link>
+          {title ? (
+            // The full name stays readable on hover when a narrow screen truncates it.
+            <h1 className="min-w-0 truncate text-lg font-semibold tracking-tight" title={title}>
+              {title}
+            </h1>
+          ) : (
+            // The sidebar carries the name on desktop; on mobile it is hidden in the sheet.
+            <Link className="min-w-0 truncate font-semibold tracking-tight md:hidden" to="/">
+              {appName}
+            </Link>
+          )}
           <div className="ml-auto flex items-center gap-1 sm:gap-2">
             <GlobalSearch />
             <GitHubStarButton className="hidden md:inline-flex" />
