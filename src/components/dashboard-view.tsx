@@ -405,11 +405,12 @@ function ImageWidget({
           <CardTitle>{title}</CardTitle>
         </CardHeader>
       ) : null}
-      <CardContent className={cn('flex min-h-0 flex-1', !title && 'pt-(--card-spacing)')}>
+      <CardContent className="flex min-h-0 flex-1">
         {!assetId ? (
-          <div className="flex size-full flex-col items-center justify-center gap-1.5 rounded-md bg-muted text-sm text-muted-foreground">
-            <ImageIcon aria-hidden className="size-5" />
-            Choose an image
+          // Icon beside the label so the placeholder still fits a one-row image.
+          <div className="flex size-full min-w-0 items-center justify-center gap-1.5 rounded-md bg-muted px-2 text-sm text-muted-foreground">
+            <ImageIcon aria-hidden className="size-5 shrink-0" />
+            <span className="truncate">Choose an image</span>
           </div>
         ) : builder && !assets.has(assetId) ? (
           // The asset route refuses an image until the saved dashboard shows it, and getDashboard

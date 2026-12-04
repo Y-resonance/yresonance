@@ -246,6 +246,31 @@ test('a control widget can be resized to one row', async ({ page }) => {
     .toBe(1);
 });
 
+test('an image widget can be resized to one row', async ({ page }) => {
+  const state = await mockYresonanceApi(page, { role: 'editor' });
+  state.dashboard.pages[0].widgets.push({
+    id: 'w_logo',
+    layout: { x: 0, y: 7, width: 4, height: 3 },
+    definition: { type: 'image', fit: 'contain' },
+    definitionHash: 'hash_logo',
+  });
+  await page.goto('/dashboards/dash_demo');
+  await expect(page.getByRole('status', { name: 'Changes saved' })).toBeVisible();
+
+  const image = page.locator('[data-widget-id="w_logo"]');
+  const imageBox = (await image.boundingBox())!;
+  const handle = (await image.locator('.react-resizable-handle-s').boundingBox())!;
+  const fromX = handle.x + handle.width / 2;
+  await page.mouse.move(fromX, handle.y + handle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(fromX, imageBox.y + 20, { steps: 12 });
+  await page.mouse.up();
+
+  await expect
+    .poll(() => state.dashboard.pages[0].widgets.find((widget) => widget.id === 'w_logo')?.layout)
+    .toMatchObject({ width: 4, height: 1 });
+});
+
 test('a text widget can be resized to a single cell', async ({ page }) => {
   const state = await mockYresonanceApi(page, { role: 'editor' });
   state.dashboard.pages[0].widgets.push({

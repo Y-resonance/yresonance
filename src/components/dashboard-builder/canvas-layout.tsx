@@ -283,8 +283,16 @@ export function BuilderCanvas({
       ...dashboard.widgets.map((widget) => {
         const { type } = widget.definition;
         const control = type === 'control' || type === 'dateControl';
-        // Text can shrink to a single cell for short labels; controls need room for their inputs.
-        const min = type === 'text' ? { w: 1, h: 1 } : control ? { w: 4, h: 1 } : { w: 2, h: 2 };
+        // Text can shrink to a single cell for short labels, images to a single row for logos
+        // and banners; controls need room for their inputs.
+        const min =
+          type === 'text'
+            ? { w: 1, h: 1 }
+            : type === 'image'
+              ? { w: 2, h: 1 }
+              : control
+                ? { w: 4, h: 1 }
+                : { w: 2, h: 2 };
         return {
           i: widget.id,
           x: widget.layout.x,
