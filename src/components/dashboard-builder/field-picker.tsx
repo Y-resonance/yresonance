@@ -12,6 +12,7 @@ import {
   ChartScatterIcon,
   SquareFunctionIcon,
   PlusIcon,
+  ChevronsUpDownIcon,
 } from 'lucide-react';
 import { type SourceField } from './shared';
 import { Tooltip, TooltipTrigger, TooltipContent } from '#/components/ui/tooltip';
@@ -192,6 +193,9 @@ export function FieldPicker({
               <span className={cn('truncate', appearance === 'assignment' && 'px-2')}>
                 {selected?.label ?? `Select ${label.toLocaleLowerCase()}`}
               </span>
+              {appearance === 'default' ? (
+                <ChevronsUpDownIcon className="shrink-0 text-muted-foreground" />
+              ) : null}
             </>
           )}
         </PopoverTrigger>
