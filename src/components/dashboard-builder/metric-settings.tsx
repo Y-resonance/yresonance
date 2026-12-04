@@ -19,11 +19,13 @@ import {
   SelectItem,
 } from '#/components/ui/select';
 import { Tooltip, TooltipTrigger, TooltipContent } from '#/components/ui/tooltip';
-import { CircleHelpIcon, Trash2Icon, PlusIcon } from 'lucide-react';
+import { CircleHelpIcon, Trash2Icon, PlusIcon, PaletteIcon } from 'lucide-react';
 import { Button } from '#/components/ui/button';
 import { NativeSelect, NativeSelectOption } from '#/components/ui/native-select';
 import { Input } from '#/components/ui/input';
 import { Switch } from '#/components/ui/switch';
+import { ToggleGroup, ToggleGroupItem } from '#/components/ui/toggle-group';
+import { cn } from '#/lib/utils';
 import { type QuerySettingsProps } from './shared';
 import {
   fieldChoices,
@@ -51,6 +53,8 @@ export function MetricSettings({
 }) {
   const [formulaOpen, setFormulaOpen] = useState(false);
   const [editedIndex, setEditedIndex] = useState<number>();
+  // One table metric at a time shows its formatting editor, so the list stays scannable.
+  const [formattingIndex, setFormattingIndex] = useState<number>();
   const choices = [
     ...fieldChoices(
       fields.filter((field) => field.role === 'metric'),
@@ -113,6 +117,8 @@ export function MetricSettings({
     return Promise.resolve(false);
   }
   function removeMetric(index: number) {
+    // Indexes shift after a removal, so an open editor would jump to another metric.
+    setFormattingIndex(undefined);
     const keep = (_: unknown, itemIndex: number) => itemIndex !== index;
     if (definition.type === 'combo')
       return commit({ ...definition, metrics: definition.metrics.filter(keep) });
@@ -256,6 +262,16 @@ export function MetricSettings({
                       onClick={() => onEditCalculatedField(value)}
                     />
                   ) : null}
+                  {definition.type === 'table' ? (
+                    <FormattingToggle
+                      index={index}
+                      metric={metric}
+                      open={formattingIndex === index}
+                      onToggle={() =>
+                        setFormattingIndex(formattingIndex === index ? undefined : index)
+                      }
+                    />
+                  ) : null}
                   {'metrics' in definition && definition.metrics.length > 1 ? (
                     <Button
                       variant="ghost"
@@ -281,7 +297,7 @@ export function MetricSettings({
                     }
                   />
                 ) : null}
-                {definition.type === 'table' ? (
+                {definition.type === 'table' && formattingIndex === index ? (
                   <ConditionalFormatSettings
                     metric={metric}
                     metricLabel={`metric ${index + 1}`}
@@ -366,6 +382,51 @@ function ComboMetricSettings({
 type ConditionalFormat = NonNullable<WidgetMetric['conditionalFormat']>;
 type ColorScale = NonNullable<WidgetMetric['colorScale']>;
 
+// Opens a table metric's formatting editor. Tinted while the metric has rules or a scale,
+// so formatted metrics stand out while every editor is closed.
+function FormattingToggle({
+  index,
+  metric,
+  open,
+  onToggle,
+}: {
+  index: number;
+  metric: WidgetMetric;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const formatted = Boolean(metric.conditionalFormat?.length || metric.colorScale);
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Conditional formatting for metric ${index + 1}`}
+            aria-expanded={open}
+            data-formatted={formatted || undefined}
+            className={cn(
+              formatted && 'bg-metric/10 text-metric hover:bg-metric/15 hover:text-metric',
+              open && 'ring-2 ring-metric/50',
+            )}
+            onClick={onToggle}
+          />
+        }
+      >
+        <PaletteIcon />
+      </TooltipTrigger>
+      <TooltipContent>Conditional formatting</TooltipContent>
+    </Tooltip>
+  );
+}
+
+const formattingStyles = [
+  { value: 'rules', label: 'Rules' },
+  { value: 'heatmap', label: 'Heatmap' },
+  { value: 'bar', label: 'Bar' },
+] as const;
+
 // A metric is formatted by threshold rules or by a scale over its values, never both.
 function ConditionalFormatSettings({
   metric,
@@ -385,38 +446,27 @@ function ConditionalFormatSettings({
   const setScale = (next: ColorScale) =>
     onChange({ ...metric, conditionalFormat: undefined, colorScale: next });
   return (
-    <div className="grid gap-2 pl-2">
-      <div className="flex items-center justify-between gap-2">
-        <FieldLabel>Conditional formatting</FieldLabel>
-        <div className="flex items-center gap-1">
-          <NativeSelect
-            size="sm"
-            aria-label={`Formatting style for ${metricLabel}`}
-            value={scale?.style ?? 'rules'}
-            onChange={(event) => {
-              const style = event.target.value;
-              void (style === 'heatmap' || style === 'bar'
-                ? setScale({ ...scale, style, color: scale?.color ?? 'positive' })
-                : onChange({ ...metric, colorScale: undefined }));
-            }}
-          >
-            <NativeSelectOption value="rules">Rules</NativeSelectOption>
-            <NativeSelectOption value="heatmap">Heatmap</NativeSelectOption>
-            <NativeSelectOption value="bar">Bar</NativeSelectOption>
-          </NativeSelect>
-          {scale ? null : (
-            <Button
-              variant="ghost"
-              size="xs"
-              onClick={() =>
-                void setRules([...rules, { comparator: 'gte', value: 0, color: 'positive' }])
-              }
-            >
-              <PlusIcon data-icon="inline-start" /> Add rule
-            </Button>
-          )}
-        </div>
-      </div>
+    <div className="mb-1 ml-1.5 grid gap-2 border-l-2 border-metric/40 pl-2.5">
+      <ToggleGroup
+        aria-label={`Formatting style for ${metricLabel}`}
+        variant="outline"
+        size="sm"
+        spacing={0}
+        value={[scale?.style ?? 'rules']}
+        onValueChange={([style]) => {
+          // Pressing the active style again sends no value; it stays selected.
+          if (!style) return;
+          void (style === 'heatmap' || style === 'bar'
+            ? setScale({ ...scale, style, color: scale?.color ?? 'positive' })
+            : onChange({ ...metric, colorScale: undefined }));
+        }}
+      >
+        {formattingStyles.map((style) => (
+          <ToggleGroupItem key={style.value} value={style.value}>
+            {style.label}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
       {scale ? (
         <div className="flex items-center gap-3">
           <NativeSelect
@@ -438,7 +488,11 @@ function ConditionalFormatSettings({
         </div>
       ) : null}
       {rules.map((rule, index) => (
-        <div key={index} className="grid grid-cols-[1fr_5rem_6rem_auto] items-center gap-1">
+        <div
+          key={index}
+          // Compact controls so a full rule fits the sidebar beside the editor's indent.
+          className="grid grid-cols-[5.5rem_minmax(0,1fr)_5.75rem_auto] items-center gap-1 [&_[data-slot=native-select-icon]]:right-1.5 [&_input]:px-2 [&_input]:text-xs [&_select]:pr-6 [&_select]:pl-2 [&_select]:text-xs"
+        >
           <NativeSelect
             aria-label={`Rule ${index + 1} comparator`}
             value={rule.comparator}
@@ -456,10 +510,10 @@ function ConditionalFormatSettings({
               );
             }}
           >
-            <NativeSelectOption value="gt">Greater than</NativeSelectOption>
-            <NativeSelectOption value="gte">At least</NativeSelectOption>
-            <NativeSelectOption value="lt">Less than</NativeSelectOption>
-            <NativeSelectOption value="lte">At most</NativeSelectOption>
+            <NativeSelectOption value="gt">&gt;</NativeSelectOption>
+            <NativeSelectOption value="gte">≥</NativeSelectOption>
+            <NativeSelectOption value="lt">&lt;</NativeSelectOption>
+            <NativeSelectOption value="lte">≤</NativeSelectOption>
             <NativeSelectOption value="between">Between</NativeSelectOption>
           </NativeSelect>
           <ThresholdInputs rule={rule} onChange={(next) => update(index, next)} />
@@ -485,6 +539,18 @@ function ConditionalFormatSettings({
           </Button>
         </div>
       ))}
+      {scale ? null : (
+        <Button
+          variant="ghost"
+          size="xs"
+          className="justify-self-start"
+          onClick={() =>
+            void setRules([...rules, { comparator: 'gte', value: 0, color: 'positive' }])
+          }
+        >
+          <PlusIcon data-icon="inline-start" /> Add rule
+        </Button>
+      )}
     </div>
   );
 }
