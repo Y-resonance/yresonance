@@ -16,6 +16,21 @@ export function patchFilterCondition(
   };
 }
 
+// The non-blank values a condition compares against. A condition that needs a value but has none
+// is incomplete: queries skip it until it has one, and the inspector says so.
+export function filterConditionValues(condition: FilterCondition) {
+  const values = Array.isArray(condition.value) ? condition.value : [condition.value];
+  return values.filter((value) => value != null && String(value).trim() !== '');
+}
+
+export function isIncompleteFilterCondition(condition: FilterCondition) {
+  return (
+    condition.operator !== 'isEmpty' &&
+    condition.operator !== 'isNotEmpty' &&
+    !filterConditionValues(condition).length
+  );
+}
+
 export function clearControlValue(state: ControlState, controlId: string): ControlState {
   return {
     ...state,
