@@ -246,6 +246,47 @@ test('a control widget can be resized to one row', async ({ page }) => {
     .toBe(1);
 });
 
+// A title takes the whole first row, so only untitled images (logos, banners) go down to one.
+test('an untitled image widget can be resized to one row, a titled one to two', async ({
+  page,
+}) => {
+  const state = await mockYresonanceApi(page, { role: 'editor' });
+  state.dashboard.pages[0].widgets.push(
+    {
+      id: 'w_logo',
+      layout: { x: 0, y: 7, width: 4, height: 3 },
+      definition: { type: 'image', fit: 'contain' },
+      definitionHash: 'hash_logo',
+    },
+    {
+      id: 'w_titled',
+      layout: { x: 4, y: 7, width: 4, height: 3 },
+      definition: { type: 'image', fit: 'contain', title: 'Partner' },
+      definitionHash: 'hash_titled',
+    },
+  );
+  await page.goto('/dashboards/dash_demo');
+  await expect(page.getByRole('status', { name: 'Changes saved' })).toBeVisible();
+
+  const height = (id: string) =>
+    state.dashboard.pages[0].widgets.find((widget) => widget.id === id)?.layout.height;
+  for (const [id, expected] of [
+    ['w_logo', 1],
+    ['w_titled', 2],
+  ] as const) {
+    const image = page.locator(`[data-widget-id="${id}"]`);
+    const imageBox = (await image.boundingBox())!;
+    const handle = (await image.locator('.react-resizable-handle-s').boundingBox())!;
+    // Grab near the left end: the canvas row control sits under the middle of the bottom edge.
+    const fromX = handle.x + 24;
+    await page.mouse.move(fromX, handle.y + handle.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(fromX, imageBox.y + 20, { steps: 12 });
+    await page.mouse.up();
+    await expect.poll(() => height(id)).toBe(expected);
+  }
+});
+
 test('a text widget can be resized to a single cell', async ({ page }) => {
   const state = await mockYresonanceApi(page, { role: 'editor' });
   state.dashboard.pages[0].widgets.push({
