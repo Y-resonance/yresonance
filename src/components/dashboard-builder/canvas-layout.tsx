@@ -281,14 +281,16 @@ export function BuilderCanvas({
   const layout = useMemo<Layout>(
     () => [
       ...dashboard.widgets.map((widget) => {
-        const { type } = widget.definition;
+        const { definition } = widget;
+        const { type } = definition;
         const control = type === 'control' || type === 'dateControl';
-        // Text can shrink to a single cell for short labels, images to a single row for logos
-        // and banners; controls need room for their inputs.
+        // Text can shrink to a single cell for short labels, untitled images to a single row for
+        // logos and banners (a title would leave no room for the image); controls need room for
+        // their inputs.
         const min =
           type === 'text'
             ? { w: 1, h: 1 }
-            : type === 'image'
+            : definition.type === 'image' && !definition.title
               ? { w: 2, h: 1 }
               : control
                 ? { w: 4, h: 1 }
