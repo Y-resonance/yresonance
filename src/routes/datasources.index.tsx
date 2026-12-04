@@ -111,7 +111,9 @@ function DatasourcesContent() {
             <div>
               <h1 className="text-3xl font-semibold tracking-tight">Datasources</h1>
               <p className="mt-1 text-sm text-muted-foreground">
-                Every dataset registered in this workspace. Open one to manage its fields.
+                {search
+                  ? `${table.getRowModel().rows.length} of ${entries.length} datasources`
+                  : 'Every dataset registered in this workspace. Open one to manage its fields.'}
               </p>
             </div>
             <Link to="/datasources/new" className={buttonVariants()}>

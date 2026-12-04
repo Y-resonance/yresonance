@@ -7,6 +7,12 @@ import { AppShell } from './app-shell';
 vi.mock('./global-search', () => ({ GlobalSearch: () => null }));
 vi.mock('./dashboard-payload', () => ({ useDashboardPayload: () => ({ data: undefined }) }));
 
+// The sidebar counts come from the bootstrap read; undefined while it loads.
+const bootstrap = vi.hoisted(() => ({
+  data: undefined as { dashboards: unknown[]; dataSources: unknown[] } | undefined,
+}));
+vi.mock('#/api/query', () => ({ useApiQuery: () => ({ data: bootstrap.data }) }));
+
 const auth = vi.hoisted(() => ({
   isSignedIn: true,
   signUp: 'public' as 'public' | 'waitlist' | 'none',
@@ -48,10 +54,27 @@ const linkTo = (markup: string, href: string) => {
   return markup.slice(markup.lastIndexOf('<a', start), markup.indexOf('>', start));
 };
 
+// The count badge that follows the navigation link to `href`.
+const countAfter = (markup: string, href: string) => {
+  const start = markup.indexOf(`href="${href}"`, markup.indexOf('data-sidebar="menu"'));
+  const item = markup.slice(start, markup.indexOf('</li>', start));
+  return /data-sidebar="menu-badge"[^>]*>([^<]*)</.exec(item)?.[1];
+};
+
 describe('signed-in application shell', () => {
   beforeEach(() => {
     auth.isSignedIn = true;
     router.pathname = '/';
+    bootstrap.data = undefined;
+  });
+
+  it('counts the dashboards and datasources each section lists once they load', () => {
+    expect(countAfter(render(), '/')).toBeUndefined();
+    bootstrap.data = { dashboards: [{}, {}, {}], dataSources: [{}] };
+    const markup = render();
+
+    expect(countAfter(markup, '/')).toBe('3');
+    expect(countAfter(markup, '/datasources')).toBe('1');
   });
 
   it('offers dashboards and datasources in the sidebar, and no metrics', () => {

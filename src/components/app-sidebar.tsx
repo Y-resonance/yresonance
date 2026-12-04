@@ -1,5 +1,6 @@
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { DatabaseIcon, LayoutDashboardIcon, Settings2Icon, PlusIcon } from 'lucide-react';
+import { useApiQuery } from '#/api/query';
 import {
   PageActionItems,
   PageEditorDialog,
@@ -20,6 +21,7 @@ import {
   SidebarHeader,
   SidebarMenu,
   SidebarMenuAction,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
@@ -27,6 +29,7 @@ import {
 } from '#/components/ui/sidebar';
 import { activeDashboardPage } from '#/domain/dashboard-pages';
 import { appName } from '#/lib/app-name';
+import { useAuth } from '#/platform/index.ui';
 
 // Dashboards live at the root, so it is only active there and on dashboard routes.
 // Datasources stays active on its detail routes, such as /datasources/:datasourceId.
@@ -35,12 +38,14 @@ const navigation = [
     to: '/',
     label: 'Dashboards',
     icon: LayoutDashboardIcon,
+    count: 'dashboards',
     isActive: (pathname: string) => pathname === '/' || pathname.startsWith('/dashboards/'),
   },
   {
     to: '/datasources',
     label: 'Datasources',
     icon: DatabaseIcon,
+    count: 'dataSources',
     isActive: (pathname: string) =>
       pathname === '/datasources' || pathname.startsWith('/datasources/'),
   },
@@ -50,9 +55,11 @@ const navigation = [
  * Navigation of the signed-in app. Collapses to an icon rail on desktop (top bar button,
  * Ctrl/Cmd+B or the rail edge) and opens as a sheet on mobile. Search, theme and account stay
  * in the top bar. While a dashboard is open its pages are listed below the two sections.
+ * Each section shows how many items it lists, in the tooltip when collapsed.
  */
 export function AppSidebar() {
   const pathname = useLocation({ select: (location) => location.pathname });
+  const counts = useNavigationCounts(pathname);
   const { isMobile, setOpenMobile } = useSidebar();
   const closeMobile = () => {
     if (isMobile) setOpenMobile(false);
@@ -76,18 +83,24 @@ export function AppSidebar() {
       <SidebarContent>
         <SidebarGroup>
           <SidebarMenu>
-            {navigation.map((item) => (
-              <SidebarMenuItem key={item.to}>
-                <SidebarMenuButton
-                  isActive={item.isActive(pathname)}
-                  tooltip={item.label}
-                  render={<Link to={item.to} onClick={closeMobile} />}
-                >
-                  <item.icon />
-                  <span>{item.label}</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            ))}
+            {navigation.map((item) => {
+              const count = counts?.[item.count].length;
+              return (
+                <SidebarMenuItem key={item.to}>
+                  <SidebarMenuButton
+                    isActive={item.isActive(pathname)}
+                    tooltip={count === undefined ? item.label : `${item.label} · ${count}`}
+                    render={<Link to={item.to} onClick={closeMobile} />}
+                  >
+                    <item.icon />
+                    <span>{item.label}</span>
+                  </SidebarMenuButton>
+                  {count === undefined ? null : (
+                    <SidebarMenuBadge className="text-muted-foreground">{count}</SidebarMenuBadge>
+                  )}
+                </SidebarMenuItem>
+              );
+            })}
           </SidebarMenu>
         </SidebarGroup>
         <DashboardPagesNav onNavigate={closeMobile} />
@@ -95,6 +108,21 @@ export function AppSidebar() {
       <SidebarRail />
     </Sidebar>
   );
+}
+
+/**
+ * The dashboards the user can open and the workspace's datasources, from the same bootstrap read
+ * the list pages use. Builder saves refetch every active read, so dashboard routes only show what
+ * is already cached instead of reloading both lists after each edit. Before a workspace is chosen
+ * there is nothing to count.
+ */
+function useNavigationCounts(pathname: string) {
+  const { orgId } = useAuth();
+  const { data } = useApiQuery<{ dashboards: unknown[]; dataSources: unknown[] }>(
+    { action: 'bootstrap' },
+    { enabled: Boolean(orgId) && !pathname.startsWith('/dashboards/') },
+  );
+  return data;
 }
 
 /**
