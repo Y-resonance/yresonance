@@ -58,8 +58,8 @@ function provisioningFailure(action: string, database: string, operation: string
 type CloudflareApi = (path: string, method?: string, body?: unknown) => Promise<unknown>;
 const runtimeRole = 'yresonance_preview_runtime';
 // Hyperdrive reaches the branch through PlanetScale's local PgBouncer (same credentials, included
-// in the cluster price). PgBouncer holds Postgres connections only while a transaction runs, so idle
-// previews no longer reserve part of the branch's 25 connections.
+// in the cluster price). Its `max_user_connections` setting caps what the shared runtime role opens
+// on Postgres below the branch's 25 connections; busy previews queue there instead of failing.
 const pgbouncerPort = 6432;
 // PgBouncer accepts 100 client connections by default. Ten previews plus the shared preview at
 // five Hyperdrive connections each stay well below that.

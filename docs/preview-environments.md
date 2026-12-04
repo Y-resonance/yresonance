@@ -37,8 +37,10 @@ creates `yresonance_preview_<branch-hash>`, applies the baseline and grants the 
 `NOCREATEDB NOCREATEROLE`. The role has no schema-create grants and never receives the
 provisioning credentials. Each Hyperdrive config disables query caching, limits origin
 connections to five and connects to the branch's local PgBouncer on port 6432, which is included
-in the cluster price. PgBouncer holds one of the branch's 25 Postgres connections only while a
-transaction runs. Previews created before this switch move to PgBouncer on their next build.
+in the cluster price. Each preview database gets its own PgBouncer pool, so the PgBouncer
+`max_user_connections` setting caps the shared runtime role's total below the branch's 25 Postgres
+connections; extra work queues in PgBouncer instead of failing. Previews created before this
+switch move to PgBouncer on their next build.
 Cleanup deletes Hyperdrive first, then uses `DROP DATABASE ... WITH (FORCE)`.
 Provisioning takes an advisory lock and tolerates partial retries. It refuses an eleventh branch
 preview, keeping all previews within PgBouncer's 100 client connections, and reports the separate
@@ -51,6 +53,10 @@ cleanup secret: set `sslmode=verify-full` and remove libpq’s `sslrootcert=syst
 Worker variable. Do not print database error details, which may contain credentials.
 
 Before the first build, configure:
+
+- PlanetScale PgBouncer on the `preview` branch: `max_user_connections` = 15. This leaves room
+  for provisioning, migrations and PlanetScale's reserved connections. Without it, ten active
+  previews can open up to 50 Postgres connections and fail with SQLSTATE 53300.
 
 - Workers Builds preview variables: `POSTGRES_PREVIEW_URL` with the direct provisioning role
   connection on the preview branch (PlanetScale `postgres` permission), and

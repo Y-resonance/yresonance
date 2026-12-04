@@ -90,10 +90,10 @@ explain. Update it when a decision changes, not when an implementation detail do
   `updated_at` values enforce optimistic concurrency.
 - Previews share one PlanetScale branch, with one database per preview and a shared restricted
   runtime role. Cross-preview database access is accepted for synthetic data. Provisioning uses
-  separate admin credentials. Hyperdrive connects through PlanetScale's local PgBouncer, which
-  uses Postgres connections only while a transaction runs, so idle previews do not reserve the
-  branch's 25 connections. The cap is ten branch previews plus the shared preview, at five
-  Hyperdrive connections each, within PgBouncer's 100 client connections.
+  separate admin credentials. Hyperdrive connects through PlanetScale's local PgBouncer, whose
+  `max_user_connections` caps the runtime role at 15 of the branch's 25 Postgres connections;
+  busy previews queue instead of failing. The cap is ten branch previews plus the shared preview,
+  at five Hyperdrive connections each, within PgBouncer's 100 client connections.
 - Production cutover uses downtime and a prior maintenance-switch release. Rollback is permitted
   only before reopening; afterwards we fix forward. Retain D1 and its offline export for one week
   for manual recovery. See [the cutover runbook](postgres-cutover.md).
