@@ -6,6 +6,7 @@ const desktopOnly = [
   '**/builder-keyboard.spec.ts',
   '**/builder-selection.spec.ts',
   '**/builder-formula.spec.ts',
+  '**/builder-formatting.spec.ts',
   '**/builder-collaboration.spec.ts',
 ];
 const mobileOnly = '**/builder-rows-mobile.spec.ts';
