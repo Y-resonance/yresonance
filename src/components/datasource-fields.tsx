@@ -187,17 +187,25 @@ export function DatasourceFieldTable({
 /**
  * Open state for `DatasourceFieldDialog`. The session counter remounts the dialog per
  * opening without swapping its contents while the close animation is still running.
+ * `onOpenChange` only acts on its own session, so a save that finishes after its editor
+ * was dismissed cannot close the editor opened after it.
  */
 export function useFieldDialog() {
-  const [state, setState] = useState<{ session: number; field?: DatasourceFieldRow }>({
-    session: 0,
-  });
-  const [open, setOpen] = useState(false);
+  const [state, setState] = useState<{
+    session: number;
+    open: boolean;
+    field?: DatasourceFieldRow;
+  }>({ session: 0, open: false });
   const edit = useCallback((field?: DatasourceFieldRow) => {
-    setState((current) => ({ session: current.session + 1, field }));
-    setOpen(true);
+    setState((current) => ({ session: current.session + 1, open: true, field }));
   }, []);
-  return { ...state, open, setOpen, edit };
+  const { session } = state;
+  const onOpenChange = useCallback(
+    (open: boolean) =>
+      setState((current) => (current.session === session ? { ...current, open } : current)),
+    [session],
+  );
+  return { ...state, onOpenChange, edit };
 }
 
 /**
@@ -223,7 +231,7 @@ export function DatasourceFieldDialog({
       dashboardId={dashboardId}
       field={dialog.field}
       open={dialog.open}
-      onOpenChange={dialog.setOpen}
+      onOpenChange={dialog.onOpenChange}
       onSaved={onSaved}
     />
   ) : (
@@ -233,7 +241,7 @@ export function DatasourceFieldDialog({
       dashboardId={dashboardId}
       field={dialog.field}
       open={dialog.open}
-      onOpenChange={dialog.setOpen}
+      onOpenChange={dialog.onOpenChange}
       onSaved={onSaved}
     />
   );
