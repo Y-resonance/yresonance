@@ -1166,12 +1166,11 @@ export function Result({
             </Table>
           </div>
         ) : null}
-        {definition.resultLimit.mode === 'pagination' ? (
+        {/* Hidden while every row fits on one page. A page number rather than a row range,
+            because subtotal and grand total rows take page slots and would skew the count. */}
+        {definition.resultLimit.mode === 'pagination' && (page > 0 || hasMore) ? (
           <div className="flex items-center justify-between text-sm">
-            <span>
-              {rows.length ? page * definition.resultLimit.amount + 1 : 0}–
-              {rows.length ? page * definition.resultLimit.amount + rows.length : 0}
-            </span>
+            <span>Page {page + 1}</span>
             <div className="flex gap-2">
               <Button
                 size="sm"

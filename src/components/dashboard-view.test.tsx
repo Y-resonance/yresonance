@@ -223,7 +223,32 @@ describe('widget result rendering', () => {
     expect(comboChartAxes([{ ...spend, axis: 'right' }], columns)).toHaveLength(1);
   });
 
-  it('renders table summary, comparison label, and empty range', () => {
+  it('shows table paging only once rows spill onto another page', () => {
+    const definition: QueryDefinition = {
+      ...base,
+      type: 'table',
+      dimensions: [{ fieldId: 'month' }],
+      metrics: [metric],
+      resultLimit: { mode: 'pagination', amount: 1 },
+    };
+    const renderPage = (page: number, hasMore: boolean) =>
+      renderToStaticMarkup(
+        <Result
+          definition={definition}
+          rows={[{ dimension_1: 'Jan', metric_1: 10 }]}
+          columns={columnsFor(definition)}
+          page={page}
+          hasMore={hasMore}
+          setPage={() => {}}
+        />,
+      );
+
+    expect(renderPage(0, false)).not.toContain('Next');
+    expect(renderPage(0, true)).toContain('Page 1');
+    expect(renderPage(2, false)).toContain('Page 3');
+  });
+
+  it('renders table summary and comparison label', () => {
     const definition: QueryDefinition = {
       ...base,
       type: 'table',
@@ -241,8 +266,6 @@ describe('widget result rendering', () => {
     );
     expect(markup).toContain('Summary');
     expect(markup).toContain('Previous year');
-    expect(markup).toContain('1–1');
-    expect(render(definition, [])).toContain('0–0');
   });
 
   it('renders grouped totals and the first matching threshold color', () => {
