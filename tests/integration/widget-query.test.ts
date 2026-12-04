@@ -548,16 +548,23 @@ describe('query engine failures', () => {
     const workspace = await signInToNewWorkspace();
     const source = await seedDataSource(workspace);
     const dashboard = await createDashboard();
-    // Saving stays possible, so switching a text filter to a number field is not blocked.
-    const widget = await addWidget(dashboard.id, {
-      type: 'scorecard',
+    const definition = {
+      type: 'scorecard' as const,
       title: 'Revenue',
       dataSourceId: source.id,
       dateRangeFieldId: source.fieldIds.day,
       metric: {
-        source: { kind: 'field', fieldId: source.fieldIds.revenue, aggregation: 'sum' },
-        dataType: 'currency',
+        source: {
+          kind: 'field' as const,
+          fieldId: source.fieldIds.revenue,
+          aggregation: 'sum' as const,
+        },
+        dataType: 'currency' as const,
       },
+    };
+    // Saving stays possible, so switching a text filter to a number field is not blocked.
+    const widget = await addWidget(dashboard.id, {
+      ...definition,
       filter: {
         connector: 'and',
         conditions: [{ fieldId: source.fieldIds.revenue, operator: 'greaterThan', value: '1,5' }],
@@ -570,6 +577,22 @@ describe('query engine failures', () => {
     );
     expect(error.message).toBe('Filter 1 (Revenue) needs a number, not "1,5".');
     expect(queryEngine.queryCalls).toHaveLength(0);
+
+    // isEmpty ignores the value it no longer shows, so the leftover text cannot block it.
+    await callService({
+      action: 'updateWidget',
+      dashboardId: dashboard.id,
+      widgetId: widget.id,
+      definition: {
+        ...definition,
+        filter: {
+          connector: 'and',
+          conditions: [{ fieldId: source.fieldIds.revenue, operator: 'isEmpty', value: '1,5' }],
+        },
+      },
+    });
+    await callService({ action: 'queryWidget', dashboardId: dashboard.id, widgetId: widget.id });
+    expect(queryEngine.queryCalls).toHaveLength(1);
   });
 
   test('an engine outage reports an upstream failure without the transport detail', async () => {

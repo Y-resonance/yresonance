@@ -799,6 +799,7 @@ async function resolveControls(
 
 // Number fields are compared as numbers, so text such as "abc" or "1,5" would fail inside the
 // datasource with messages like "Bad int64 value". This names the filter and the value instead.
+// Only plain decimals pass: ClickHouse and BigQuery reject "1e3", "0x10" or " 2" for numbers.
 function assertNumericFilterValues(
   definition: WidgetDefinition,
   fields: Array<Pick<FieldRecord, 'id' | 'label' | 'semanticType'>>,
@@ -809,7 +810,7 @@ function assertNumericFilterValues(
     const field = fields.find((item) => item.id === condition.fieldId);
     if (!field || formulaTypeForSemanticType(field.semanticType) !== 'number') continue;
     const invalid = filterConditionValues(condition).find(
-      (value) => !Number.isFinite(Number(value)),
+      (value) => !/^-?\d+(?:\.\d+)?$/u.test(String(value)),
     );
     if (invalid !== undefined)
       throw new ApiError(
