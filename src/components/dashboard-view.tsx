@@ -405,11 +405,12 @@ function ImageWidget({
           <CardTitle>{title}</CardTitle>
         </CardHeader>
       ) : null}
-      <CardContent className={cn('flex min-h-0 flex-1', !title && 'pt-(--card-spacing)')}>
+      <CardContent className="flex min-h-0 flex-1">
         {!assetId ? (
-          <div className="flex size-full flex-col items-center justify-center gap-1.5 rounded-md bg-muted text-sm text-muted-foreground">
-            <ImageIcon aria-hidden className="size-5" />
-            Choose an image
+          // Icon beside the label so the placeholder still fits a one-row image.
+          <div className="flex size-full min-w-0 items-center justify-center gap-1.5 rounded-md bg-muted px-2 text-sm text-muted-foreground">
+            <ImageIcon aria-hidden className="size-5 shrink-0" />
+            <span className="truncate">Choose an image</span>
           </div>
         ) : builder && !assets.has(assetId) ? (
           // The asset route refuses an image until the saved dashboard shows it, and getDashboard
@@ -1165,12 +1166,11 @@ export function Result({
             </Table>
           </div>
         ) : null}
-        {definition.resultLimit.mode === 'pagination' ? (
+        {/* Hidden while every row fits on one page. A page number rather than a row range,
+            because subtotal and grand total rows take page slots and would skew the count. */}
+        {definition.resultLimit.mode === 'pagination' && (page > 0 || hasMore) ? (
           <div className="flex items-center justify-between text-sm">
-            <span>
-              {rows.length ? page * definition.resultLimit.amount + 1 : 0}–
-              {rows.length ? page * definition.resultLimit.amount + rows.length : 0}
-            </span>
+            <span>Page {page + 1}</span>
             <div className="flex gap-2">
               <Button
                 size="sm"
