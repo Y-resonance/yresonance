@@ -66,8 +66,10 @@ export const Route = createFileRoute('/dashboards/$dashboardId')({
 });
 
 function DashboardPage() {
+  const { dashboardId } = Route.useParams();
+  const { data } = useDashboardPayload(dashboardId);
   return (
-    <AppShell requireWorkspace>
+    <AppShell requireWorkspace title={data?.dashboard.name}>
       <DashboardContent />
     </AppShell>
   );
@@ -201,82 +203,80 @@ function DashboardContent() {
           )
         ) : (
           <div className="flex flex-col gap-5">
-            <header className="flex flex-wrap items-start justify-between gap-4">
-              <h1 className="text-3xl font-semibold tracking-tight">{payload.dashboard.name}</h1>
-              {/* The editor controls stay put in both modes so the switch never moves under the
-                cursor, even though a real viewer sees neither of them. */}
-              <div className="flex max-w-full flex-wrap items-start gap-3 sm:items-center">
-                <DataAvailability
-                  dashboardId={dashboardId}
-                  pageId={activePage?.id}
-                  version={payload.dashboard.updatedAt}
-                />
-                <DashboardRefreshButton />
-                {canEdit ? (
-                  <div className="flex min-w-0 flex-wrap items-center gap-3">
-                    <PresentEditors editors={presence.editors} />
-                    {editing && webMcpAvailable ? (
-                      <Label className="text-muted-foreground" htmlFor="agent-mode">
-                        Agent mode
-                        <Switch
-                          id="agent-mode"
-                          checked={agentMode.enabled}
-                          onCheckedChange={(checked) => setAgentMode(selectAgentMode(checked))}
-                        />
-                      </Label>
-                    ) : null}
-                    <Label className="text-muted-foreground" htmlFor="viewer-mode">
-                      Viewer mode
+            {/* The dashboard name sits in the app header. The editor controls stay put in both
+              modes so the switch never moves under the cursor, even though a real viewer sees
+              neither of them. */}
+            <div className="flex max-w-full flex-wrap items-start gap-3 sm:items-center">
+              <DataAvailability
+                dashboardId={dashboardId}
+                pageId={activePage?.id}
+                version={payload.dashboard.updatedAt}
+              />
+              <DashboardRefreshButton />
+              {canEdit ? (
+                <div className="flex min-w-0 flex-wrap items-center gap-3">
+                  <PresentEditors editors={presence.editors} />
+                  {editing && webMcpAvailable ? (
+                    <Label className="text-muted-foreground" htmlFor="agent-mode">
+                      Agent mode
                       <Switch
-                        id="viewer-mode"
-                        checked={previewingAsViewer}
-                        onCheckedChange={(checked) =>
-                          void navigate({
-                            search: (current) => ({
-                              ...current,
-                              preview: checked ? ('viewer' as const) : undefined,
-                            }),
-                          })
-                        }
+                        id="agent-mode"
+                        checked={agentMode.enabled}
+                        onCheckedChange={(checked) => setAgentMode(selectAgentMode(checked))}
                       />
                     </Label>
-                    <SaveStatusIndicator status={saveStatus} />
-                    <DuplicateDashboard
-                      dashboard={{
-                        id: dashboardId,
-                        name: payload.dashboard.name,
-                        dataSourceIds: [
-                          ...new Set(
-                            dashboardWidgets(payload.dashboard).flatMap((widget) =>
-                              'dataSourceId' in widget.definition
-                                ? [widget.definition.dataSourceId]
-                                : [],
-                            ),
+                  ) : null}
+                  <Label className="text-muted-foreground" htmlFor="viewer-mode">
+                    Viewer mode
+                    <Switch
+                      id="viewer-mode"
+                      checked={previewingAsViewer}
+                      onCheckedChange={(checked) =>
+                        void navigate({
+                          search: (current) => ({
+                            ...current,
+                            preview: checked ? ('viewer' as const) : undefined,
+                          }),
+                        })
+                      }
+                    />
+                  </Label>
+                  <SaveStatusIndicator status={saveStatus} />
+                  <DuplicateDashboard
+                    dashboard={{
+                      id: dashboardId,
+                      name: payload.dashboard.name,
+                      dataSourceIds: [
+                        ...new Set(
+                          dashboardWidgets(payload.dashboard).flatMap((widget) =>
+                            'dataSourceId' in widget.definition
+                              ? [widget.definition.dataSourceId]
+                              : [],
                           ),
-                        ],
-                      }}
-                      dataSources={payload.dataSources}
-                      disabled={saveStatus !== 'saved'}
-                    />
-                    <DashboardSharing
-                      dashboardId={dashboardId}
-                      sharing={payload.sharing ?? { links: [], grants: [] }}
-                      refresh={refreshSharing}
-                    />
-                    <Link
-                      className={cn(buttonVariants({ variant: 'outline', size: 'icon' }))}
-                      aria-label="Settings"
-                      title="Settings"
-                      to="/dashboards/$dashboardId/settings"
-                      params={{ dashboardId }}
-                      search={{ page: search.page }}
-                    >
-                      <SettingsIcon />
-                    </Link>
-                  </div>
-                ) : null}
-              </div>
-            </header>
+                        ),
+                      ],
+                    }}
+                    dataSources={payload.dataSources}
+                    disabled={saveStatus !== 'saved'}
+                  />
+                  <DashboardSharing
+                    dashboardId={dashboardId}
+                    sharing={payload.sharing ?? { links: [], grants: [] }}
+                    refresh={refreshSharing}
+                  />
+                  <Link
+                    className={cn(buttonVariants({ variant: 'outline', size: 'icon' }))}
+                    aria-label="Settings"
+                    title="Settings"
+                    to="/dashboards/$dashboardId/settings"
+                    params={{ dashboardId }}
+                    search={{ page: search.page }}
+                  >
+                    <SettingsIcon />
+                  </Link>
+                </div>
+              ) : null}
+            </div>
             {activePage ? null : (
               <p className="text-sm text-muted-foreground">No published pages.</p>
             )}
