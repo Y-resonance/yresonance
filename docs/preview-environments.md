@@ -35,10 +35,14 @@ creates `yresonance_preview_<branch-hash>`, applies the baseline and grants the 
 `yresonance_preview_runtime` role table and sequence access (`serial` columns need sequence
 `USAGE` to insert). It creates that login if missing with
 `NOCREATEDB NOCREATEROLE`. The role has no schema-create grants and never receives the
-provisioning credentials. Each Hyperdrive config disables query caching and limits origin
-connections to five. Cleanup deletes Hyperdrive first, then uses `DROP DATABASE ... WITH (FORCE)`.
-Provisioning takes an advisory lock and tolerates partial retries. It refuses a fourth branch
-preview on the initial 25-connection budget and reports the separate 25-Hyperdrive account cap.
+provisioning credentials. Each Hyperdrive config disables query caching, limits origin
+connections to five and connects to the branch's local PgBouncer on port 6432, which is included
+in the cluster price. PgBouncer holds one of the branch's 25 Postgres connections only while a
+transaction runs. Previews created before this switch move to PgBouncer on their next build.
+Cleanup deletes Hyperdrive first, then uses `DROP DATABASE ... WITH (FORCE)`.
+Provisioning takes an advisory lock and tolerates partial retries. It refuses an eleventh branch
+preview, keeping all previews within PgBouncer's 100 client connections, and reports the separate
+25-Hyperdrive account cap. Migrations and provisioning use the direct admin connection.
 Legacy D1 cleanup remains until the one-week retention window has passed.
 
 Use a node-postgres-compatible `POSTGRES_PREVIEW_URL` in both Workers Builds and the GitHub
@@ -59,15 +63,15 @@ Before the first build, configure:
   variable or a build token that already has Hyperdrive access.
 - Shared preview: provision `yresonance_preview_shared`, migrate with
   `POSTGRES_PREVIEW_SHARED_URL`, grant the same runtime role table and sequence access (the
-  grants in `cloud/scripts/postgres-preview.ts`), and create its own
-  Hyperdrive with caching disabled and five origin connections. Its ID is recorded in
+  grants in `cloud/scripts/postgres-preview.ts`), and create its own Hyperdrive with caching
+  disabled, five origin connections and port 6432 (PgBouncer). Its ID is recorded in
   `cloud/wrangler.jsonc` under `env.preview`; update that binding when recreating it.
 
 Runtime-password rotation requires changing the Postgres role and every preview Hyperdrive
 credential together. The helper does not reset an existing role's password on every build.
 After the shared preview is running, measure idle `pg_stat_activity` and query durations including
-`yresonance.query_read_budget` events. Raise the preview cap only after measuring idle pool use
-or increasing the branch connection budget. Shared-preview copy rehearsal, query latency and
+`yresonance.query_read_budget` events. Raise the preview cap only together with PgBouncer's
+client connection limit. Shared-preview copy rehearsal, query latency and
 cross-branch isolation verification remain mandatory before production cutover.
 
 ## Preview build configuration
@@ -76,7 +80,7 @@ Configure Cloudflare Workers Builds with `bun run build:branch-preview` as the p
 command and `bun run deploy:branch-preview` as the deploy command. Preparation requires
 `WORKERS_CI_BRANCH` from Cloudflare and rejects `main` or detached `HEAD`; plain `wrangler preview`
 against the checked-in template does not provision isolated storage. Both commands skip
-`renovate/*` branches, which would otherwise fill the three Postgres preview slots; GitHub Actions
+`renovate/*` branches, which would otherwise fill the Postgres preview slots; GitHub Actions
 still checks dependency updates.
 
 Use the Clerk development publishable key as `VITE_CLERK_PUBLISHABLE_KEY` in the preview build

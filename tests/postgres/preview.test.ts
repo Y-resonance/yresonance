@@ -16,7 +16,7 @@ const configurations: Array<{
   id: string;
   name: string;
   caching: { disabled: boolean };
-  origin: { user: string; database: string; password: string };
+  origin: { user: string; database: string; password: string; port: number };
   origin_connection_limit: number;
 }> = [];
 const api = async (path: string, method = 'GET', body?: unknown) => {
@@ -30,6 +30,11 @@ const api = async (path: string, method = 'GET', body?: unknown) => {
       id: crypto.randomUUID(),
     };
     configurations.push(config);
+    return config;
+  }
+  if (method === 'PATCH') {
+    const config = configurations.find((config) => path.endsWith(config.id))!;
+    Object.assign(config, body);
     return config;
   }
   const index = configurations.findIndex((config) => path.endsWith(config.id));
@@ -62,7 +67,7 @@ test('prepare retries preserve rows and cleanup forcibly closes pooled connectio
   expect(config).toMatchObject({
     caching: { disabled: true },
     origin_connection_limit: 5,
-    origin: { user: 'yresonance_preview_runtime', password: 'preview-test-only' },
+    origin: { user: 'yresonance_preview_runtime', password: 'preview-test-only', port: 6432 },
   });
   const runtimeUrl = new URL(url);
   runtimeUrl.pathname = `/${previewClickhouseDatabase(branch)}`;
@@ -88,8 +93,11 @@ test('prepare retries preserve rows and cleanup forcibly closes pooled connectio
         name: `unrelated-${index}`,
       })),
     );
+    // A preview created before the PgBouncer switch still points at Postgres directly.
+    config.origin.port = 5432;
     await managePreviewPostgres('prepare', branch, api);
     expect(configurations).toHaveLength(21);
+    expect(config.origin).toMatchObject({ port: 6432, password: 'preview-test-only' });
     expect((await client.query('SELECT id FROM workspaces')).rows).toEqual([{ id: 'retry' }]);
     await managePreviewPostgres('cleanup', branch, async (...args) => {
       expect((await client.query('SELECT 1')).rowCount).toBe(1);
@@ -103,14 +111,22 @@ test('prepare retries preserve rows and cleanup forcibly closes pooled connectio
   }
 });
 
-test('a fourth branch preview is refused before a database or Hyperdrive is created', async () => {
+test('an eleventh branch preview is refused before a database or Hyperdrive is created', async () => {
   process.env.POSTGRES_PREVIEW_URL = url;
   process.env.POSTGRES_PREVIEW_RUNTIME_PASSWORD = 'preview-test-only';
   await prepare();
-  await prepare();
-  await prepare();
-  await expect(prepare()).rejects.toThrow('25-connection PlanetScale branch');
-  expect(configurations).toHaveLength(3);
+  // Empty databases occupy the remaining slots without running migrations nine more times.
+  const placeholders = Array.from({ length: 9 }, (_, index) => `yresonance_preview_slot_${index}`);
+  const admin = new Client({ connectionString: url });
+  await admin.connect();
+  try {
+    for (const name of placeholders) await admin.query(`CREATE DATABASE "${name}"`);
+    await expect(prepare()).rejects.toThrow('10 branch previews');
+    expect(configurations).toHaveLength(1);
+  } finally {
+    for (const name of placeholders) await admin.query(`DROP DATABASE IF EXISTS "${name}"`);
+    await admin.end();
+  }
 });
 
 test.each([

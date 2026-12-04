@@ -57,11 +57,19 @@ function provisioningFailure(action: string, database: string, operation: string
 
 type CloudflareApi = (path: string, method?: string, body?: unknown) => Promise<unknown>;
 const runtimeRole = 'yresonance_preview_runtime';
+// Hyperdrive reaches the branch through PlanetScale's local PgBouncer (same credentials, included
+// in the cluster price). PgBouncer holds Postgres connections only while a transaction runs, so idle
+// previews no longer reserve part of the branch's 25 connections.
+const pgbouncerPort = 6432;
+// PgBouncer accepts 100 client connections by default. Ten previews plus the shared preview at
+// five Hyperdrive connections each stay well below that.
+const branchPreviewLimit = 10;
 const configurationsSchema = z.array(
   z.object({
     id: z.string(),
     name: z.string(),
     caching: z.object({ disabled: z.boolean() }).optional(),
+    origin: z.object({ port: z.number().optional() }).optional(),
   }),
 );
 
@@ -136,10 +144,11 @@ export async function managePreviewPostgres(
     const exists = databases.rows.some((row) => row.datname === database);
     if (
       !exists &&
-      databases.rows.filter((row) => row.datname !== 'yresonance_preview_shared').length >= 3
+      databases.rows.filter((row) => row.datname !== 'yresonance_preview_shared').length >=
+        branchPreviewLimit
     )
       throw new PreviewProvisioningError(
-        'Preview limit reached: the 25-connection PlanetScale branch fits the shared preview plus 3 branch previews (5 connections each). Close a preview first.',
+        `Preview limit reached: ${branchPreviewLimit} branch previews already share the PlanetScale preview branch through PgBouncer. Close a preview first.`,
       );
     if (!config && configs.length >= 25)
       throw new PreviewProvisioningError(
@@ -183,26 +192,30 @@ export async function managePreviewPostgres(
         throw provisioningFailure(action, database, 'disconnect from preview database', error);
       }
     }
+    const origin = {
+      scheme: 'postgres',
+      host: directUrl.hostname,
+      port: pgbouncerPort,
+      database,
+      // PlanetScale routes connections by the branch suffix in the login name.
+      user: [runtimeRole, ...decodeURIComponent(directUrl.username).split('.').slice(1)].join('.'),
+      password,
+    };
     if (config) {
       if (!config.caching?.disabled)
         throw new PreviewProvisioningError('Preview Hyperdrive query caching must be disabled.');
+      // Previews created before the PgBouncer switch move over on their next build.
+      if (config.origin?.port !== pgbouncerPort) {
+        operation = 'move Hyperdrive configuration to PgBouncer';
+        await api(`/hyperdrive/configs/${config.id}`, 'PATCH', { origin });
+      }
       return config.id;
     }
     operation = 'create Hyperdrive configuration';
     const created = z.object({ id: z.string() }).parse(
       await api('/hyperdrive/configs', 'POST', {
         name,
-        origin: {
-          scheme: 'postgres',
-          host: directUrl.hostname,
-          port: Number(directUrl.port || 5432),
-          database,
-          // PlanetScale routes connections by the branch suffix in the login name.
-          user: [runtimeRole, ...decodeURIComponent(directUrl.username).split('.').slice(1)].join(
-            '.',
-          ),
-          password,
-        },
+        origin,
         caching: { disabled: true },
         origin_connection_limit: 5,
       }),
