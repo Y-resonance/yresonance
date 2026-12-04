@@ -69,7 +69,7 @@ const configurationsSchema = z.array(
     id: z.string(),
     name: z.string(),
     caching: z.object({ disabled: z.boolean() }).optional(),
-    origin: z.object({ port: z.number().optional() }).optional(),
+    origin: z.object({ database: z.string().optional(), port: z.number().optional() }).optional(),
   }),
 );
 
@@ -201,14 +201,20 @@ export async function managePreviewPostgres(
       user: [runtimeRole, ...decodeURIComponent(directUrl.username).split('.').slice(1)].join('.'),
       password,
     };
+    // Direct origins bypass the PgBouncer cap, so any build moves every preview still on one.
+    // Workers keep their Hyperdrive ID and switch without a rebuild.
+    operation = 'move Hyperdrive configurations to PgBouncer';
+    for (const legacy of configs) {
+      const legacyDatabase = legacy.origin?.database;
+      if (!legacy.name.startsWith('yresonance-postgres-') || !legacyDatabase) continue;
+      if (legacy.origin?.port === pgbouncerPort) continue;
+      await api(`/hyperdrive/configs/${legacy.id}`, 'PATCH', {
+        origin: { ...origin, database: legacyDatabase },
+      });
+    }
     if (config) {
       if (!config.caching?.disabled)
         throw new PreviewProvisioningError('Preview Hyperdrive query caching must be disabled.');
-      // Previews created before the PgBouncer switch move over on their next build.
-      if (config.origin?.port !== pgbouncerPort) {
-        operation = 'move Hyperdrive configuration to PgBouncer';
-        await api(`/hyperdrive/configs/${config.id}`, 'PATCH', { origin });
-      }
       return config.id;
     }
     operation = 'create Hyperdrive configuration';

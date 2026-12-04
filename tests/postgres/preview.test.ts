@@ -93,11 +93,16 @@ test('prepare retries preserve rows and cleanup forcibly closes pooled connectio
         name: `unrelated-${index}`,
       })),
     );
-    // A preview created before the PgBouncer switch still points at Postgres directly.
+    // Previews created before the PgBouncer switch still point at Postgres directly.
     config.origin.port = 5432;
+    const legacy = configurations[0]!;
+    legacy.name = 'yresonance-postgres-legacy';
+    legacy.origin = { ...legacy.origin, database: 'yresonance_preview_legacy' };
     await managePreviewPostgres('prepare', branch, api);
     expect(configurations).toHaveLength(21);
     expect(config.origin).toMatchObject({ port: 6432, password: 'preview-test-only' });
+    expect(legacy.origin).toMatchObject({ port: 6432, database: 'yresonance_preview_legacy' });
+    expect(configurations[1]!.origin.port).toBe(5432); // only preview configs are moved
     expect((await client.query('SELECT id FROM workspaces')).rows).toEqual([{ id: 'retry' }]);
     await managePreviewPostgres('cleanup', branch, async (...args) => {
       expect((await client.query('SELECT 1')).rowCount).toBe(1);
