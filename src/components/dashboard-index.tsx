@@ -187,7 +187,7 @@ export default function DashboardIndex() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Name</TableHead>
-                    <TableHead>Updated</TableHead>
+                    <TableHead>Last edited</TableHead>
                     <TableHead>
                       <span className="sr-only">Actions</span>
                     </TableHead>
