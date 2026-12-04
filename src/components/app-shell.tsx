@@ -23,7 +23,7 @@ export function AppShell({
   requireWorkspace = false,
 }: {
   children: ReactNode;
-  title?: ReactNode;
+  title?: string;
   requireWorkspace?: boolean;
 }) {
   const { isLoaded, isSignedIn } = useAuth();
@@ -60,7 +60,7 @@ export function AppShell({
 // A full page load starts from the cookie the sidebar component writes, read by the root loader.
 let storedOpen: boolean | undefined;
 
-function SidebarShell({ children, title }: { children: ReactNode; title?: ReactNode }) {
+function SidebarShell({ children, title }: { children: ReactNode; title?: string }) {
   const { sidebarOpen } = useLoaderData({ from: '__root__' });
   const [open, setOpen] = useState(storedOpen ?? sidebarOpen);
 
@@ -74,12 +74,18 @@ function SidebarShell({ children, title }: { children: ReactNode; title?: ReactN
       }}
     >
       <AppSidebar />
-      {/* Sticky page content offsets itself by --app-header-height to stay below the header. */}
-      <div className="flex min-w-0 flex-1 flex-col bg-background [--app-header-height:calc(3.5rem+1px)]">
-        <header className="sticky top-0 z-40 flex h-(--app-header-height) items-center gap-2 border-b bg-background px-2 sm:px-4">
+      <div className="flex min-w-0 flex-1 flex-col bg-background">
+        {/* data-app-header sets --app-header-height and the scroll padding in styles.css. */}
+        <header
+          data-app-header
+          className="sticky top-0 z-40 flex h-(--app-header-height) items-center gap-2 border-b bg-background px-2 sm:px-4"
+        >
           <SidebarTrigger aria-label="Menu" />
           {title ? (
-            <h1 className="min-w-0 truncate text-lg font-semibold tracking-tight">{title}</h1>
+            // The full name stays readable on hover when a narrow screen truncates it.
+            <h1 className="min-w-0 truncate text-lg font-semibold tracking-tight" title={title}>
+              {title}
+            </h1>
           ) : (
             // The sidebar carries the name on desktop; on mobile it is hidden in the sheet.
             <Link className="min-w-0 truncate font-semibold tracking-tight md:hidden" to="/">

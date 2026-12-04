@@ -128,6 +128,13 @@ body {
   margin: 0;
 }
 
+/* The signed-in app header is sticky. Sticky page bars offset themselves by its height, and
+   focused elements scroll into view below it instead of under it. */
+html:has([data-app-header]) {
+  --app-header-height: calc(3.5rem + 1px);
+  scroll-padding-top: var(--app-header-height);
+}
+
 @theme inline {
   --font-heading: var(--font-sans);
   --font-sans: 'Geist Variable', sans-serif;
