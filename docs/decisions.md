@@ -139,6 +139,9 @@ explain. Update it when a decision changes, not when an implementation detail do
 - Date and filter selections survive page navigation. Removing a populated page requires explicit
   confirmation, and widget IDs stay unique across the dashboard so query and control references
   remain stable when a widget moves.
+- A widget filter without a value is left out of the query until it gets one, and the inspector
+  says so. Saving accepts any value, so switching a filter to another field is never blocked; a
+  number field with a non-numeric value fails its query with a message naming the filter.
 
 - Controls work across datasources like in Looker Studio: a control applies to every widget whose
   datasource has a field with the same canonical name. Where none matches, the control is ignored

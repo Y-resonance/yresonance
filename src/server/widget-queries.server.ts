@@ -30,7 +30,9 @@ import { hashJson } from '#/domain/hash';
 import { widgetDependencyState, queryCacheState } from '#/domain/cache';
 import { alignDateComparisonRows } from '#/domain/widget-results';
 import { ApiError } from './errors';
-import { type DataSourceRecord } from '#/query/types';
+import { type DataSourceRecord, type FieldRecord } from '#/query/types';
+import { formulaTypeForSemanticType } from '#/query/formula';
+import { filterConditionValues } from '#/domain/widget-editing';
 import { authorizeDashboard } from './dashboard-access.server';
 import { assertWorkspaceAsset } from './image-assets.server';
 import { widgetById } from './dashboard-records.server';
@@ -507,6 +509,7 @@ async function prepareWidgetQuery(
     definition.dataSourceId,
     dashboard.workspaceId,
   );
+  assertNumericFilterValues(definition, [...metadata.fields, ...metadata.calculatedFields]);
   const columns = queryResultColumns(definition, metadata);
   const resolvedControls = [
     ...(await resolveControls(
@@ -792,6 +795,31 @@ async function resolveControls(
     if (target) resolved.push({ fieldId: target.id, values });
   }
   return resolved;
+}
+
+// Number fields are compared as numbers, so text such as "abc" or "1,5" would fail inside the
+// datasource with messages like "Bad int64 value". This names the filter and the value instead.
+// Typed values must be plain decimals, since ClickHouse integer columns reject forms like "1e3" or
+// " 2". Numbers sent as JSON numbers, as agents do, are bound as numbers and pass as they are.
+function assertNumericFilterValues(
+  definition: WidgetDefinition,
+  fields: Array<Pick<FieldRecord, 'id' | 'label' | 'semanticType'>>,
+) {
+  if (!('filter' in definition)) return;
+  for (const [index, condition] of (definition.filter?.conditions ?? []).entries()) {
+    if (condition.operator === 'contains' || condition.operator === 'notContains') continue;
+    const field = fields.find((item) => item.id === condition.fieldId);
+    if (!field || formulaTypeForSemanticType(field.semanticType) !== 'number') continue;
+    const invalid = filterConditionValues(condition).find(
+      (value) => typeof value !== 'number' && !/^-?(?:\d+(?:\.\d+)?|\.\d+)$/u.test(String(value)),
+    );
+    if (invalid !== undefined)
+      throw new ApiError(
+        400,
+        'invalid_filter_value',
+        `Filter ${index + 1} (${field.label}) needs a number, not "${String(invalid)}".`,
+      );
+  }
 }
 
 function compatibleSemanticTypes(left: string, right: string) {
