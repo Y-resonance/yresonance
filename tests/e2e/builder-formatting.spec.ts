@@ -66,7 +66,14 @@ test('a compact report table keeps its decimals and fits its width and content',
   await expect.poll(() => table().tableStyle).toEqual({ density: 'compact' });
   await settings.getByLabel('Table style: columns').selectOption('fit');
   await expect.poll(() => table().tableStyle).toEqual({ density: 'compact', columnSizing: 'fit' });
-  await expect(page.locator('[data-widget-id="w_campaigns"] table')).toHaveClass(/table-fixed/);
+  const rendered = page.locator('[data-widget-id="w_campaigns"] table');
+  await expect(rendered).toHaveClass(/table-fixed/);
+  // The name column keeps its width, capped at half of a narrow table.
+  const [nameWidth, tableWidth] = await rendered.evaluate((element) => [
+    element.querySelector('th')!.getBoundingClientRect().width,
+    element.getBoundingClientRect().width,
+  ]);
+  expect(nameWidth).toBeCloseTo(Math.min(160, tableWidth / 2), 0);
 
   await settings.getByRole('switch', { name: 'Fit height to content' }).click();
   await expect.poll(() => table().autoHeight).toBe(true);

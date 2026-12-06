@@ -1183,8 +1183,9 @@ export function Result({
           )}`,
         }
       : undefined;
-    // Fixed columns never get wider than half the table together, so a large width still fits.
-    const fitWidth = `min(${dimensionWidth}px, ${50 / Math.max(1, rowColumns.length)}%)`;
+    // Name columns never take more than half the table together, so a large width still fits.
+    // Container units, because table cells treat a width mixing px and % as auto.
+    const fitWidth = `min(${dimensionWidth}px, ${50 / Math.max(1, rowColumns.length)}cqw)`;
     const dimensionHeadStyle = (bottom: boolean): CSSProperties => ({
       ...(bottom ? separator : {}),
       ...(dimensionWidth ? (fit ? { width: fitWidth } : { maxWidth: dimensionWidth }) : {}),
@@ -1203,7 +1204,7 @@ export function Result({
         value
       );
     return (
-      <div className="space-y-3">
+      <div className={cn('space-y-3', fit && '@container')}>
         <Table className={cn(tableTextClasses[style.textSize], fit && 'table-fixed')}>
           <TableHeader
             className={cn('sticky top-0 z-10 bg-card', separator && '[&_tr:last-child]:border-b-0')}

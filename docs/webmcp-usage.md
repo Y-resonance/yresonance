@@ -75,7 +75,7 @@ series colours from `brandColor`), `widgetDefaults`, `tableDefaults`, and `heade
 definition takes an optional `appearance` with the same fields as `widgetDefaults`, and each field it
 sets wins over the theme. Tables take a `tableStyle` with the same fields as `tableDefaults`:
 `density` (`comfortable`, `compact`), `textSize` (`2xs`, `xs`, `sm`), `columnSizing` (`fit` shares
-the widget width and truncates instead of scrolling sideways), `dimensionColumnWidth` in pixels,
+the widget width and truncates instead of scrolling sideways), `dimensionColumnWidth` in pixels (in fit, name columns never take more than half the table),
 `headerSeparatorColor`, and `headerSeparatorWidth` for a line under the headings. A colour alone
 draws a 2px line; a weight alone uses the brand colour. Metric `displayFormat` takes `radix` and
 `fixedDecimals: true` to keep trailing zeroes. Text and table widgets take `autoHeight: true`, so
