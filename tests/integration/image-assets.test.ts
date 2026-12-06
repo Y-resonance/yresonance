@@ -178,18 +178,24 @@ describe('dashboard image upload', () => {
 
     await signInToNewWorkspace();
     const other = await createDashboard();
-    await expectApiError(
-      callService({
-        action: 'updateDashboard',
-        dashboardId: other.id,
-        theme: { header: { logo: { assetId: logo.id, alt: 'Client' } } },
-      }),
-      { status: 400, code: 'unknown_asset' },
-    );
+    const ownLogo = (await (await upload(other.id, png)).json()) as ImageAsset;
+    // Each image is checked: a foreign one fails even next to one of the workspace's own.
+    for (const logo of [
+      { assetId: darkLogo.id, alt: 'Client' },
+      { assetId: ownLogo.id, darkAssetId: darkLogo.id, alt: 'Client' },
+    ])
+      await expectApiError(
+        callService({
+          action: 'updateDashboard',
+          dashboardId: other.id,
+          theme: { header: { logo } },
+        }),
+        { status: 400, code: 'unknown_asset' },
+      );
     await expectApiError(
       addWidget(other.id, {
         type: 'image',
-        assetId: 'asset_missing',
+        assetId: ownLogo.id,
         darkAssetId: darkLogo.id,
         alt: 'Logo',
         fit: 'contain',

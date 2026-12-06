@@ -567,7 +567,8 @@ describe('widget result rendering', () => {
     const fit = html({ columnSizing: 'fit', textSize: '2xs', density: 'compact' });
     expect(fit).toContain('table-fixed');
     expect(fit).toContain('text-[11px]');
-    expect(fit).toContain('width:160px');
+    // A name column wider than half the table is capped so the metrics still fit.
+    expect(fit).toContain('width:min(160px, 50%)');
     expect(fit).toContain('title="Spring sale prospecting video"');
 
     // The theme's separator applies until the table sets its own.

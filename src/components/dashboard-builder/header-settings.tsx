@@ -62,7 +62,9 @@ export function HeaderSettings({
           <DarkImageField
             dashboardId={dashboardId}
             selectedId={logo.darkAssetId}
-            onChange={(darkAssetId) => update({ ...header, logo: { ...logo, darkAssetId } })}
+            onChange={(darkAssetId) =>
+              update({ ...header, logo: { ...logo, darkAssetId, alt: alt.trim() || logo.alt } })
+            }
           />
           <Field>
             <FieldLabel htmlFor="header-logo-alt">Logo alt text</FieldLabel>

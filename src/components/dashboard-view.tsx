@@ -1183,9 +1183,11 @@ export function Result({
           )}`,
         }
       : undefined;
+    // Fixed columns never get wider than half the table together, so a large width still fits.
+    const fitWidth = `min(${dimensionWidth}px, ${50 / Math.max(1, rowColumns.length)}%)`;
     const dimensionHeadStyle = (bottom: boolean): CSSProperties => ({
       ...(bottom ? separator : {}),
-      ...(dimensionWidth ? (fit ? { width: dimensionWidth } : { maxWidth: dimensionWidth }) : {}),
+      ...(dimensionWidth ? (fit ? { width: fitWidth } : { maxWidth: dimensionWidth }) : {}),
     });
     // Cut-off values keep their full text as a tooltip.
     const truncated = (column: QueryResultColumn, value: ReactNode) =>
@@ -1360,9 +1362,7 @@ export function Result({
                           compact && cellClass,
                           column.kind === 'metric' && 'text-right tabular-nums',
                         )}
-                        style={
-                          column.kind === 'dimension' && fit ? { width: dimensionWidth } : undefined
-                        }
+                        style={column.kind === 'dimension' && fit ? { width: fitWidth } : undefined}
                       >
                         {truncated(column, formatValue(row[column.key], column))}
                       </TableCell>

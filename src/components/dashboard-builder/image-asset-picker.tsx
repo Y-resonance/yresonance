@@ -284,7 +284,16 @@ export function ImageSettings({
           <DarkImageField
             dashboardId={dashboardId}
             selectedId={definition.darkAssetId}
-            onChange={(darkAssetId) => void commit({ ...definition, darkAssetId })}
+            // Like the main image, an upload finishing mid-typing saves the valid drafts with it.
+            onChange={(darkAssetId) =>
+              void commit({
+                ...definition,
+                darkAssetId,
+                title: title.trim() || undefined,
+                alt: alt.trim() || definition.alt,
+                href: !linkDraft || isHttpsLink(linkDraft) ? linkDraft : definition.href,
+              })
+            }
           />
           <Field>
             <FieldLabel htmlFor={`alt-${widgetId}`}>Alt text</FieldLabel>
