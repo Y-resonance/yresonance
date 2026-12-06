@@ -68,12 +68,23 @@ test('a compact report table keeps its decimals and fits its width and content',
   await expect.poll(() => table().tableStyle).toEqual({ density: 'compact', columnSizing: 'fit' });
   const rendered = page.locator('[data-widget-id="w_campaigns"] table');
   await expect(rendered).toHaveClass(/table-fixed/);
-  // The name column keeps its width, capped at half of a narrow table.
-  const [nameWidth, tableWidth] = await rendered.evaluate((element) => [
-    element.querySelector('th')!.getBoundingClientRect().width,
-    element.getBoundingClientRect().width,
-  ]);
-  expect(nameWidth).toBeCloseTo(Math.min(160, tableWidth / 2), 0);
+  // The name column keeps its width, but never takes more than half the table, so even a wide
+  // setting leaves the table within its widget.
+  const widths = () =>
+    rendered.evaluate((element) => ({
+      name: element.querySelector('th')!.getBoundingClientRect().width,
+      table: element.getBoundingClientRect().width,
+      overflow: element.parentElement!.scrollWidth - element.parentElement!.clientWidth,
+    }));
+  let measured = await widths();
+  expect(measured.name).toBeCloseTo(Math.min(160, measured.table / 2), 0);
+  const nameWidth = settings.getByLabel('Table style: name column width');
+  await nameWidth.fill('640');
+  await nameWidth.press('Enter');
+  await expect.poll(() => table().tableStyle?.dimensionColumnWidth).toBe(640);
+  measured = await widths();
+  expect(measured.name).toBeCloseTo(Math.min(640, measured.table / 2), 0);
+  expect(measured.overflow).toBe(0);
 
   await settings.getByRole('switch', { name: 'Fit height to content' }).click();
   await expect.poll(() => table().autoHeight).toBe(true);
