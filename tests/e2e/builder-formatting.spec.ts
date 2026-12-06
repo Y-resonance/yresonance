@@ -1,6 +1,6 @@
 import { test } from './support/ui-test';
 import { expect } from '@playwright/test';
-import { mockYresonanceApi } from './support/yresonance-api';
+import { dataSourceId, mockYresonanceApi } from './support/yresonance-api';
 
 test.use({ viewport: { width: 1280, height: 900 }, isMobile: false, hasTouch: false });
 
@@ -88,4 +88,59 @@ test('a compact report table keeps its decimals and fits its width and content',
 
   await settings.getByRole('switch', { name: 'Fit height to content' }).click();
   await expect.poll(() => table().autoHeight).toBe(true);
+});
+
+test('a narrow fit table shares half its width between its name columns', async ({ page }) => {
+  const state = await mockYresonanceApi(page, { role: 'viewer' });
+  const metrics = ['Spend', 'Clicks', 'CTR', 'CPC', 'Reach', 'VTR'];
+  state.dashboard.pages[0].widgets = [
+    {
+      id: 'w_narrow',
+      definitionHash: 'hash_narrow',
+      layout: { x: 0, y: 0, width: 4, height: 6 },
+      definition: {
+        type: 'table',
+        title: 'Narrow',
+        dataSourceId,
+        dateRangeFieldId: 'f_date',
+        dimensions: [{ fieldId: 'f_campaign' }, { fieldId: 'f_platform' }],
+        metrics: metrics.map((name) => ({
+          source: { kind: 'field', fieldId: 'f_spend', aggregation: 'sum' },
+          userDefinedName: name,
+          dataType: 'number',
+        })),
+        resultLimit: { mode: 'top', amount: 10 },
+        tableStyle: { columnSizing: 'fit', dimensionColumnWidth: 640 },
+      },
+    },
+  ];
+  await page.route('**/api/yresonance', async (route) => {
+    if (route.request().postDataJSON().action !== 'queryWidget') return route.fallback();
+    const columns = [
+      { key: 'dimension_1', label: 'Campaign', kind: 'dimension', dataType: 'text' },
+      { key: 'dimension_2', label: 'Platform', kind: 'dimension', dataType: 'text' },
+      ...metrics.map((label, index) => ({
+        key: `metric_${index + 1}`,
+        label,
+        kind: 'metric',
+        dataType: 'number',
+      })),
+    ];
+    const row = Object.fromEntries(
+      columns.map((column) => [column.key, column.kind === 'metric' ? 1234 : 'Spring sale video']),
+    );
+    await route.fulfill({ json: { ok: true, data: { rows: [row], columns, hasMore: false } } });
+  });
+  await page.goto('/dashboards/dash_demo');
+  const table = page.getByRole('table');
+  await expect(table.getByText('Spring sale video').first()).toBeVisible();
+
+  const measured = await table.evaluate((element) => ({
+    names: [...element.querySelectorAll('th')].slice(0, 2).map((th) => th.offsetWidth),
+    table: element.getBoundingClientRect().width,
+    overflow: element.parentElement!.scrollWidth - element.parentElement!.clientWidth,
+  }));
+  expect(measured.table).toBeLessThan(640);
+  for (const width of measured.names) expect(width).toBeCloseTo(measured.table / 4, -1);
+  expect(measured.overflow).toBe(0);
 });
