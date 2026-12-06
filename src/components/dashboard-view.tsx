@@ -174,7 +174,12 @@ function DashboardGrid({
   const renderWidget = (widget: DashboardWidget) => (
     <div
       key={widget.id}
-      className="min-w-0 md:z-(--grid-layer) md:[grid-column:var(--grid-column)] md:[grid-row:var(--grid-row)] [&>[data-slot=card]]:h-full"
+      className={cn(
+        'min-w-0 md:z-(--grid-layer) md:[grid-column:var(--grid-column)] md:[grid-row:var(--grid-row)] [&>[data-slot=card]]:h-full',
+        // Content-sized rows would otherwise also follow a fixed widget's natural height, such as a
+        // chart's aspect ratio, and stretch the auto-height widget beside it.
+        gridRows && !hasAutoHeight(widget) && 'md:[contain:size]',
+      )}
       style={
         {
           '--grid-column': `${widget.layout.x + 1} / span ${Math.min(widget.layout.width, 12)}`,
@@ -314,7 +319,8 @@ function hasAutoHeight(widget: DashboardWidget) {
 /**
  * Row tracks for a page with auto-height widgets, or undefined to keep fixed rows. A row only
  * auto-height widgets cover follows their content, so they shrink and grow; a row a fixed widget
- * shares can grow but never get shorter than it is today, and every other row keeps its height.
+ * shares can grow for the auto-height content but never get shorter than it is today, and every
+ * other row keeps its height. Fixed widgets are size-contained, so only auto-height content counts.
  * Widgets below an auto-height widget move with it, so nothing is clipped or covered.
  */
 export function contentSizedRows(widgets: DashboardWidget[]) {
