@@ -1,6 +1,6 @@
 import { test } from './support/ui-test';
 import { expect } from '@playwright/test';
-import { mockYresonanceApi } from './support/yresonance-api';
+import { dataSourceId, mockYresonanceApi } from './support/yresonance-api';
 
 test.use({ viewport: { width: 1280, height: 900 }, isMobile: false, hasTouch: false });
 
@@ -21,7 +21,7 @@ test('table metric formatting opens per metric and keeps the list compact', asyn
 
   // No editor is open until a metric's formatting is toggled.
   await expect(settings.getByRole('button', { name: 'Add rule' })).toHaveCount(0);
-  const second = settings.getByRole('button', { name: 'Conditional formatting for metric 2' });
+  const second = settings.getByRole('button', { name: 'Formatting for metric 2' });
   await second.click();
   await expect(second).toHaveAttribute('aria-expanded', 'true');
   await settings.getByRole('button', { name: 'Add rule' }).click();
@@ -30,11 +30,140 @@ test('table metric formatting opens per metric and keeps the list compact', asyn
     .toEqual([{ comparator: 'gte', value: 0, color: 'positive' }]);
 
   // Opening another metric closes the first, so only one editor shows at a time.
-  await settings.getByRole('button', { name: 'Conditional formatting for metric 1' }).click();
+  await settings.getByRole('button', { name: 'Formatting for metric 1' }).click();
   await expect(second).toHaveAttribute('aria-expanded', 'false');
   await expect(settings.getByLabel('Rule 1 comparator')).toHaveCount(0);
   await settings.getByRole('button', { name: 'Heatmap' }).click();
   await expect
     .poll(() => metrics()[0]?.colorScale)
     .toEqual({ style: 'heatmap', color: 'positive' });
+});
+
+test('a compact report table keeps its decimals and fits its width and content', async ({
+  page,
+}) => {
+  const state = await mockYresonanceApi(page, { role: 'editor' });
+  await page.goto('/dashboards/dash_demo');
+  await expect(page.getByRole('status', { name: 'Changes saved' })).toBeVisible();
+  const table = () => {
+    const widget = state.dashboard.pages[0].widgets.find((item) => item.id === 'w_campaigns');
+    if (widget?.definition.type !== 'table') throw new Error('The demo table is missing.');
+    return widget.definition;
+  };
+
+  await page.getByRole('button', { name: 'Edit Campaigns' }).click();
+  const settings = page.getByRole('complementary');
+  await settings.getByRole('button', { name: 'Formatting for metric 1' }).click();
+  const decimals = settings.getByLabel('Decimals for metric 1');
+  await decimals.fill('2');
+  await decimals.press('Enter');
+  await settings.getByLabel('Keep trailing zeros for metric 1').click();
+  await expect
+    .poll(() => table().metrics[0]?.displayFormat)
+    .toEqual({ radix: 2, fixedDecimals: true });
+
+  await settings.getByLabel('Table style: density').selectOption('compact');
+  await expect.poll(() => table().tableStyle).toEqual({ density: 'compact' });
+  await settings.getByLabel('Table style: columns').selectOption('fit');
+  await expect.poll(() => table().tableStyle).toEqual({ density: 'compact', columnSizing: 'fit' });
+  const rendered = page.locator('[data-widget-id="w_campaigns"] table');
+  await expect(rendered).toHaveClass(/table-fixed/);
+  // The name column keeps its width, but never takes more than half the table, so even a wide
+  // setting leaves the table within its widget.
+  const widths = () =>
+    rendered.evaluate((element) => ({
+      name: element.querySelector('th')!.getBoundingClientRect().width,
+      table: element.getBoundingClientRect().width,
+      overflow: element.parentElement!.scrollWidth - element.parentElement!.clientWidth,
+    }));
+  let measured = await widths();
+  expect(measured.name).toBeCloseTo(Math.min(160, measured.table / 2), 0);
+  const nameWidth = settings.getByLabel('Table style: name column width');
+  await nameWidth.fill('640');
+  await nameWidth.press('Enter');
+  await expect.poll(() => table().tableStyle?.dimensionColumnWidth).toBe(640);
+  measured = await widths();
+  expect(measured.name).toBeCloseTo(Math.min(640, measured.table / 2), 0);
+  expect(measured.overflow).toBe(0);
+
+  await settings.getByRole('switch', { name: 'Fit height to content' }).click();
+  await expect.poll(() => table().autoHeight).toBe(true);
+});
+
+test('a narrow fit table shares half its width between its name columns', async ({ page }) => {
+  const state = await mockYresonanceApi(page, { role: 'viewer' });
+  const metrics = ['Spend', 'Clicks', 'CTR', 'CPC', 'Reach', 'VTR'];
+  state.dashboard.pages[0].widgets = [
+    {
+      id: 'w_narrow',
+      definitionHash: 'hash_narrow',
+      layout: { x: 0, y: 0, width: 4, height: 6 },
+      definition: {
+        type: 'table',
+        title: 'Narrow',
+        dataSourceId,
+        dateRangeFieldId: 'f_date',
+        dimensions: [{ fieldId: 'f_campaign' }, { fieldId: 'f_platform' }],
+        metrics: metrics.map((name) => ({
+          source: { kind: 'field', fieldId: 'f_spend', aggregation: 'sum' },
+          userDefinedName: name,
+          dataType: 'number',
+          colorScale: { style: 'bar', color: 'positive' },
+        })),
+        resultLimit: { mode: 'top', amount: 10 },
+        tableStyle: { columnSizing: 'fit', dimensionColumnWidth: 640 },
+      },
+    },
+  ];
+  await page.route('**/api/yresonance', async (route) => {
+    if (route.request().postDataJSON().action !== 'queryWidget') return route.fallback();
+    const columns = [
+      { key: 'dimension_1', label: 'Campaign', kind: 'dimension', dataType: 'text' },
+      { key: 'dimension_2', label: 'Platform', kind: 'dimension', dataType: 'text' },
+      ...metrics.map((label, index) => ({
+        key: `metric_${index + 1}`,
+        label,
+        kind: 'metric',
+        dataType: 'number',
+        colorScale: { style: 'bar', color: 'positive' },
+        bounds: { min: 56, max: 1234 },
+      })),
+    ];
+    const rows = [1234, 56].map((amount) =>
+      Object.fromEntries(
+        columns.map((column) => [
+          column.key,
+          column.kind === 'metric' ? amount : 'Spring sale video',
+        ]),
+      ),
+    );
+    await route.fulfill({ json: { ok: true, data: { rows, columns, hasMore: false } } });
+  });
+  await page.goto('/dashboards/dash_demo');
+  const table = page.getByRole('table');
+  await expect(table.getByText('Spring sale video').first()).toBeVisible();
+
+  const measured = await table.evaluate((element) => ({
+    names: [...element.querySelectorAll('th')].slice(0, 2).map((th) => th.offsetWidth),
+    table: element.getBoundingClientRect().width,
+    overflow: element.parentElement!.scrollWidth - element.parentElement!.clientWidth,
+  }));
+  expect(measured.table).toBeLessThan(640);
+  for (const width of measured.names) expect(width).toBeCloseTo(measured.table / 4, -1);
+  expect(measured.overflow).toBe(0);
+
+  // Bar colour scales sit behind their values, so they need no width and stay inside their cells.
+  const cells = await table.locator('td:has([data-slot="color-scale-bar"])').evaluateAll((tds) =>
+    tds.map((td) => {
+      const cell = td.getBoundingClientRect();
+      const bar = td.querySelector('[data-slot="color-scale-bar"]')!.getBoundingClientRect();
+      return {
+        value: td.querySelector('.truncate')!.getBoundingClientRect().width,
+        inside: bar.left >= cell.left && bar.right <= cell.right,
+      };
+    }),
+  );
+  expect(cells.length).toBeGreaterThan(0);
+  for (const cell of cells) expect(cell).toEqual({ value: expect.any(Number), inside: true });
+  expect(Math.min(...cells.map((cell) => cell.value))).toBeGreaterThan(0);
 });

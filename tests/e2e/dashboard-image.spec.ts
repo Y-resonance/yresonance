@@ -74,7 +74,7 @@ test('adding an image places a placeholder and the editor uploads its image in t
   await expect(page.getByLabel('Alt text')).toBeHidden();
   await expect(page.getByLabel('Link')).toBeHidden();
 
-  const file = page.getByLabel('Image file');
+  const file = page.getByLabel('Image file', { exact: true });
   await file.setInputFiles({
     name: 'logo.svg',
     mimeType: 'image/svg+xml',
@@ -125,7 +125,7 @@ test('a title typed during an upload survives it', async ({ page }) => {
   await addPlaceholder(page);
 
   await page
-    .getByLabel('Image file')
+    .getByLabel('Image file', { exact: true })
     .setInputFiles({ name: 'client-logo.png', mimeType: 'image/png', buffer: png });
   await expect(page.getByRole('button', { name: 'Cancel' })).toBeVisible();
   const title = page.getByLabel('Title', { exact: true });
@@ -149,7 +149,7 @@ test('a title still being typed when an upload finishes is saved with the image'
   await addPlaceholder(page);
 
   await page
-    .getByLabel('Image file')
+    .getByLabel('Image file', { exact: true })
     .setInputFiles({ name: 'client-logo.png', mimeType: 'image/png', buffer: png });
   await expect(page.getByRole('button', { name: 'Cancel' })).toBeVisible();
   await page.getByLabel('Title', { exact: true }).fill('Our partner');
@@ -191,7 +191,7 @@ for (const { field, draft, saved } of [
 
     await page.getByRole('button', { name: 'Edit Old alt' }).click();
     await page
-      .getByLabel('Image file')
+      .getByLabel('Image file', { exact: true })
       .setInputFiles({ name: 'client-logo.png', mimeType: 'image/png', buffer: png });
     await expect(page.getByRole('button', { name: 'Cancel' })).toBeVisible();
     await page.getByLabel(field).fill(draft);
@@ -336,4 +336,55 @@ test('an invalid link stays a draft and does not block other image settings', as
       alt: 'Client logo',
       fit: 'cover',
     });
+});
+
+test('the report header from the settings shows above every page, with its dark logo in dark mode', async ({
+  page,
+}) => {
+  const state = await mockYresonanceApi(page, { role: 'editor' });
+  const darkLogo = { ...logo, id: 'asset_logo_dark', name: 'client-logo-white.png' };
+  state.assets.push(logo, darkLogo);
+  await mockAssetRoutes(page, state.assets);
+  state.dashboard.pages.push({
+    id: 'page_details',
+    name: 'Details',
+    hidden: false,
+    canvasRows: 10,
+    widgets: [],
+  });
+
+  await page.goto('/dashboards/dash_demo/settings');
+  const settings = page.getByRole('region', { name: 'Report header' });
+  await settings
+    .getByRole('list', { name: 'Workspace images for Logo' })
+    .getByRole('button', { name: /^client-logo\.png/ })
+    .click();
+  await expect
+    .poll(() => state.dashboard.theme?.header)
+    .toEqual({ logo: { assetId: 'asset_logo', alt: 'client logo' } });
+  await settings
+    .getByRole('list', { name: 'Workspace images for Dark mode image' })
+    .getByRole('button', { name: /^client-logo-white\.png/ })
+    .click();
+  await settings.getByLabel('Tagline').fill('Monthly media report');
+  await settings.getByLabel('Tagline').blur();
+  await expect
+    .poll(() => state.dashboard.theme?.header)
+    .toEqual({
+      logo: { assetId: 'asset_logo', darkAssetId: 'asset_logo_dark', alt: 'client logo' },
+      tagline: 'Monthly media report',
+    });
+
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('/share/token_demo');
+  const header = page.locator('header[aria-label="Report header"]');
+  await expect(header.getByText('Monthly media report')).toBeVisible();
+  // Only the dark logo shows; the light one stays hidden and out of the accessibility tree.
+  await expect(header.getByRole('img', { name: 'client logo' })).toHaveAttribute(
+    'src',
+    /asset_logo_dark/,
+  );
+  await expect(header.locator('img').first()).toBeHidden();
+  await page.getByRole('tab', { name: 'Details' }).click();
+  await expect(header.getByText('Monthly media report')).toBeVisible();
 });

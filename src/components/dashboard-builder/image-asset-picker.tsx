@@ -27,10 +27,13 @@ export function ImageAssetPicker({
   dashboardId,
   selectedId,
   onSelect,
+  label = 'Image',
 }: {
   dashboardId: string;
   selectedId?: string;
   onSelect: (asset: ImageAsset) => void;
+  // Names the file input and image list apart when a form has more than one picker.
+  label?: string;
 }) {
   const assetsQuery = useApiQuery<{ assets: ImageAsset[]; uploadLimitBytes: number }>({
     action: 'listAssets',
@@ -94,7 +97,7 @@ export function ImageAssetPicker({
         ref={input}
         type="file"
         className="sr-only"
-        aria-label="Image file"
+        aria-label={`${label} file`}
         accept={Object.values(imageContentTypes).join(',')}
         onChange={(event) => {
           const file = event.target.files?.[0];
@@ -134,7 +137,10 @@ export function ImageAssetPicker({
         </Alert>
       ) : null}
       {assets.length ? (
-        <ul aria-label="Workspace images" className="flex max-h-48 flex-col overflow-y-auto">
+        <ul
+          aria-label={label === 'Image' ? 'Workspace images' : `Workspace images for ${label}`}
+          className="flex max-h-48 flex-col overflow-y-auto"
+        >
           {assets.map((asset) => (
             <li key={asset.id}>
               <button
@@ -160,8 +166,42 @@ export function ImageAssetPicker({
   );
 }
 
+/**
+ * An optional second image shown instead of the main one in dark mode, such as a white version of a
+ * dark logo. Shares the picker, and with it the upload, of the main image.
+ */
+export function DarkImageField({
+  dashboardId,
+  selectedId,
+  onChange,
+}: {
+  dashboardId: string;
+  selectedId: string | undefined;
+  onChange: (assetId: string | undefined) => void;
+}) {
+  return (
+    <Field>
+      <div className="flex items-center justify-between gap-2">
+        <FieldLabel>Dark mode image</FieldLabel>
+        {selectedId ? (
+          <Button type="button" variant="ghost" size="xs" onClick={() => onChange(undefined)}>
+            Remove
+          </Button>
+        ) : null}
+      </div>
+      <ImageAssetPicker
+        label="Dark mode image"
+        dashboardId={dashboardId}
+        selectedId={selectedId}
+        onSelect={(asset) => onChange(asset.id)}
+      />
+      <FieldDescription>Optional. Replaces the image when dark mode is on.</FieldDescription>
+    </Field>
+  );
+}
+
 /** The file name doubles as alt text until edited. */
-function defaultAlt(asset: ImageAsset) {
+export function defaultAlt(asset: ImageAsset) {
   return (
     asset.name
       .replace(/\.[a-z0-9]+$/iu, '')
@@ -241,6 +281,20 @@ export function ImageSettings({
       </Field>
       {definition.assetId ? (
         <>
+          <DarkImageField
+            dashboardId={dashboardId}
+            selectedId={definition.darkAssetId}
+            // Like the main image, an upload finishing mid-typing saves the valid drafts with it.
+            onChange={(darkAssetId) =>
+              void commit({
+                ...definition,
+                darkAssetId,
+                title: title.trim() || undefined,
+                alt: alt.trim() || definition.alt,
+                href: !linkDraft || isHttpsLink(linkDraft) ? linkDraft : definition.href,
+              })
+            }
+          />
           <Field>
             <FieldLabel htmlFor={`alt-${widgetId}`}>Alt text</FieldLabel>
             <Input

@@ -62,13 +62,19 @@ export async function listAssets(dashboardId: string) {
   return { assets, uploadLimitBytes: imageUploadLimit() };
 }
 
+// Images the dashboard shows: image widgets and the header logo, with their dark variants.
 function referencedAssetIds(document: DashboardDocument) {
+  const logo = document.theme?.header?.logo;
   return new Set(
-    dashboardWidgets(document).flatMap((widget) =>
-      widget.definition.type === 'image' && widget.definition.assetId
-        ? [widget.definition.assetId]
-        : [],
-    ),
+    [
+      ...dashboardWidgets(document).flatMap((widget) =>
+        widget.definition.type === 'image'
+          ? [widget.definition.assetId, widget.definition.darkAssetId]
+          : [],
+      ),
+      logo?.assetId,
+      logo?.darkAssetId,
+    ].filter((id): id is string => Boolean(id)),
   );
 }
 

@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 import { test } from './support/ui-test';
-import { mockYresonanceApi } from './support/yresonance-api';
+import { dataSourceId, mockYresonanceApi } from './support/yresonance-api';
+import type { DashboardWidget } from '#/domain/schema';
 
 test('viewer keeps the builder row sizes and widget gaps', async ({ page }) => {
   test.skip(test.info().project.name !== 'desktop-ui', 'Stored placement applies on desktop.');
@@ -21,4 +22,49 @@ test('viewer keeps the builder row sizes and widget gaps', async ({ page }) => {
   expect(spendBox.height).toBeCloseTo(builderSpend.height, 0);
   expect(campaignsBox.height).toBeCloseTo(builderCampaigns.height, 0);
   expect(campaignsBox.x - spendBox.x - spendBox.width).toBeCloseTo(builderGap, 0);
+});
+
+test('viewers see auto-height text shrink to its content, but never stretch a chart beside it', async ({
+  page,
+}) => {
+  test.skip(test.info().project.name !== 'desktop-ui', 'Stored placement applies on desktop.');
+  const state = await mockYresonanceApi(page, { role: 'viewer' });
+  const note = (id: string, y: number, document: string): DashboardWidget => ({
+    id,
+    layout: { x: 0, y, width: 4, height: 4 },
+    definitionHash: `hash_${id}`,
+    definition: {
+      type: 'text',
+      content: { schemaVersion: 'markdown-v1', document },
+      autoHeight: true,
+    },
+  });
+  state.dashboard.pages[0]!.widgets = [
+    note('w_beside', 0, 'Beside the chart.'),
+    {
+      id: 'w_bar',
+      layout: { x: 4, y: 0, width: 8, height: 4 },
+      definitionHash: 'hash_w_bar',
+      definition: {
+        type: 'bar',
+        title: 'Spend by campaign',
+        dataSourceId,
+        dateRangeFieldId: 'f_date',
+        dimension: { fieldId: 'f_campaign' },
+        metric: {
+          source: { kind: 'field', fieldId: 'f_spend', aggregation: 'sum' },
+          dataType: 'currency',
+        },
+      },
+    },
+    note('w_alone', 4, 'Alone in its rows.'),
+  ];
+  await page.goto('/dashboards/dash_demo');
+  const card = (text: string) => page.locator('[data-slot="card"]').filter({ hasText: text });
+  await expect(card('Spend by campaign')).toBeVisible();
+  const height = async (text: string) => (await card(text).boundingBox())!.height;
+  // Four stored rows: 4 × 56 px plus three 8 px gaps.
+  await expect.poll(() => height('Spend by campaign')).toBeCloseTo(248, 0);
+  expect(await height('Beside the chart.')).toBeCloseTo(248, 0);
+  expect(await height('Alone in its rows.')).toBeLessThan(120);
 });

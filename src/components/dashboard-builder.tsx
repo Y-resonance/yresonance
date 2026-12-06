@@ -1,4 +1,9 @@
-import { DashboardAssetsProvider, dashboardDateControlRange } from '#/components/dashboard-view';
+import {
+  DashboardAssetsProvider,
+  DashboardHeaderBar,
+  dashboardDateControlRange,
+  hasDashboardHeader,
+} from '#/components/dashboard-view';
 import type { ImageAsset } from '#/domain/image-assets';
 import { dashboardCanvas, type DashboardCanvas } from '#/domain/dashboard-pages';
 import { dashboardControlWidgets, dashboardWidgets } from '#/domain/schema';
@@ -866,6 +871,10 @@ function Builder({
                 </Popover>
               </div>
             </>
+          ) : null}
+          {/* Shown as viewers see it; it is edited in the dashboard settings. */}
+          {hasDashboardHeader(dashboard.theme?.header) ? (
+            <DashboardHeaderBar dashboard={dashboard} />
           ) : null}
           <BuilderCanvas
             dashboard={dashboard}

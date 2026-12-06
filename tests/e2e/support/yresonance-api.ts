@@ -290,12 +290,19 @@ export async function mockYresonanceApi(page: Page, options: MockOptions = {}) {
           role: options.role ?? 'editor',
           dataSources: [{ id: dataSourceId, name: state.source.name }],
           // Matches the server, which only lists the images the dashboard shows.
-          assets: state.assets.filter((asset) =>
-            state.dashboard.pages.some((page) =>
-              page.widgets.some(
-                ({ definition }) => definition.type === 'image' && definition.assetId === asset.id,
+          assets: state.assets.filter(
+            (asset) =>
+              [
+                state.dashboard.theme?.header?.logo?.assetId,
+                state.dashboard.theme?.header?.logo?.darkAssetId,
+              ].includes(asset.id) ||
+              state.dashboard.pages.some((page) =>
+                page.widgets.some(
+                  ({ definition }) =>
+                    definition.type === 'image' &&
+                    (definition.assetId === asset.id || definition.darkAssetId === asset.id),
+                ),
               ),
-            ),
           ),
           // Matches the server: builder refreshes opt out of the sharing payload.
           ...(request.action === 'getDashboard' && request.includeSharing === false

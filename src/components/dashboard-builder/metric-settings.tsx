@@ -382,8 +382,8 @@ function ComboMetricSettings({
 type ConditionalFormat = NonNullable<WidgetMetric['conditionalFormat']>;
 type ColorScale = NonNullable<WidgetMetric['colorScale']>;
 
-// Opens a table metric's formatting editor. Tinted while the metric has rules or a scale,
-// so formatted metrics stand out while every editor is closed.
+// Opens a table metric's formatting editor. Tinted while the metric has rules, a scale or its own
+// decimals, so formatted metrics stand out while every editor is closed.
 function FormattingToggle({
   index,
   metric,
@@ -395,7 +395,12 @@ function FormattingToggle({
   open: boolean;
   onToggle: () => void;
 }) {
-  const formatted = Boolean(metric.conditionalFormat?.length || metric.colorScale);
+  const formatted = Boolean(
+    metric.conditionalFormat?.length ||
+    metric.colorScale ||
+    metric.displayFormat?.radix !== undefined ||
+    metric.displayFormat?.fixedDecimals,
+  );
   return (
     <Tooltip>
       <TooltipTrigger
@@ -403,7 +408,7 @@ function FormattingToggle({
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label={`Conditional formatting for metric ${index + 1}`}
+            aria-label={`Formatting for metric ${index + 1}`}
             aria-expanded={open}
             data-formatted={formatted || undefined}
             className={cn(
@@ -416,7 +421,7 @@ function FormattingToggle({
       >
         <PaletteIcon />
       </TooltipTrigger>
-      <TooltipContent>Conditional formatting</TooltipContent>
+      <TooltipContent>Formatting</TooltipContent>
     </Tooltip>
   );
 }
@@ -447,6 +452,7 @@ function ConditionalFormatSettings({
     onChange({ ...metric, conditionalFormat: undefined, colorScale: next });
   return (
     <div className="mb-1 ml-1.5 grid gap-2 border-l-2 border-metric/40 pl-2.5">
+      <DecimalSettings metric={metric} metricLabel={metricLabel} onChange={onChange} />
       <ToggleGroup
         aria-label={`Formatting style for ${metricLabel}`}
         variant="outline"
@@ -551,6 +557,64 @@ function ConditionalFormatSettings({
           <PlusIcon data-icon="inline-start" /> Add rule
         </Button>
       )}
+    </div>
+  );
+}
+
+// Decimal places of the metric's values, and whether trailing zeroes stay (0.10 % instead of 0.1 %).
+function DecimalSettings({
+  metric,
+  metricLabel,
+  onChange,
+}: {
+  metric: WidgetMetric;
+  metricLabel: string;
+  onChange: (metric: WidgetMetric) => Promise<void>;
+}) {
+  const format = metric.displayFormat;
+  const setFormat = (next: NonNullable<WidgetMetric['displayFormat']>) => {
+    const cleaned = {
+      ...(next.radix === undefined ? {} : { radix: next.radix }),
+      ...(next.fixedDecimals ? { fixedDecimals: true } : {}),
+    };
+    return onChange({
+      ...metric,
+      displayFormat: Object.keys(cleaned).length ? cleaned : undefined,
+    });
+  };
+  return (
+    <div className="flex items-center gap-3">
+      <label className="flex items-center gap-2 text-sm">
+        Decimals
+        <Input
+          key={format?.radix ?? 'default'}
+          aria-label={`Decimals for ${metricLabel}`}
+          className="w-16"
+          type="number"
+          min={0}
+          max={10}
+          placeholder="2"
+          defaultValue={format?.radix}
+          onBlur={(event) => {
+            const input = event.currentTarget.value.trim();
+            const radix =
+              input === '' ? undefined : Math.min(10, Math.max(0, Math.round(Number(input))));
+            event.currentTarget.value = radix === undefined ? '' : String(radix);
+            if (radix !== format?.radix) void setFormat({ ...format, radix });
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') event.currentTarget.blur();
+          }}
+        />
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <Switch
+          aria-label={`Keep trailing zeros for ${metricLabel}`}
+          checked={format?.fixedDecimals ?? false}
+          onCheckedChange={(fixedDecimals) => void setFormat({ ...format, fixedDecimals })}
+        />
+        Keep zeros
+      </label>
     </div>
   );
 }

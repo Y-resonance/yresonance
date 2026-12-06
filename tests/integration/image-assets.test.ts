@@ -143,6 +143,67 @@ describe('dashboard image upload', () => {
     );
   });
 
+  test('serves header logos and dark variants the dashboard shows, from its own workspace only', async () => {
+    await signInToNewWorkspace();
+    const dashboard = await createDashboard();
+    const upload201 = async () => (await (await upload(dashboard.id, png)).json()) as ImageAsset;
+    const [logo, darkLogo, widgetLight, widgetDark] = await Promise.all(
+      Array.from({ length: 4 }, upload201),
+    );
+    // Uploaded but not shown yet, so not served.
+    expect((await fetchAsset(dashboard.id, darkLogo.id)).status).toBe(404);
+
+    await callService({
+      action: 'updateDashboard',
+      dashboardId: dashboard.id,
+      theme: {
+        header: { logo: { assetId: logo.id, darkAssetId: darkLogo.id, alt: 'Client' } },
+      },
+    });
+    await addWidget(dashboard.id, {
+      type: 'image',
+      assetId: widgetLight.id,
+      darkAssetId: widgetDark.id,
+      alt: 'Creative',
+      fit: 'contain',
+    });
+    for (const asset of [logo, darkLogo, widgetLight, widgetDark])
+      expect((await fetchAsset(dashboard.id, asset.id)).status).toBe(200);
+    const opened = (await callService({ action: 'getDashboard', dashboardId: dashboard.id })) as {
+      assets: ImageAsset[];
+    };
+    expect(opened.assets.map((asset) => asset.id).sort()).toEqual(
+      [logo, darkLogo, widgetLight, widgetDark].map((asset) => asset.id).sort(),
+    );
+
+    await signInToNewWorkspace();
+    const other = await createDashboard();
+    const ownLogo = (await (await upload(other.id, png)).json()) as ImageAsset;
+    // Each image is checked: a foreign one fails even next to one of the workspace's own.
+    for (const logo of [
+      { assetId: darkLogo.id, alt: 'Client' },
+      { assetId: ownLogo.id, darkAssetId: darkLogo.id, alt: 'Client' },
+    ])
+      await expectApiError(
+        callService({
+          action: 'updateDashboard',
+          dashboardId: other.id,
+          theme: { header: { logo } },
+        }),
+        { status: 400, code: 'unknown_asset' },
+      );
+    await expectApiError(
+      addWidget(other.id, {
+        type: 'image',
+        assetId: ownLogo.id,
+        darkAssetId: darkLogo.id,
+        alt: 'Logo',
+        fit: 'contain',
+      }),
+      { status: 400, code: 'unknown_asset' },
+    );
+  });
+
   test('keeps a placeholder without an image next to a real one', async () => {
     const { dashboard, asset } = await dashboardWithImage();
     await addWidget(dashboard.id, { type: 'image', fit: 'contain', title: 'Coming soon' });

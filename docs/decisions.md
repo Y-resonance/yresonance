@@ -158,6 +158,17 @@ explain. Update it when a decision changes, not when an implementation detail do
   brand chart palette leaves semantic colours alone. Themes belong to the dashboard; a later
   workspace theme should be copied into new dashboards, never inherited live, so finished client
   reports never restyle silently.
+- Tables resolve their `tableStyle` the same way, over the theme's `tableDefaults`. Compact reports
+  fit wide tables by sharing the widget width and truncating, with the full value as a tooltip,
+  instead of scrolling sideways. Decimal places drop trailing zeroes unless a metric sets
+  `fixedDecimals`, so existing dashboards render unchanged. Currency always keeps its cents.
+- The report header (logo and tagline) is part of the theme rather than a widget, so every page,
+  including new ones, shows the same header without copies to keep in sync. Images can carry a
+  separate dark-mode asset instead of an automatic recolouring, which would break coloured logos.
+- Text and table widgets can set `autoHeight`. Viewers then size the grid rows only those widgets
+  cover to their content, and rows they share with fixed widgets can grow but not shrink; widgets
+  below move along. The stored grid and the builder keep integer rows, so layout tools, undo and
+  collaboration are unchanged.
 - Dashboard-wide settings live on their own page, `/dashboards/:id/settings`, opened next to Share.
   The builder's inspector only edits the selected widget.
 - `updateWidget` takes a full definition. No deep patches, because patches on arrays such as

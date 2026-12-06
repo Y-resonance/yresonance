@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import type { Appearance, DashboardTheme } from './schema';
+import type { Appearance, DashboardTheme, TableStyle } from './schema';
 
 type Color = NonNullable<Appearance['background']>;
 
@@ -35,6 +35,39 @@ export function resolveAppearance(
     borderWidth: pick('borderWidth'),
     borderStyle: pick('borderStyle'),
     shadow: pick('shadow'),
+  };
+}
+
+/** Matches the table classes from before table styles existed, so unstyled tables are unchanged. */
+const defaultTableStyle = {
+  density: 'comfortable',
+  textSize: 'xs',
+  columnSizing: 'content',
+} as const satisfies TableStyle;
+
+/** Dimension column width of a 'fit' table that sets none; wide enough for a campaign name. */
+export const fitDimensionColumnWidth = 160;
+
+/**
+ * Field by field: the table's own value, then the theme's table defaults, then the app default.
+ * A separator colour on its own draws a 2px line, so picking a colour is enough to see it.
+ * Without a dimension width, 'content' tables let names take the room they need and 'fit' tables
+ * use fitDimensionColumnWidth.
+ */
+export function resolveTableStyle(
+  theme: DashboardTheme | undefined,
+  tableStyle: TableStyle | undefined,
+) {
+  const pick = <K extends keyof TableStyle>(key: K) =>
+    tableStyle?.[key] ?? theme?.tableDefaults?.[key];
+  const headerSeparatorColor = pick('headerSeparatorColor');
+  return {
+    density: pick('density') ?? defaultTableStyle.density,
+    textSize: pick('textSize') ?? defaultTableStyle.textSize,
+    columnSizing: pick('columnSizing') ?? defaultTableStyle.columnSizing,
+    dimensionColumnWidth: pick('dimensionColumnWidth'),
+    headerSeparatorColor,
+    headerSeparatorWidth: pick('headerSeparatorWidth') ?? (headerSeparatorColor ? 2 : 0),
   };
 }
 
