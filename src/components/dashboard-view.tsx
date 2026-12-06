@@ -1303,7 +1303,22 @@ export function Result({
                             : undefined
                         }
                       >
-                        {scale?.style === 'bar' && position !== undefined ? (
+                        {scale?.style === 'bar' && position !== undefined && fit ? (
+                          // Shared columns can be too narrow for a bar beside the value, so the
+                          // bar sits behind it instead.
+                          <div className="relative">
+                            <span
+                              aria-hidden
+                              data-slot="color-scale-bar"
+                              className="absolute inset-y-0 left-0 rounded-sm"
+                              style={{
+                                width: `${position * 100}%`,
+                                backgroundColor: colorScaleTint(scale.color, 35),
+                              }}
+                            />
+                            <div className="relative">{truncated(column, value)}</div>
+                          </div>
+                        ) : scale?.style === 'bar' && position !== undefined ? (
                           <div className="flex items-center gap-2">
                             <span aria-hidden className="h-3 min-w-8 flex-1">
                               <span

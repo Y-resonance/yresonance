@@ -108,6 +108,7 @@ test('a narrow fit table shares half its width between its name columns', async 
           source: { kind: 'field', fieldId: 'f_spend', aggregation: 'sum' },
           userDefinedName: name,
           dataType: 'number',
+          colorScale: { style: 'bar', color: 'positive' },
         })),
         resultLimit: { mode: 'top', amount: 10 },
         tableStyle: { columnSizing: 'fit', dimensionColumnWidth: 640 },
@@ -124,12 +125,19 @@ test('a narrow fit table shares half its width between its name columns', async 
         label,
         kind: 'metric',
         dataType: 'number',
+        colorScale: { style: 'bar', color: 'positive' },
+        bounds: { min: 56, max: 1234 },
       })),
     ];
-    const row = Object.fromEntries(
-      columns.map((column) => [column.key, column.kind === 'metric' ? 1234 : 'Spring sale video']),
+    const rows = [1234, 56].map((amount) =>
+      Object.fromEntries(
+        columns.map((column) => [
+          column.key,
+          column.kind === 'metric' ? amount : 'Spring sale video',
+        ]),
+      ),
     );
-    await route.fulfill({ json: { ok: true, data: { rows: [row], columns, hasMore: false } } });
+    await route.fulfill({ json: { ok: true, data: { rows, columns, hasMore: false } } });
   });
   await page.goto('/dashboards/dash_demo');
   const table = page.getByRole('table');
@@ -143,4 +151,19 @@ test('a narrow fit table shares half its width between its name columns', async 
   expect(measured.table).toBeLessThan(640);
   for (const width of measured.names) expect(width).toBeCloseTo(measured.table / 4, -1);
   expect(measured.overflow).toBe(0);
+
+  // Bar colour scales sit behind their values, so they need no width and stay inside their cells.
+  const cells = await table.locator('td:has([data-slot="color-scale-bar"])').evaluateAll((tds) =>
+    tds.map((td) => {
+      const cell = td.getBoundingClientRect();
+      const bar = td.querySelector('[data-slot="color-scale-bar"]')!.getBoundingClientRect();
+      return {
+        value: td.querySelector('.truncate')!.getBoundingClientRect().width,
+        inside: bar.left >= cell.left && bar.right <= cell.right,
+      };
+    }),
+  );
+  expect(cells.length).toBeGreaterThan(0);
+  for (const cell of cells) expect(cell).toEqual({ value: expect.any(Number), inside: true });
+  expect(Math.min(...cells.map((cell) => cell.value))).toBeGreaterThan(0);
 });
