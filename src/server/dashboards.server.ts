@@ -54,7 +54,7 @@ import {
   nextDashboardTimestamp,
 } from './dashboard-records.server';
 import { validateLibraryMetricInput, newLibraryMetricValues } from './formulas.server';
-import { dashboardImageAssets } from './image-assets.server';
+import { assertWorkspaceAsset, dashboardImageAssets } from './image-assets.server';
 
 export async function bootstrap() {
   const session = await requireSession();
@@ -418,6 +418,9 @@ export async function duplicateDashboard(
 
 export async function updateDashboard(request: Extract<ApiRequest, { action: 'updateDashboard' }>) {
   const access = await authorizeDashboard(request.dashboardId, 'editor');
+  const logo = request.theme?.header?.logo;
+  for (const assetId of [logo?.assetId, logo?.darkAssetId])
+    if (assetId) await assertWorkspaceAsset(access.document.workspaceId, assetId);
   const updated = {
     ...access.document,
     name: request.name ?? access.document.name,

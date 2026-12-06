@@ -71,8 +71,17 @@ that widget since, or `empty`) with the remaining depths.
 
 Styling goes through the same generic writes. `updateDashboard` takes a `theme` that replaces the
 stored one (`{}` clears it): `brandColor`, `canvasBackground`, `chartPalette` (`brand` derives the
-series colours from `brandColor`), and `widgetDefaults`. Every widget definition takes an optional
-`appearance` with the same fields as `widgetDefaults`, and each field it sets wins over the theme.
+series colours from `brandColor`), `widgetDefaults`, `tableDefaults`, and `header`. Every widget
+definition takes an optional `appearance` with the same fields as `widgetDefaults`, and each field it
+sets wins over the theme. Tables take a `tableStyle` with the same fields as `tableDefaults`:
+`density` (`comfortable`, `compact`), `textSize` (`2xs`, `xs`, `sm`), `columnSizing` (`fit` shares
+the widget width and truncates instead of scrolling sideways), `dimensionColumnWidth` in pixels,
+`headerSeparatorColor`, and `headerSeparatorWidth` for a line under the headings. A colour alone
+draws a 2px line; a weight alone uses the brand colour. Metric `displayFormat` takes `radix` and
+`fixedDecimals: true` to keep trailing zeroes. Text and table widgets take `autoHeight: true`, so
+viewers see them as tall as their content and widgets below move with them; the builder keeps the
+stored height. `theme.header` shows a `logo` (`assetId`, optional `darkAssetId`, `alt`) and a
+`tagline` above every page.
 Colours are `theme:brand`, `theme:surface`, `theme:muted`, `theme:foreground`, or `#rrggbb`.
 Theme references follow the viewer's light or dark mode. A hex background pins the mode whose text
 reads on it, so a white hex canvas renders as a light report for dark-mode viewers too; use
@@ -84,7 +93,8 @@ mailto: and open in a new tab; other links render as plain text. Raw HTML and im
 rendered.
 
 Image widgets reference an uploaded workspace image:
-`{ type: "image", assetId, alt, fit, href, title }`. `listAssets` returns the
+`{ type: "image", assetId, darkAssetId, alt, fit, href, title }`. `darkAssetId` replaces the image
+in dark mode, for example a white version of a dark logo. `listAssets` returns the
 workspace's images with ids, names, dimensions, sizes, and the upload limit. Agents place an existing
 image with `addWidget` or `updateWidget`; uploading stays a GUI action. `href` must be an `https:`
 URL and opens in a new tab. `alt` is required with an `assetId`. Without an `assetId` the widget is a

@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { useApi } from '#/api/query';
 import { AppShell } from '#/components/app-shell';
 import { ThemeSettings } from '#/components/dashboard-builder/appearance-settings';
+import { HeaderSettings } from '#/components/dashboard-builder/header-settings';
 import { useDashboardPayload } from '#/components/dashboard-payload';
 import { DashboardVersions } from '#/components/dashboard-versions';
 import { ErrorState, LoadingState } from '#/components/request-state';
@@ -27,7 +28,7 @@ export const Route = createFileRoute('/dashboards/$dashboardId_/settings')({
       { title: pageTitle('Dashboard settings') },
       {
         name: 'description',
-        content: `Set the theme of a dashboard and restore earlier versions in ${appName}.`,
+        content: `Set the header and theme of a dashboard and restore earlier versions in ${appName}.`,
       },
     ],
   }),
@@ -142,6 +143,14 @@ function DashboardSettingsContent() {
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
+      <HeaderSettings
+        dashboardId={dashboardId}
+        header={payload.dashboard.theme?.header}
+        onChange={(header) => {
+          const { header: _previous, ...theme } = payload.dashboard.theme ?? {};
+          void updateTheme(header ? { ...theme, header } : theme);
+        }}
+      />
       <ThemeSettings
         theme={payload.dashboard.theme}
         onChange={(theme) => void updateTheme(theme)}

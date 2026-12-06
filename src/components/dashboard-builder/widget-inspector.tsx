@@ -65,7 +65,7 @@ import {
   EditFormulaButton,
 } from './field-picker';
 import { MetricSettings } from './metric-settings';
-import { AppearanceSettings } from './appearance-settings';
+import { AppearanceSettings, TableStyleSettings } from './appearance-settings';
 import { resolveAppearance } from '#/domain/appearance';
 import { ImageSettings } from './image-asset-picker';
 
@@ -360,6 +360,27 @@ export function WidgetSettings({
             />
           ) : null}
         </>
+      ) : null}
+      {definition.type === 'table' ? (
+        <TableStyleSettings
+          value={definition.tableStyle}
+          defaults={theme?.tableDefaults}
+          theme={theme}
+          onChange={(tableStyle) => void commit({ ...definition, tableStyle })}
+        />
+      ) : null}
+      {definition.type === 'text' || definition.type === 'table' ? (
+        <Field orientation="horizontal">
+          <FieldLabel htmlFor={`auto-height-${widget.id}`}>Fit height to content</FieldLabel>
+          <Switch
+            id={`auto-height-${widget.id}`}
+            checked={definition.autoHeight ?? false}
+            onCheckedChange={(autoHeight) =>
+              void commit({ ...definition, autoHeight: autoHeight || undefined })
+            }
+          />
+          <FieldDescription>Viewers see it as tall as its content.</FieldDescription>
+        </Field>
       ) : null}
       <Separator />
       <AppearanceSettings

@@ -40,6 +40,7 @@ import {
   type ComboMetric,
   type ControlState,
   type DashboardDocument,
+  type DashboardHeader,
   type DashboardTheme,
   type DashboardWidget,
   type DateRange,
@@ -67,8 +68,11 @@ import { textBoxClasses, textStyleClasses, valueStyleClasses } from '#/domain/te
 import { RichText } from '#/components/rich-text';
 import { colorsPerCategory, paletteColor } from '#/domain/chart-colors';
 import {
+  cssColor,
   dashboardCanvasScheme,
   dashboardCanvasStyle,
+  fitDimensionColumnWidth,
+  resolveTableStyle,
   widgetBox,
   type WidgetBox,
 } from '#/domain/appearance';
@@ -166,6 +170,7 @@ function DashboardGrid({
   }, [dashboard.id, pageId]);
   const controls = ordered.filter((widget) => isControlWidget(widget));
   const cards = ordered.filter((widget) => !isControlWidget(widget));
+  const gridRows = contentSizedRows(widgets);
   const renderWidget = (widget: DashboardWidget) => (
     <div
       key={widget.id}
@@ -192,15 +197,19 @@ function DashboardGrid({
       />
     </div>
   );
-  return (
+  const grid = (
     <div
       data-scheme={dashboardCanvasScheme(dashboard.theme)}
-      className="grid grid-cols-1 gap-4 md:isolate md:auto-rows-[var(--grid-row-height)] md:grid-cols-12 md:gap-[var(--grid-gap)] md:p-[var(--grid-gap)]"
+      className={cn(
+        'grid grid-cols-1 gap-4 md:isolate md:auto-rows-[var(--grid-row-height)] md:grid-cols-12 md:gap-[var(--grid-gap)] md:p-[var(--grid-gap)]',
+        gridRows && 'md:[grid-template-rows:var(--grid-rows)]',
+      )}
       style={
         {
           ...dashboardCanvasStyle(dashboard.theme),
           '--grid-row-height': `${DASHBOARD_GRID.rowHeight}px`,
           '--grid-gap': `${DASHBOARD_GRID.margin[0]}px`,
+          ...(gridRows ? { '--grid-rows': gridRows } : {}),
         } as CSSProperties
       }
     >
@@ -242,6 +251,83 @@ function DashboardGrid({
       {cards.map(renderWidget)}
     </div>
   );
+  if (!hasDashboardHeader(dashboard.theme?.header)) return grid;
+  return (
+    <div className="flex flex-col">
+      <DashboardHeaderBar dashboard={dashboard} shareToken={shareToken} />
+      {grid}
+    </div>
+  );
+}
+
+export function hasDashboardHeader(header: DashboardHeader | undefined) {
+  return Boolean(header?.logo || header?.tagline);
+}
+
+// Rendered logo height. Wide logos stay compact; tall ones get narrow.
+const headerLogoHeight = 40;
+
+/**
+ * The dashboard's logo and tagline, above every page. It sits on the canvas background so it reads
+ * as part of the report rather than as app chrome.
+ */
+export function DashboardHeaderBar({
+  dashboard,
+  shareToken,
+}: {
+  dashboard: Pick<DashboardDocument, 'id' | 'theme'>;
+  shareToken?: string;
+}) {
+  const header = dashboard.theme?.header;
+  const logo = header?.logo;
+  return (
+    <header
+      aria-label="Report header"
+      data-scheme={dashboardCanvasScheme(dashboard.theme)}
+      className="flex min-h-14 items-center justify-between gap-4 py-2 md:px-2"
+      style={dashboardCanvasStyle(dashboard.theme)}
+    >
+      {logo ? (
+        <ThemedImage
+          dashboardId={dashboard.id}
+          shareToken={shareToken}
+          assetId={logo.assetId}
+          darkAssetId={logo.darkAssetId}
+          alt={logo.alt}
+          sizes={(asset) => `${Math.ceil((headerLogoHeight * asset.width) / asset.height)}px`}
+          className="h-10 w-auto max-w-[50%] min-w-0 object-contain object-left"
+        />
+      ) : (
+        <span />
+      )}
+      {header?.tagline ? (
+        <p className="min-w-0 text-right text-sm text-muted-foreground">{header.tagline}</p>
+      ) : null}
+    </header>
+  );
+}
+
+function hasAutoHeight(widget: DashboardWidget) {
+  return 'autoHeight' in widget.definition && Boolean(widget.definition.autoHeight);
+}
+
+/**
+ * Row tracks for a page with auto-height widgets, or undefined to keep fixed rows. A row only
+ * auto-height widgets cover follows their content, so they shrink and grow; a row a fixed widget
+ * shares can grow but never get shorter than it is today, and every other row keeps its height.
+ * Widgets below an auto-height widget move with it, so nothing is clipped or covered.
+ */
+export function contentSizedRows(widgets: DashboardWidget[]) {
+  if (!widgets.some(hasAutoHeight)) return undefined;
+  const bottom = Math.max(...widgets.map((widget) => widget.layout.y + widget.layout.height));
+  return Array.from({ length: bottom }, (_, row) => {
+    const covering = widgets.filter(
+      (widget) => widget.layout.y <= row && row < widget.layout.y + widget.layout.height,
+    );
+    const auto = covering.filter(hasAutoHeight).length;
+    if (!auto) return 'var(--grid-row-height)';
+    return auto === covering.length ? 'auto' : 'minmax(var(--grid-row-height), auto)';
+  }).join(' ');
 }
 
 function isControlWidget(widget: DashboardWidget) {
@@ -344,6 +430,7 @@ function Widget({
   return (
     <QueryCard
       box={box}
+      theme={theme}
       widget={widget}
       dashboardId={dashboardId}
       shareToken={shareToken}
@@ -421,7 +508,12 @@ function ImageWidget({
             widget={widget}
             definition={definition}
             assetId={assetId}
-            asset={assets.get(assetId)}
+            // Same wait as above for a dark image that was just picked; light stands in meanwhile.
+            darkAssetId={
+              builder && definition.darkAssetId && !assets.has(definition.darkAssetId)
+                ? undefined
+                : definition.darkAssetId
+            }
             dashboardId={dashboardId}
             shareToken={shareToken}
             linked={!builder}
@@ -436,7 +528,7 @@ function ImageContent({
   widget,
   definition,
   assetId,
-  asset,
+  darkAssetId,
   dashboardId,
   shareToken,
   linked,
@@ -444,26 +536,19 @@ function ImageContent({
   widget: DashboardWidget;
   definition: Extract<DashboardWidget['definition'], { type: 'image' }>;
   assetId: string;
-  asset: ImageAsset | undefined;
+  darkAssetId: string | undefined;
   dashboardId: string;
   shareToken?: string;
   linked: boolean;
 }) {
-  const url = (width?: number) => imageAssetUrl(dashboardId, assetId, { width, shareToken });
   const image = (
-    <img
-      src={url()}
+    <ThemedImage
+      dashboardId={dashboardId}
+      shareToken={shareToken}
+      assetId={assetId}
+      darkAssetId={darkAssetId}
       alt={definition.alt}
-      loading="lazy"
-      decoding="async"
-      {...(asset
-        ? {
-            srcSet: imageSrcSet(asset.width, url),
-            sizes: imageSizes(widget.layout, asset, definition.fit),
-            width: asset.width,
-            height: asset.height,
-          }
-        : {})}
+      sizes={(asset) => imageSizes(widget.layout, asset, definition.fit)}
       className={cn(
         'size-full min-h-0',
         definition.fit === 'cover' ? 'object-cover' : 'object-contain',
@@ -480,6 +565,63 @@ function ImageContent({
     >
       {image}
     </a>
+  );
+}
+
+/**
+ * An uploaded image, and with a dark variant that one instead wherever dark mode applies, pinned
+ * widget and canvas schemes included. The hidden variant is lazy, so viewers download only one.
+ */
+function ThemedImage({
+  dashboardId,
+  shareToken,
+  assetId,
+  darkAssetId,
+  alt,
+  sizes,
+  className,
+}: {
+  dashboardId: string;
+  shareToken?: string;
+  assetId: string;
+  darkAssetId?: string;
+  alt: string | undefined;
+  sizes: (asset: ImageAsset) => string;
+  className: string;
+}) {
+  const assets = useContext(DashboardAssetsContext);
+  const image = (id: string, mode?: 'light' | 'dark') => {
+    const asset = assets.get(id);
+    const url = (width?: number) => imageAssetUrl(dashboardId, id, { width, shareToken });
+    return (
+      <img
+        key={id}
+        src={url()}
+        alt={alt}
+        loading="lazy"
+        decoding="async"
+        {...(asset
+          ? {
+              srcSet: imageSrcSet(asset.width, url),
+              sizes: sizes(asset),
+              width: asset.width,
+              height: asset.height,
+            }
+          : {})}
+        className={cn(
+          className,
+          mode === 'light' && 'dark:hidden',
+          mode === 'dark' && 'hidden dark:block',
+        )}
+      />
+    );
+  };
+  if (!darkAssetId) return image(assetId);
+  return (
+    <>
+      {image(assetId, 'light')}
+      {image(darkAssetId, 'dark')}
+    </>
   );
 }
 
@@ -699,6 +841,7 @@ interface WidgetQueryResult {
 
 function QueryCard({
   box,
+  theme,
   widget,
   dashboardId,
   shareToken,
@@ -706,6 +849,7 @@ function QueryCard({
   controlState,
 }: {
   box: WidgetBox;
+  theme: DashboardTheme | undefined;
   widget: DashboardWidget;
   dashboardId: string;
   shareToken?: string;
@@ -835,6 +979,7 @@ function QueryCard({
           <div className="min-h-0 flex-1">
             <Result
               definition={definition}
+              theme={theme}
               rows={rows}
               columns={columns}
               comparisonRows={comparisonRows}
@@ -894,6 +1039,7 @@ function DrillBreadcrumb({
 
 export function Result({
   definition,
+  theme,
   rows,
   columns,
   comparisonRows,
@@ -905,6 +1051,8 @@ export function Result({
   onDrill,
 }: {
   definition: Extract<DashboardWidget['definition'], { title: string }>;
+  // Supplies the theme's table defaults.
+  theme?: DashboardTheme;
   rows: Record<string, unknown>[];
   columns: QueryResultColumn[];
   comparisonRows?: Record<string, unknown>[];
@@ -1011,16 +1159,54 @@ export function Result({
       ...tableMetricColumns,
     ];
     const summary = definition.showSummaryRow ? summaryRow : undefined;
+    const style = resolveTableStyle(theme, definition.tableStyle);
+    const fit = style.columnSizing === 'fit';
+    const compact = style.density === 'compact';
+    const dimensionWidth =
+      style.dimensionColumnWidth ?? (fit ? fitDimensionColumnWidth : undefined);
+    const headClass = compact ? 'h-6 px-1.5 py-0.5' : 'h-8 py-1';
+    const cellClass = compact ? 'h-6 px-1.5 py-0.5' : 'h-7 px-2 py-1';
+    // With fixed columns, long headings wrap instead of widening their column.
+    const headTextClass = fit && 'whitespace-normal align-bottom [overflow-wrap:anywhere]';
+    // An inset shadow instead of a border, because borders on a sticky header scroll away.
+    const separator = style.headerSeparatorWidth
+      ? {
+          boxShadow: `inset 0 -${style.headerSeparatorWidth}px 0 ${cssColor(
+            style.headerSeparatorColor ?? 'theme:brand',
+            theme,
+          )}`,
+        }
+      : undefined;
+    const dimensionHeadStyle = (bottom: boolean): CSSProperties => ({
+      ...(bottom ? separator : {}),
+      ...(dimensionWidth ? (fit ? { width: dimensionWidth } : { maxWidth: dimensionWidth }) : {}),
+    });
+    // Cut-off values keep their full text as a tooltip.
+    const truncated = (column: QueryResultColumn, value: ReactNode) =>
+      fit || (column.kind === 'dimension' && dimensionWidth) ? (
+        <div
+          className="truncate"
+          title={typeof value === 'string' ? value : undefined}
+          style={column.kind === 'dimension' && !fit ? { maxWidth: dimensionWidth } : undefined}
+        >
+          {value}
+        </div>
+      ) : (
+        value
+      );
     return (
       <div className="space-y-3">
-        <Table className="text-xs">
-          <TableHeader className="sticky top-0 z-10 bg-card">
+        <Table className={cn(tableTextClasses[style.textSize], fit && 'table-fixed')}>
+          <TableHeader
+            className={cn('sticky top-0 z-10 bg-card', separator && '[&_tr:last-child]:border-b-0')}
+          >
             <TableRow>
               {rowColumns.map((column) => (
                 <TableHead
                   key={column.key}
                   rowSpan={pivotSeries ? 2 : undefined}
-                  className="h-8 py-1"
+                  className={cn(headClass, headTextClass)}
+                  style={dimensionHeadStyle(true)}
                 >
                   {column.label}
                 </TableHead>
@@ -1030,13 +1216,17 @@ export function Result({
                     <TableHead
                       key={series.key}
                       colSpan={metricColumns.length}
-                      className="h-8 border-l py-1 text-center"
+                      className={cn(headClass, headTextClass, 'border-l text-center')}
                     >
                       {series.label}
                     </TableHead>
                   ))
                 : metricColumns.map((column) => (
-                    <TableHead key={column.key} className="h-8 py-1 text-right">
+                    <TableHead
+                      key={column.key}
+                      className={cn(headClass, headTextClass, 'text-right')}
+                      style={separator}
+                    >
                       {column.label}
                     </TableHead>
                   ))}
@@ -1047,7 +1237,12 @@ export function Result({
                   metricColumns.map((column) => (
                     <TableHead
                       key={`${series.key}_${column.key}`}
-                      className="h-7 border-l py-1 text-right"
+                      className={cn(
+                        compact ? 'h-6 px-1.5 py-0.5' : 'h-7 py-1',
+                        headTextClass,
+                        'border-l text-right',
+                      )}
+                      style={separator}
                     >
                       {column.label}
                     </TableHead>
@@ -1089,7 +1284,7 @@ export function Result({
                       <TableCell
                         key={column.key}
                         className={cn(
-                          'h-7 px-2 py-1',
+                          cellClass,
                           column.kind === 'metric' && 'text-right tabular-nums',
                           conditionalFormatClass(row[column.key], column),
                         )}
@@ -1111,10 +1306,10 @@ export function Result({
                                 }}
                               />
                             </span>
-                            {value}
+                            {truncated(column, value)}
                           </div>
                         ) : (
-                          value
+                          truncated(column, value)
                         )}
                       </TableCell>
                     );
@@ -1127,16 +1322,16 @@ export function Result({
                 {columns.map((column, columnIndex) => (
                   <TableCell
                     key={column.key}
-                    className={cn(
-                      'h-7 px-2 py-1',
-                      column.kind === 'metric' && 'text-right tabular-nums',
-                    )}
+                    className={cn(cellClass, column.kind === 'metric' && 'text-right tabular-nums')}
                   >
-                    {columnIndex === 0 && definition.dimensions.length > 0
-                      ? 'Summary'
-                      : columnIndex < definition.dimensions.length
-                        ? ''
-                        : formatValue(summary[column.key], column)}
+                    {truncated(
+                      column,
+                      columnIndex === 0 && definition.dimensions.length > 0
+                        ? 'Summary'
+                        : columnIndex < definition.dimensions.length
+                          ? ''
+                          : formatValue(summary[column.key], column),
+                    )}
                   </TableCell>
                 ))}
               </TableRow>
@@ -1148,16 +1343,22 @@ export function Result({
             <p className="mb-2 text-sm font-medium">
               {definition.comparison?.mode === 'previousYear' ? 'Previous year' : 'Previous period'}
             </p>
-            <Table>
+            <Table className={cn(tableTextClasses[style.textSize], fit && 'table-fixed')}>
               <TableBody>
                 {tableComparisonRows.map((row, index) => (
                   <TableRow key={index}>
                     {tableColumns.map((column) => (
                       <TableCell
                         key={column.key}
-                        className={cn(column.kind === 'metric' && 'text-right tabular-nums')}
+                        className={cn(
+                          compact && cellClass,
+                          column.kind === 'metric' && 'text-right tabular-nums',
+                        )}
+                        style={
+                          column.kind === 'dimension' && fit ? { width: dimensionWidth } : undefined
+                        }
                       >
-                        {formatValue(row[column.key], column)}
+                        {truncated(column, formatValue(row[column.key], column))}
                       </TableCell>
                     ))}
                   </TableRow>
@@ -1543,6 +1744,9 @@ export function Result({
   );
 }
 
+// Text sizes a table can use. '2xs' is the compact report size between xs and the 10px axis labels.
+const tableTextClasses = { '2xs': 'text-[11px]', xs: 'text-xs', sm: 'text-sm' } as const;
+
 function conditionalFormatClass(value: unknown, column: QueryResultColumn) {
   if (column.kind !== 'metric') return undefined;
   const number = Number(value);
@@ -1642,20 +1846,23 @@ export function formatValue(value: unknown, column: QueryResultColumn): ReactNod
     );
   }
   const radix = column.radix ?? 2;
-  if (column.dataType === 'duration') return formatDuration(number, radix);
+  // Currency always keeps its cents; other types drop trailing zeroes unless fixedDecimals is set.
+  const digits = {
+    maximumFractionDigits: radix,
+    ...(column.fixedDecimals || column.dataType === 'currency'
+      ? { minimumFractionDigits: radix }
+      : {}),
+  };
+  if (column.dataType === 'duration') return formatDuration(number, digits);
   if (column.dataType === 'percent')
-    return new Intl.NumberFormat(undefined, {
-      style: 'percent',
-      maximumFractionDigits: radix,
-    }).format(number);
+    return new Intl.NumberFormat(undefined, { style: 'percent', ...digits }).format(number);
   if (column.dataType === 'currency')
     return new Intl.NumberFormat(undefined, {
       style: 'currency',
       currency: column.currency ?? 'EUR',
-      maximumFractionDigits: radix,
-      minimumFractionDigits: radix,
+      ...digits,
     }).format(number);
-  return new Intl.NumberFormat(undefined, { maximumFractionDigits: radix }).format(number);
+  return new Intl.NumberFormat(undefined, digits).format(number);
 }
 
 function numericMetricValue(value: unknown, column: QueryResultColumn) {
@@ -1728,11 +1935,10 @@ export function formatAxisValue(value: unknown, column: QueryResultColumn) {
   }).format(number);
 }
 
-function formatDuration(seconds: number, radix: number) {
+function formatDuration(seconds: number, digits: Intl.NumberFormatOptions) {
   const sign = seconds < 0 ? '-' : '';
   const absolute = Math.abs(seconds);
-  if (absolute < 60)
-    return `${sign}${new Intl.NumberFormat(undefined, { maximumFractionDigits: radix }).format(absolute)}s`;
+  if (absolute < 60) return `${sign}${new Intl.NumberFormat(undefined, digits).format(absolute)}s`;
   const rounded = Math.round(absolute);
   const hours = Math.floor(rounded / 3_600);
   const minutes = Math.floor((rounded % 3_600) / 60);

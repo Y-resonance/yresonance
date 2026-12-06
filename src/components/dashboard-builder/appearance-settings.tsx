@@ -1,7 +1,19 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { RotateCcwIcon } from 'lucide-react';
-import { type Appearance, type DashboardTheme, themeColorSchema } from '#/domain/schema';
-import { cssColor, defaultAppearance, type ResolvedAppearance } from '#/domain/appearance';
+import {
+  type Appearance,
+  type DashboardTheme,
+  type TableStyle,
+  tableStyleSchema,
+  themeColorSchema,
+} from '#/domain/schema';
+import {
+  cssColor,
+  defaultAppearance,
+  fitDimensionColumnWidth,
+  resolveTableStyle,
+  type ResolvedAppearance,
+} from '#/domain/appearance';
 import { Button } from '#/components/ui/button';
 import { Field, FieldLabel } from '#/components/ui/field';
 import { Input } from '#/components/ui/input';
@@ -146,6 +158,120 @@ export function AppearanceSettings({
   );
 }
 
+const tableOptionLabels = {
+  density: { comfortable: 'Comfortable', compact: 'Compact' },
+  textSize: { '2xs': '11 px', xs: '12 px', sm: '14 px' },
+  columnSizing: { content: 'Size to values', fit: 'Fit to width' },
+} as const satisfies {
+  [K in 'density' | 'textSize' | 'columnSizing']: Record<NonNullable<TableStyle[K]>, string>;
+};
+
+/**
+ * How a table is drawn, for one table or as the theme's table defaults. Unset fields show what they
+ * inherit in muted text, like the widget style.
+ */
+export function TableStyleSettings({
+  label = 'Table style',
+  value,
+  defaults,
+  theme,
+  onChange,
+}: {
+  label?: string;
+  value: TableStyle | undefined;
+  /** What unset fields fall back to before the app default: the theme's table defaults. */
+  defaults: TableStyle | undefined;
+  theme: DashboardTheme | undefined;
+  onChange: (tableStyle: TableStyle | undefined) => void;
+}) {
+  // Placeholders show what the table draws, so a colour alone already shows its 2px line.
+  const inherited = resolveTableStyle({ tableDefaults: defaults }, value);
+  function update<K extends keyof TableStyle>(key: K, next: TableStyle[K]) {
+    const draft: TableStyle = { ...value, [key]: next };
+    if (next === undefined) delete draft[key];
+    onChange(Object.keys(draft).length ? draft : undefined);
+  }
+  const row = <K extends keyof TableStyle>(key: K, rowLabel: string, control: ReactNode) => (
+    <SettingRow
+      label={rowLabel}
+      inherited={value?.[key] === undefined}
+      onReset={() => update(key, undefined)}
+    >
+      {control}
+    </SettingRow>
+  );
+  const select = <K extends 'density' | 'textSize' | 'columnSizing'>(key: K, rowLabel: string) =>
+    row(
+      key,
+      rowLabel,
+      <NativeSelect
+        aria-label={`${label}: ${rowLabel.toLowerCase()}`}
+        className={cn('w-full', value?.[key] === undefined && 'text-muted-foreground')}
+        value={value?.[key] ?? inherited[key]}
+        onChange={(event) => {
+          const parsed = tableStyleSchema.shape[key].safeParse(event.target.value);
+          if (parsed.success) update(key, parsed.data as TableStyle[K]);
+        }}
+      >
+        {Object.entries(tableOptionLabels[key]).map(([option, optionLabel]) => (
+          <NativeSelectOption key={option} value={option}>
+            {optionLabel}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>,
+    );
+  return (
+    <Field>
+      <FieldLabel>{label}</FieldLabel>
+      <div className="grid grid-cols-2 gap-2">
+        {select('density', 'Density')}
+        {select('textSize', 'Text size')}
+        {select('columnSizing', 'Columns')}
+        {row(
+          'dimensionColumnWidth',
+          'Name width px',
+          <NumberSetting
+            label={`${label}: name column width`}
+            value={value?.dimensionColumnWidth}
+            inherited={
+              inherited.dimensionColumnWidth ??
+              (inherited.columnSizing === 'fit' ? fitDimensionColumnWidth : 'Auto')
+            }
+            min={48}
+            max={640}
+            onChange={(next) => update('dimensionColumnWidth', next)}
+          />,
+        )}
+        {row(
+          'headerSeparatorColor',
+          'Heading line',
+          <ColorPicker
+            label={`${label}: heading line color`}
+            value={value?.headerSeparatorColor}
+            inherited={
+              inherited.headerSeparatorColor ??
+              (inherited.headerSeparatorWidth ? 'theme:brand' : undefined)
+            }
+            theme={theme}
+            onChange={(next) => update('headerSeparatorColor', next)}
+          />,
+        )}
+        {row(
+          'headerSeparatorWidth',
+          'Line weight',
+          <NumberSetting
+            label={`${label}: heading line weight`}
+            value={value?.headerSeparatorWidth}
+            inherited={inherited.headerSeparatorWidth}
+            max={8}
+            onChange={(next) => update('headerSeparatorWidth', next)}
+          />,
+        )}
+      </div>
+    </Field>
+  );
+}
+
 /** The dashboard theme: brand, canvas, chart palette and the defaults every widget inherits. */
 export function ThemeSettings({
   theme,
@@ -213,6 +339,13 @@ export function ThemeSettings({
         inherited={defaultAppearance}
         theme={theme}
         onChange={(widgetDefaults) => update('widgetDefaults', widgetDefaults)}
+      />
+      <TableStyleSettings
+        label="Tables"
+        value={theme?.tableDefaults}
+        defaults={undefined}
+        theme={theme}
+        onChange={(tableDefaults) => update('tableDefaults', tableDefaults)}
       />
     </section>
   );
@@ -387,19 +520,21 @@ function HexInput({
 }
 
 /**
- * Whole numbers from 0 to max: anything else snaps to the nearest allowed value on commit, so the
- * field shows what was saved. Empty shows the inherited value as placeholder.
+ * Whole numbers from min (0 by default) to max: anything else snaps to the nearest allowed value on
+ * commit, so the field shows what was saved. Empty shows the inherited value as placeholder.
  */
 function NumberSetting({
   label,
   value,
   inherited,
+  min = 0,
   max,
   onChange,
 }: {
   label: string;
   value: number | undefined;
-  inherited: number;
+  inherited: number | string;
+  min?: number;
   max: number;
   onChange: (value: number | undefined) => void;
 }) {
@@ -407,7 +542,7 @@ function NumberSetting({
   useEffect(() => setInput(value === undefined ? '' : String(value)), [value]);
   const commit = () => {
     if (input.trim() === '') return value === undefined ? undefined : onChange(undefined);
-    const next = Math.min(max, Math.max(0, Math.round(Number(input))));
+    const next = Math.min(max, Math.max(min, Math.round(Number(input))));
     setInput(String(next));
     if (next !== value) onChange(next);
   };
@@ -415,7 +550,7 @@ function NumberSetting({
     <Input
       aria-label={label}
       type="number"
-      min={0}
+      min={min}
       max={max}
       value={input}
       placeholder={String(inherited)}

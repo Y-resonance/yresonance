@@ -404,10 +404,11 @@ export async function validateDefinition(
       'multiple_default_values_not_allowed',
       'A single-select filter accepts only one default value.',
     );
-  if (definition.type === 'image')
-    return definition.assetId
-      ? assertWorkspaceAsset(dashboard.workspaceId, definition.assetId)
-      : undefined;
+  if (definition.type === 'image') {
+    for (const assetId of [definition.assetId, definition.darkAssetId])
+      if (assetId) await assertWorkspaceAsset(dashboard.workspaceId, assetId);
+    return;
+  }
   if (!('dataSourceId' in definition)) return;
   const { dataSource, metadata } =
     context ?? (await loadQueryContext(definition.dataSourceId, dashboard.workspaceId));

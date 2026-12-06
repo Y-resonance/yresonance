@@ -85,6 +85,7 @@ function exportApiRequest({
     ...(input && 'definition' in input && input.definition.type === 'image'
       ? {
           image_has_asset: Boolean(input.definition.assetId),
+          image_has_dark_asset: Boolean(input.definition.darkAssetId),
           image_has_title: Boolean(input.definition.title),
         }
       : {}),
@@ -202,9 +203,19 @@ function widgetProperties(definition: WidgetDefinition) {
         ? definition.titleStyle
         : undefined;
   const valueStyle = 'valueStyle' in definition ? definition.valueStyle : undefined;
+  const tableStyle = definition.type === 'table' ? definition.tableStyle : undefined;
+  const metrics = 'metrics' in definition ? definition.metrics : [];
   const styles = {
     ...(style ? { text_style_fields: appearanceFieldNames(style) } : {}),
     ...(valueStyle ? { value_style_fields: appearanceFieldNames(valueStyle) } : {}),
+    ...(tableStyle ? { table_style_fields: appearanceFieldNames(tableStyle) } : {}),
+    ...('autoHeight' in definition ? { auto_height: Boolean(definition.autoHeight) } : {}),
+    ...(metrics.length
+      ? {
+          fixed_decimal_metrics: metrics.filter((metric) => metric.displayFormat?.fixedDecimals)
+            .length,
+        }
+      : {}),
   };
   if (definition.type !== 'text') return { widget_type: definition.type, ...styles };
   const features = markdownFeatures(definition.content.document);

@@ -136,7 +136,7 @@ export function useWebMcpTools(options: WebMcpOptions) {
             {
               action: 'updateDashboard',
               description:
-                'Update the open dashboard name, timezone, default date range, or theme. theme replaces the stored theme: brandColor, canvasBackground, chartPalette (brand derives series colors from brandColor), and widgetDefaults, the appearance every widget inherits unless it sets its own. Colors are theme:brand, theme:surface, theme:muted, theme:foreground, or #rrggbb. Theme references follow the viewer light or dark mode; a hex background pins the mode its text reads on, so prefer theme:surface and theme:muted for neutral surfaces.',
+                'Update the open dashboard name, timezone, default date range, or theme. theme replaces the stored theme: brandColor, canvasBackground, chartPalette (brand derives series colors from brandColor), widgetDefaults, the appearance every widget inherits unless it sets its own, tableDefaults, the tableStyle every table inherits, and header, a logo ({ assetId, darkAssetId, alt } from listAssets) and tagline shown above every page. Colors are theme:brand, theme:surface, theme:muted, theme:foreground, or #rrggbb. Theme references follow the viewer light or dark mode; a hex background pins the mode its text reads on, so prefer theme:surface and theme:muted for neutral surfaces.',
               readOnly: false,
               fixed,
             },
@@ -164,21 +164,21 @@ export function useWebMcpTools(options: WebMcpOptions) {
             {
               action: 'addWidget',
               description:
-                'Validate and append a widget to the specified page of the open dashboard. Provide its full definition and size. Table metrics can include ordered conditionalFormat threshold rules or a colorScale (heatmap or in-cell bar scaled from the metric minimum to maximum, invert when lower is better), not both; tables with two or more dimensions can set showSubtotals, and pivotDimension creates grouped columns. Bar charts take colorBy to paint one color per metric or one per bar. Combo charts give each metric a mark (bar or line) and an axis (left or right); metrics on one axis must share a dataType. Card titles take titleStyle, scorecard and gauge values take valueStyle (its size sm, base or lg steps around the default that scales with the tile), and text widgets take textStyle. Image widgets take an assetId from listAssets with alt text, fit (contain or cover), an optional https href and an optional title; without assetId they are a placeholder viewers do not see. Every widget takes an optional appearance (background, border, radius, shadow) that overrides the theme widgetDefaults field by field. yresonance computes its coordinates.',
+                'Validate and append a widget to the specified page of the open dashboard. Provide its full definition and size. Table metrics can include ordered conditionalFormat threshold rules or a colorScale (heatmap or in-cell bar scaled from the metric minimum to maximum, invert when lower is better), not both; tables with two or more dimensions can set showSubtotals, and pivotDimension creates grouped columns. Bar charts take colorBy to paint one color per metric or one per bar. Combo charts give each metric a mark (bar or line) and an axis (left or right); metrics on one axis must share a dataType. Card titles take titleStyle, scorecard and gauge values take valueStyle (its size sm, base or lg steps around the default that scales with the tile), and text widgets take textStyle. Image widgets take an assetId from listAssets with alt text, fit (contain or cover), an optional https href and an optional title; without assetId they are a placeholder viewers do not see. Every widget takes an optional appearance (background, border, radius, shadow) that overrides the theme widgetDefaults field by field. Tables take tableStyle (density comfortable or compact, textSize 2xs, xs or sm, columnSizing fit to share the widget width and truncate instead of scrolling sideways, dimensionColumnWidth in px, headerSeparatorColor and headerSeparatorWidth for a line under the headings) that overrides the theme tableDefaults field by field. Metric displayFormat takes radix (decimal places) and fixedDecimals: true to keep trailing zeroes. Text and table widgets take autoHeight: true so viewers see them as tall as their content; widgets below move with it. Image widgets take an optional darkAssetId shown in dark mode. yresonance computes its coordinates.',
               readOnly: false,
               fixed,
             },
             {
               action: 'updateWidget',
               description:
-                'Replace a widget definition on the open dashboard after reading it with getDashboard. Table metrics support ordered conditionalFormat threshold rules with semantic colors or a colorScale heatmap or in-cell bar (invert when lower is better), not both; showSubtotals groups by the first dimension, and pivotDimension creates grouped columns. Bar charts take colorBy to paint one color per metric or one per bar. Combo charts give each metric a mark (bar or line) and an axis (left or right); metrics on one axis must share a dataType. Card titles take titleStyle, scorecard and gauge values take valueStyle (its size sm, base or lg steps around the default that scales with the tile), and text widgets take textStyle. Every widget takes an optional appearance (background, border, radius, shadow) that overrides the theme widgetDefaults field by field. Fails with widget_locked while another editor holds the widget.',
+                'Replace a widget definition on the open dashboard after reading it with getDashboard. Table metrics support ordered conditionalFormat threshold rules with semantic colors or a colorScale heatmap or in-cell bar (invert when lower is better), not both; showSubtotals groups by the first dimension, and pivotDimension creates grouped columns. Bar charts take colorBy to paint one color per metric or one per bar. Combo charts give each metric a mark (bar or line) and an axis (left or right); metrics on one axis must share a dataType. Card titles take titleStyle, scorecard and gauge values take valueStyle (its size sm, base or lg steps around the default that scales with the tile), and text widgets take textStyle. Tables take tableStyle (density, textSize, columnSizing fit, dimensionColumnWidth, headerSeparatorColor, headerSeparatorWidth) over the theme tableDefaults; metric displayFormat takes radix and fixedDecimals: true to keep trailing zeroes; text and table widgets take autoHeight: true to fit viewers to their content; image widgets take an optional darkAssetId for dark mode. Every widget takes an optional appearance (background, border, radius, shadow) that overrides the theme widgetDefaults field by field. Fails with widget_locked while another editor holds the widget.',
               readOnly: false,
               fixed,
             },
             {
               action: 'listAssets',
               description:
-                'List images uploaded to the active workspace, newest first. Returns ids, names, content types, pixel dimensions, byte sizes, and the upload limit. Place one with addWidget or updateWidget as { type: "image", assetId, alt }. Uploading stays a GUI action.',
+                'List images uploaded to the active workspace, newest first. Returns ids, names, content types, pixel dimensions, byte sizes, and the upload limit. Place one with addWidget or updateWidget as { type: "image", assetId, alt }, optionally with a darkAssetId for dark mode, or as the dashboard theme header logo with updateDashboard. Uploading stays a GUI action.',
               readOnly: true,
               fixed,
             },
@@ -506,6 +506,13 @@ export function inputSchemaFor(action: ApiRequest['action'], fixed?: Record<stri
       if (jsonSchema.minimum === Number.MIN_SAFE_INTEGER) delete jsonSchema.minimum;
       // Likewise, `format: "date"` already names the shape; zod's long calendar regex adds nothing.
       if (jsonSchema.format === 'date') delete jsonSchema.pattern;
+      // A string enum or constant already fixes the type, and widget schemas carry dozens of them.
+      if (
+        jsonSchema.type === 'string' &&
+        (typeof jsonSchema.const === 'string' ||
+          jsonSchema.enum?.every((value) => typeof value === 'string'))
+      )
+        delete jsonSchema.type;
       // Zod wraps some references in a one-item `allOf`, and JSON keys are always strings, so a
       // bare string `propertyNames` adds nothing.
       const [onlyMember, ...others] = jsonSchema.allOf ?? [];

@@ -117,12 +117,42 @@ export const appearanceSchema = z.object({
 });
 const optionalAppearance = appearanceSchema.optional();
 
+// How a table is drawn. Used on a table widget and as the dashboard theme's table defaults;
+// resolveTableStyle in ./appearance merges the two field by field.
+export const tableStyleSchema = z.object({
+  density: z.enum(['comfortable', 'compact']).optional(),
+  textSize: z.enum(['2xs', 'xs', 'sm']).optional(),
+  // 'fit' shares the widget width between the columns and truncates what does not fit, so wide
+  // tables never scroll sideways. 'content' sizes columns to their values and scrolls instead.
+  columnSizing: z.enum(['content', 'fit']).optional(),
+  // Pixel width of each dimension column: fixed with 'fit', a maximum with 'content'.
+  dimensionColumnWidth: z.number().int().min(48).max(640).optional(),
+  headerSeparatorColor: colorSchema.optional(),
+  headerSeparatorWidth: z.number().int().min(0).max(8).optional(),
+});
+const optionalTableStyle = tableStyleSchema.optional();
+
+// A light and an optional dark image. The dark one replaces the light one wherever dark mode
+// applies, so a dark logo can stay readable on a dark surface.
+const themedImage = {
+  assetId: z.string().min(1),
+  darkAssetId: z.string().min(1).optional(),
+};
+
+// Logo and tagline shown above every page of the dashboard, new pages included.
+export const dashboardHeaderSchema = z.object({
+  logo: z.object({ ...themedImage, alt: z.string().trim().min(1) }).optional(),
+  tagline: z.string().trim().min(1).max(200).optional(),
+});
+
 export const dashboardThemeSchema = z.object({
   brandColor: hexColorSchema.optional(),
   canvasBackground: colorSchema.optional(),
   widgetDefaults: optionalAppearance,
+  tableDefaults: optionalTableStyle,
   // 'brand' derives the chart series colours from brandColor.
   chartPalette: z.enum(['default', 'brand']).optional(),
+  header: dashboardHeaderSchema.optional(),
 });
 
 export const dateGranularitySchema = z.enum([
@@ -209,7 +239,13 @@ const metricSchema = z
     ]),
     userDefinedName: z.string().trim().min(1).optional(),
     dataType: z.enum(['number', 'percent', 'duration', 'currency']),
-    displayFormat: z.object({ radix: z.number().int().min(0).max(10).optional() }).optional(),
+    displayFormat: z
+      .object({
+        radix: z.number().int().min(0).max(10).optional(),
+        // Always shows `radix` decimals, trailing zeroes included (0.10 % instead of 0.1 %).
+        fixedDecimals: z.boolean().optional(),
+      })
+      .optional(),
     conditionalFormat: z.array(conditionalFormatSchema).optional(),
     colorScale: colorScaleSchema.optional(),
     styling: stylingSchema,
@@ -251,6 +287,10 @@ const sortSchema = z.object({
   direction: z.enum(['asc', 'desc']),
 });
 
+// Viewers see the widget as tall as its content instead of its stored height, so it neither
+// leaves empty space nor clips rows after a refresh. The builder keeps the stored box.
+const autoHeight = z.boolean().optional();
+
 const cardBase = {
   title: z.string().trim().min(1),
   titleStyle: optionalTextStyle,
@@ -281,6 +321,7 @@ export const widgetDefinitionSchema = z.discriminatedUnion('type', [
     type: z.literal('text'),
     content: textContentSchema,
     textStyle: optionalTextStyle,
+    autoHeight,
     appearance: optionalAppearance,
   }),
   // An uploaded workspace image, such as a client logo. `assetId` comes from `listAssets`. Without
@@ -289,6 +330,8 @@ export const widgetDefinitionSchema = z.discriminatedUnion('type', [
     .object({
       type: z.literal('image'),
       assetId: z.string().min(1).optional(),
+      // Shown instead of assetId in dark mode.
+      darkAssetId: themedImage.darkAssetId,
       alt: z.string().trim().min(1).optional(),
       fit: z.enum(['contain', 'cover']).default('contain'),
       // Clickable logos and creatives open in a new tab. Only https links are stored.
@@ -299,6 +342,10 @@ export const widgetDefinitionSchema = z.discriminatedUnion('type', [
     .refine((definition) => !definition.assetId || definition.alt, {
       message: 'An image needs alt text.',
       path: ['alt'],
+    })
+    .refine((definition) => !definition.darkAssetId || definition.assetId, {
+      message: 'A dark mode image needs a light mode assetId.',
+      path: ['darkAssetId'],
     }),
   z.object({
     ...cardBase,
@@ -385,6 +432,8 @@ export const widgetDefinitionSchema = z.discriminatedUnion('type', [
     showSubtotals: z.boolean().optional(),
     showSummaryRow: z.boolean().optional(),
     sort: z.array(sortSchema).optional(),
+    tableStyle: optionalTableStyle,
+    autoHeight,
   }),
 ]);
 
@@ -578,5 +627,7 @@ export type ValueStyle = z.infer<typeof valueStyleSchema>;
 export type BarColorBy = z.infer<typeof barColorBySchema>;
 export type Appearance = z.infer<typeof appearanceSchema>;
 export type DashboardTheme = z.infer<typeof dashboardThemeSchema>;
+export type DashboardHeader = z.infer<typeof dashboardHeaderSchema>;
+export type TableStyle = z.infer<typeof tableStyleSchema>;
 
 export const defaultDateRange: DateRange = lastThirtyDaysRange;

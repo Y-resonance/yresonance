@@ -4,6 +4,7 @@ import type { QueryResultColumn } from '#/domain/query-result';
 import type { DashboardWidget } from '#/domain/schema';
 import {
   comboChartAxes,
+  contentSizedRows,
   formatAxisValue,
   formatDimensionLabel,
   formatValue,
@@ -21,6 +22,12 @@ const base = {
 const metric = {
   source: { kind: 'field' as const, fieldId: 'value', aggregation: 'sum' as const },
   dataType: 'number' as const,
+};
+const metricColumn: QueryResultColumn = {
+  key: 'metric_1',
+  label: 'Value',
+  kind: 'metric',
+  dataType: 'number',
 };
 const dimension: QueryResultColumn = {
   key: 'dimension_1',
@@ -519,6 +526,59 @@ describe('widget result rendering', () => {
     expect(formatValue('9223372036854775807', currency)).toBe('9223372036854775807');
   });
 
+  it('keeps trailing zeroes only when fixed decimals are set', () => {
+    const percent = { ...currency, dataType: 'percent' as const, radix: 2 };
+    expect(formatValue('0.001', percent)).toBe('0.1%');
+    expect(formatValue('0.001', { ...percent, fixedDecimals: true })).toBe('0.10%');
+    expect(formatValue('0.98', { ...percent, fixedDecimals: true })).toBe('98.00%');
+    expect(formatValue('3', { ...percent, dataType: 'number', fixedDecimals: true })).toBe('3.00');
+    expect(formatValue('1.5', { ...percent, dataType: 'duration', fixedDecimals: true })).toBe(
+      '1.50s',
+    );
+  });
+
+  it('draws tables from their own style over the theme table defaults', () => {
+    const table = {
+      ...base,
+      type: 'table' as const,
+      dimensions: [{ fieldId: 'account' }],
+      metrics: [metric],
+      resultLimit: { mode: 'top' as const, amount: 10 },
+    };
+    const html = (tableStyle?: object, theme?: object) =>
+      renderToStaticMarkup(
+        <Result
+          definition={{ ...table, tableStyle }}
+          theme={theme}
+          rows={[{ dimension_1: 'Spring sale prospecting video', metric_1: 1 }]}
+          columns={[{ ...dimension, label: 'Campaign', dataType: 'text' }, metricColumn]}
+          page={0}
+          hasMore={false}
+          setPage={() => {}}
+        />,
+      );
+    // Unstyled tables keep the classes they had before table styles existed.
+    const plain = html();
+    expect(plain).toContain('w-full caption-bottom text-xs');
+    expect(plain).not.toContain('table-fixed');
+    expect(plain).not.toContain('box-shadow');
+
+    // Fit shares the width and truncates names, keeping the full text as a tooltip.
+    const fit = html({ columnSizing: 'fit', textSize: '2xs', density: 'compact' });
+    expect(fit).toContain('table-fixed');
+    expect(fit).toContain('text-[11px]');
+    expect(fit).toContain('width:160px');
+    expect(fit).toContain('title="Spring sale prospecting video"');
+
+    // The theme's separator applies until the table sets its own.
+    const theme = { brandColor: '#16a34a', tableDefaults: { headerSeparatorWidth: 3 } };
+    expect(html(undefined, theme)).toContain('box-shadow:inset 0 -3px 0 #16a34a');
+    expect(html({ headerSeparatorColor: '#ff0000' }, theme)).toContain(
+      'box-shadow:inset 0 -3px 0 #ff0000',
+    );
+    expect(html({ headerSeparatorWidth: 0 }, theme)).not.toContain('box-shadow');
+  });
+
   it('renders date dimensions in the visitor locale instead of the stored timestamp', () => {
     const date: QueryResultColumn = {
       key: 'dimension_1',
@@ -546,5 +606,31 @@ describe('widget result rendering', () => {
     expect(formatAxisValue(35_000, currency)).toBe('35k');
     expect(formatAxisValue(-140_000, currency)).toBe('-140k');
     expect(formatAxisValue(1_000_000, currency)).not.toContain('k');
+  });
+});
+
+describe('content-sized rows', () => {
+  const placed = (y: number, height: number, autoHeight?: boolean): DashboardWidget => ({
+    id: `w_${y}_${height}_${String(autoHeight)}`,
+    layout: { x: 0, y, width: 6, height },
+    definitionHash: 'hash',
+    definition: {
+      type: 'text',
+      content: { schemaVersion: 'markdown-v1', document: 'Text' },
+      ...(autoHeight ? { autoHeight } : {}),
+    },
+  });
+
+  it('keeps fixed rows on pages without auto-height widgets', () => {
+    expect(contentSizedRows([placed(0, 2)])).toBeUndefined();
+  });
+
+  it('lets rows only auto-height widgets cover follow their content', () => {
+    // Rows 0-1: fixed; rows 2-3: auto beside a fixed widget; row 4: auto alone; row 5: empty gap;
+    // row 6: fixed.
+    const rows = contentSizedRows([placed(0, 2), placed(2, 3, true), placed(2, 2), placed(6, 1)]);
+    const fixed = 'var(--grid-row-height)';
+    const grows = 'minmax(var(--grid-row-height), auto)';
+    expect(rows).toBe([fixed, fixed, grows, grows, 'auto', fixed, fixed].join(' '));
   });
 });

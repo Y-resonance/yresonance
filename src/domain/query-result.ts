@@ -27,6 +27,7 @@ export interface QueryResultColumn {
   /** Set for currency metrics read straight from a field; formatting falls back to EUR. */
   currency?: Currency;
   radix?: number;
+  fixedDecimals?: boolean;
   conditionalFormat?: Array<
     | {
         comparator: 'gt' | 'lt' | 'gte' | 'lte';
@@ -63,6 +64,7 @@ export function queryResultColumns(
     dataType: liveMetricDataType(metric, metadata),
     ...metricCurrency(metric, metadata),
     ...(metric.displayFormat?.radix === undefined ? {} : { radix: metric.displayFormat.radix }),
+    ...(metric.displayFormat?.fixedDecimals ? { fixedDecimals: true } : {}),
     ...(metric.conditionalFormat ? { conditionalFormat: metric.conditionalFormat } : {}),
     ...(metric.colorScale ? { colorScale: metric.colorScale } : {}),
   }));
