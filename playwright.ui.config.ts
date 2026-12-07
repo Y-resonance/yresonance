@@ -5,6 +5,7 @@ const desktopOnly = [
   '**/builder-performance.spec.ts',
   '**/builder-keyboard.spec.ts',
   '**/builder-selection.spec.ts',
+  '**/builder-edge-scroll.spec.ts',
   '**/builder-formula.spec.ts',
   '**/builder-formatting.spec.ts',
   '**/builder-collaboration.spec.ts',

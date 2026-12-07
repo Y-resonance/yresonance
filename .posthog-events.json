@@ -20,6 +20,11 @@
     "file": "src/components/dashboard-builder.tsx"
   },
   {
+    "event_name": "canvas_grown",
+    "event_description": "Records a builder drag or resize that adds rows to the dashboard canvas, with the rows added, the widget type, and whether it was a move or a resize.",
+    "file": "src/components/dashboard-builder/canvas-layout.tsx"
+  },
+  {
     "event_name": "dashboard_scheme_pinned",
     "event_description": "Records a dashboard page view whose fixed canvas or widget backgrounds pin a colour mode, with the canvas and viewer schemes, the number of pinned widgets, and whether it was a shared view.",
     "file": "src/components/dashboard-view.tsx"
