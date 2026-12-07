@@ -274,7 +274,7 @@ export function MetricSettings({
                     }
                   />
                 ) : null}
-                {open ? (
+                {open && named ? (
                   <FieldNameInput
                     label={`Name for metric ${index + 1}`}
                     name={metric.userDefinedName}
