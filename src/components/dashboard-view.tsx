@@ -1031,15 +1031,18 @@ function QueryCard({
       ? undefined
       : onSaveSort
         ? (target: WidgetSort['target']) => {
+            // The next step depends on the saved sort, which is only shown after the save.
+            if (sortSave?.status === 'saving') return;
             const next = nextSavedSort(shownSort, target);
-            trackTableSort(target, next, 'saved');
             setSortSave({ status: 'saving', message: 'Saving default sort…' });
             onSaveSort(next).then(
-              () =>
+              () => {
+                trackTableSort(target, next, 'saved');
                 setSortSave({
                   status: 'saved',
                   message: next ? 'Saved as default sort' : 'Default sort removed',
-                }),
+                });
+              },
               (caught: unknown) =>
                 setSortSave({
                   status: 'failed',

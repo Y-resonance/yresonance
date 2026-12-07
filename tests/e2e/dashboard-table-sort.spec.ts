@@ -108,12 +108,23 @@ test.describe('editors', () => {
   });
 
   test('save the default sort in view mode and see a refusal', async ({ page }) => {
-    await mockYresonanceApi(page, { role: 'editor' });
+    const state = await mockYresonanceApi(page, { role: 'editor' });
     await page.goto('/dashboards/dash_demo?preview=viewer');
     const card = page.locator('[data-slot="card"]', { hasText: 'Campaigns' });
     const header = card.getByRole('columnheader', { name: 'Campaign' });
+    await expect(header).toBeVisible();
 
+    // A colleague's edit after this page loaded, which view mode never reloads, is kept.
+    const table = state.dashboard.pages[0].widgets.find((widget) => widget.id === 'w_campaigns')!;
+    if (table.definition.type === 'table') table.definition.title = 'Campaigns by colleague';
+    const saved = page.waitForRequest(
+      (request) => request.postDataJSON()?.action === 'updateWidget',
+    );
     await header.getByRole('button').click();
+    expect((await saved).postDataJSON().definition).toMatchObject({
+      title: 'Campaigns by colleague',
+      sort: [{ target: { kind: 'dimension', fieldId: 'f_campaign' }, direction: 'desc' }],
+    });
     await expect(card.getByText('Saved as default sort')).toBeVisible();
     await expect(header).toHaveAttribute('aria-sort', 'descending');
     await expect(page).not.toHaveURL(/sort=/u);

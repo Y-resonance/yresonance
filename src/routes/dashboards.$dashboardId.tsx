@@ -199,14 +199,22 @@ function DashboardContent() {
   // Editors outside the builder save the default sort too. The server refuses it while another
   // session holds the widget, and records a version and an undo step as for any widget edit.
   const saveSort = async (widget: DashboardWidget, sort: WidgetSort | undefined) => {
-    if (widget.definition.type !== 'table') return;
     setSaveStatus('saving');
     try {
+      // Viewer mode has no presence to reload the shown copy after a colleague's save, and
+      // updateWidget replaces the whole definition, so only the sort comes from this page.
+      const { dashboard } = await callApi<DashboardPayload>({
+        action: 'getDashboard',
+        dashboardId,
+        includeSharing: false,
+      });
+      const current = dashboardWidgets(dashboard).find((item) => item.id === widget.id);
+      if (current?.definition.type !== 'table') throw new Error('This table no longer exists.');
       await callApi({
         action: 'updateWidget',
         dashboardId,
         widgetId: widget.id,
-        definition: { ...widget.definition, sort: sort ? [sort] : undefined },
+        definition: { ...current.definition, sort: sort ? [sort] : undefined },
       });
       setSaveStatus('saved');
     } catch (caught) {
