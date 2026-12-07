@@ -1291,15 +1291,7 @@ function TypeSettings({
               commit({ ...definition, resultLimit: { ...definition.resultLimit, amount } })
             }
           />
-          <SortSetting
-            value={definition.sort?.[0]?.direction ?? 'desc'}
-            onChange={(direction) =>
-              commit({
-                ...definition,
-                sort: sortWithDirection(definition.sort, direction),
-              })
-            }
-          />
+          {/* Tables are sorted by clicking their column headers. */}
           <OptionalDimensionSetting
             label="Pivot columns"
             value={definition.pivotDimension}

@@ -7,9 +7,11 @@ import {
   type DashboardDocument,
   type DashboardWidget,
   type DrillPath,
+  type WidgetSort,
   controlStateSchema,
 } from '#/domain/schema';
 import { drilledQuery, drillLevels } from '#/domain/drill-down';
+import { isSortableColumn, withViewerSort } from '#/domain/table-sort';
 import { activeDashboardPage } from '#/domain/dashboard-pages';
 import { recordProductMetric } from '#/observability';
 import {
@@ -56,12 +58,14 @@ export async function queryWidget(
   page = 0,
   refresh = false,
   drillPath: DrillPath = [],
+  sort?: WidgetSort,
 ) {
   const access = await authorizeDashboard(dashboardId, 'viewer', shareToken);
   const widget = widgetById(access.document, widgetId);
+  const definition = viewerSortedDefinition(widget.definition, sort);
   const { controlState, query } = await prepareWidgetQuery(
     access.document,
-    widget.definition,
+    definition,
     state,
     widget.layout.width,
     drillPath,
@@ -91,7 +95,8 @@ export async function queryWidget(
     resolvedDateRange,
     bucketTarget,
   } = query;
-  const currentDefinitionHash = await hashJson(widgetDependencyState(widget.definition, metadata));
+  // The sort is part of the definition, so each viewer sort is cached on its own.
+  const currentDefinitionHash = await hashJson(widgetDependencyState(definition, metadata));
   const pageSize =
     widget.definition.type === 'table' && widget.definition.resultLimit.mode === 'pagination'
       ? widget.definition.resultLimit.amount
@@ -181,6 +186,16 @@ export async function queryWidget(
     }
   }
   return result;
+}
+
+// Viewers only run queries the dashboard defines, so their sort may only reorder a table by a
+// column it already shows. A column the editor has since removed falls back to the saved sort, so
+// an open page or an old link keeps working.
+function viewerSortedDefinition(definition: WidgetDefinition, sort: WidgetSort | undefined) {
+  if (!sort) return definition;
+  if (definition.type !== 'table')
+    throw new ApiError(400, 'invalid_sort', 'Only table widgets can be sorted.');
+  return isSortableColumn(definition, sort.target) ? withViewerSort(definition, sort) : definition;
 }
 
 /**

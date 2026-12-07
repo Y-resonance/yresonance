@@ -279,7 +279,8 @@ export const barColorBySchema = z.enum(['series', 'category']);
 const drillDimensionsSchema = z.array(dimensionSchema).optional();
 
 const comparisonSchema = z.object({ mode: z.enum(['none', 'previousPeriod', 'previousYear']) });
-const sortSchema = z.object({
+// Tables are sorted by their first entry; viewers can pass one in place of it (see table-sort.ts).
+export const sortSchema = z.object({
   target: z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('dimension'), fieldId: z.string().min(1) }),
     z.object({ kind: z.literal('metric'), index: z.number().int().nonnegative() }),
@@ -616,6 +617,7 @@ export type ComboMetric = z.infer<typeof comboMetricSchema>;
 export type DateGranularity = z.infer<typeof dateGranularitySchema>;
 export type ControlState = z.infer<typeof controlStateSchema>;
 export type DrillPath = z.infer<typeof drillPathSchema>;
+export type WidgetSort = z.infer<typeof sortSchema>;
 export type DateRange = z.infer<typeof dateRangeSchema>;
 export type FieldRole = z.infer<typeof fieldRoleSchema>;
 export type SemanticType = z.infer<typeof semanticTypeSchema>;

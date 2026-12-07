@@ -15,7 +15,7 @@ import GridLayout, { useContainerWidth, type Compactor, type LayoutItem } from '
 import { noOverlapCompactor } from 'react-grid-layout/core';
 import { GridBackground } from 'react-grid-layout/extras';
 import { DashboardWidgetView } from '#/components/dashboard-view';
-import type { ControlState, DashboardTheme } from '#/domain/schema';
+import type { ControlState, DashboardTheme, WidgetSort } from '#/domain/schema';
 import { clampGroupOffset, isRowEmpty, pushDownBelow, rowInsertionCuts } from '#/domain/layout';
 import { browserAnalytics } from '#/analytics/browser';
 import { widgetLabel } from '#/domain/widget-label';
@@ -213,6 +213,7 @@ export function BuilderCanvas({
   saveLayout,
   saveRowInsertion,
   saveRowRemoval,
+  saveSort,
   heldByOthers = new Map(),
 }: {
   dashboard: DashboardCanvas;
@@ -232,6 +233,8 @@ export function BuilderCanvas({
   saveLayout: (next: Layout, requestedCanvasRows?: number) => Promise<void>;
   saveRowInsertion: (cut: number) => void;
   saveRowRemoval: (row: number) => void;
+  // Saves a table's default sort from a header click.
+  saveSort: (widget: DashboardWidget, sort: WidgetSort | undefined) => Promise<void>;
   // Widgets other sessions hold: marked and not removable or selectable here, but still movable.
   heldByOthers?: ReadonlyMap<string, WidgetLock>;
 }) {
@@ -494,6 +497,7 @@ export function BuilderCanvas({
                         preview={Boolean(pendingWidgets[widget.id])}
                         controlState={controlState}
                         setControlState={setControlState}
+                        onSaveSort={(sort) => saveSort(widget, sort)}
                       />
                     </div>
                   </div>
@@ -564,6 +568,7 @@ export function BuilderCanvas({
                   preview={Boolean(pendingWidgets[widget.id])}
                   controlState={controlState}
                   setControlState={setControlState}
+                  onSaveSort={(sort) => saveSort(widget, sort)}
                 />
               </div>
             ))}

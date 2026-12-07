@@ -1,11 +1,13 @@
 import type { ApiRequest } from '#/api/contracts';
-import type { ControlState, DashboardWidget, DrillPath } from '#/domain/schema';
+import type { ControlState, DashboardWidget, DrillPath, WidgetSort } from '#/domain/schema';
+import { withViewerSort } from '#/domain/table-sort';
 
 export function widgetQueryRequest({
   dashboardId,
   widget,
   controlState,
   drillPath,
+  sort,
   preview,
   shareToken,
   page,
@@ -15,6 +17,8 @@ export function widgetQueryRequest({
   widget: DashboardWidget;
   controlState: ControlState;
   drillPath?: DrillPath;
+  // A viewer's table sort; leaves the saved one in place when undefined.
+  sort?: WidgetSort;
   preview: boolean;
   shareToken?: string;
   page?: number;
@@ -24,7 +28,10 @@ export function widgetQueryRequest({
     ? {
         action: 'previewWidget',
         dashboardId,
-        definition: widget.definition,
+        definition:
+          widget.definition.type === 'table'
+            ? withViewerSort(widget.definition, sort)
+            : widget.definition,
         width: widget.layout.width,
         controlState,
         drillPath,
@@ -36,6 +43,7 @@ export function widgetQueryRequest({
         shareToken,
         controlState,
         drillPath,
+        sort,
         page,
         refresh,
       };
