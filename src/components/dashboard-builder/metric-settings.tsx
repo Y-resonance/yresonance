@@ -219,11 +219,14 @@ export function MetricSettings({
                   onCreate: { label: 'Add custom metric', action: () => setFormulaOpen(true) },
                   onChange: (id) => {
                     if (id === value) return;
-                    // The custom name belongs to the chart's column, so it survives a new field.
+                    // The custom name belongs to the chart's column, so it survives a new field,
+                    // even when it happens to match the field it was on.
                     const next = metricFor(id);
                     void update(
                       index,
-                      customName ? { ...next, userDefinedName: customName } : next,
+                      metric.userDefinedName
+                        ? { ...next, userDefinedName: metric.userDefinedName }
+                        : next,
                     );
                   },
                 }}
@@ -243,8 +246,7 @@ export function MetricSettings({
                         open,
                         onToggle: () => setOpenIndex(open ? undefined : index),
                         customized: Boolean(
-                          metric.userDefinedName ||
-                          (definition.type === 'table' && formatted(metric)),
+                          customName || (definition.type === 'table' && formatted(metric)),
                         ),
                       }
                     : undefined

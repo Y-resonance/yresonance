@@ -91,12 +91,26 @@ test('a chart renames its columns, keeps the names across field swaps and resets
     });
   await expect(settings.getByRole('img', { name: 'renamed from Impressions' })).toBeVisible();
 
-  // Clearing the name brings the field's own name back. The panel stayed open across the swap.
-  await expect(metricName).toHaveAttribute('placeholder', 'Impressions');
+  // A name that matches the field's own name still belongs to the column.
+  await metricName.fill('Impressions');
+  await metricName.press('Enter');
+  await expect.poll(() => table().metrics[0]?.userDefinedName).toBe('Impressions');
+  await expect(settings.getByRole('img', { name: 'renamed from Impressions' })).toHaveCount(0);
+  await settings.getByRole('button', { name: /^Impressions/ }).click();
+  await page.getByRole('option', { name: '123 Media cost' }).click();
+  await expect
+    .poll(() => table().metrics[0])
+    .toMatchObject({
+      source: { kind: 'field', fieldId: 'f_spend' },
+      userDefinedName: 'Impressions',
+    });
+
+  // Clearing the name brings the field's own name back. The panel stayed open across the swaps.
+  await expect(metricName).toHaveAttribute('placeholder', 'Media cost');
   await metricName.fill('');
   await metricName.press('Enter');
   await expect.poll(() => table().metrics[0]?.userDefinedName).toBeUndefined();
-  await expect(settings.getByRole('img', { name: 'renamed from Impressions' })).toHaveCount(0);
+  await expect(settings.getByRole('img', { name: 'renamed from Media cost' })).toHaveCount(0);
 
   // Scorecards name their value in the title, so their metric has no name to edit.
   await page.getByRole('button', { name: 'Close widget settings' }).click();

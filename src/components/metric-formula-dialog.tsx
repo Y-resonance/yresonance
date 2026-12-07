@@ -131,7 +131,8 @@ export function MetricFormulaDialog({
         {
           dataType: 'number' as const,
           ...metric,
-          userDefinedName: name,
+          // The default name is not stored, so it never follows the column to another field.
+          userDefinedName: name === expressionMetricName ? undefined : name,
           source: { kind: 'expression', expression, formulaDialect },
         },
         saveLibrary ? { name, expression, semanticType: 'count', formulaDialect } : undefined,
