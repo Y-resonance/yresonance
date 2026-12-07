@@ -49,7 +49,8 @@ export function nextViewerSort(
   viewerSort: WidgetSort | undefined,
   target: SortTarget,
 ): WidgetSort | undefined {
-  const saved = definition.sort?.[0];
+  // A saved sort with tie-breakers orders differently from any single header, so no step equals it.
+  const saved = definition.sort?.length === 1 ? definition.sort[0] : undefined;
   const shown = viewerSort ?? saved;
   const steps = [
     { target, direction: 'desc' as const },

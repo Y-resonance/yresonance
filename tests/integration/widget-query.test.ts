@@ -397,16 +397,31 @@ describe('viewer table sort', () => {
     expect(queryEngine.queryCalls).toHaveLength(3);
   });
 
-  test('refuses a column the table does not show', async () => {
+  test('a column the table does not show falls back to the saved order', async () => {
     const { source, query } = await seedTableOnShareLink();
+    queryEngine.returnRows([{ dimension_1: 'north', metric_1: 50 }]);
     for (const target of [
       { kind: 'metric', index: 1 },
       { kind: 'dimension', fieldId: source.fieldIds.day },
     ])
-      await expectApiError(callService({ ...query, sort: { target, direction: 'asc' } }), {
-        status: 400,
-        code: 'invalid_sort',
-      });
+      await callService({ ...query, sort: { target, direction: 'desc' }, refresh: true });
+    expect(queryEngine.queryCalls.map((call) => call.sql)).toEqual([
+      expect.stringContaining('ORDER BY 1 ASC LIMIT 11'),
+      expect.stringContaining('ORDER BY 1 ASC LIMIT 11'),
+    ]);
+  });
+
+  test('only tables can be sorted', async () => {
+    const { dashboardId, widgetId } = await seedScorecardDashboard();
+    await expectApiError(
+      callService({
+        action: 'queryWidget',
+        dashboardId,
+        widgetId,
+        sort: { target: { kind: 'metric', index: 0 }, direction: 'desc' },
+      }),
+      { status: 400, code: 'invalid_sort' },
+    );
     expect(queryEngine.queryCalls).toHaveLength(0);
   });
 });

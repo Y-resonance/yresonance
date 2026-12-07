@@ -189,16 +189,13 @@ export async function queryWidget(
 }
 
 // Viewers only run queries the dashboard defines, so their sort may only reorder a table by a
-// column it already shows.
+// column it already shows. A column the editor has since removed falls back to the saved sort, so
+// an open page or an old link keeps working.
 function viewerSortedDefinition(definition: WidgetDefinition, sort: WidgetSort | undefined) {
   if (!sort) return definition;
-  if (definition.type !== 'table' || !isSortableColumn(definition, sort.target))
-    throw new ApiError(
-      400,
-      'invalid_sort',
-      'A sort can only name a dimension or metric column of a table widget.',
-    );
-  return withViewerSort(definition, sort);
+  if (definition.type !== 'table')
+    throw new ApiError(400, 'invalid_sort', 'Only table widgets can be sorted.');
+  return isSortableColumn(definition, sort.target) ? withViewerSort(definition, sort) : definition;
 }
 
 /**

@@ -86,7 +86,7 @@ export function useWebMcpTools(options: WebMcpOptions) {
             {
               action: 'queryWidget',
               description:
-                'Run a stored widget with optional dashboard control state. For bar, pie, and line widgets with drillDimensions, drillPath lists one clicked value per level and returns the next level filtered by those values. For table widgets, sort reorders the rows for this query only, by a dimension (fieldId) or metric (zero-based index) the table already shows; pivot tables sort by dimensions only, and updateWidget changes the saved sort. Set refresh to bypass cached results and replace them. Viewers cannot submit SQL or field names. Returns rows and applied control state.',
+                'Run a stored widget with optional dashboard control state. For bar, pie, and line widgets with drillDimensions, drillPath lists one clicked value per level and returns the next level filtered by those values. For table widgets, sort reorders the rows for this query only, by a dimension (fieldId) or metric (zero-based index) the table already shows, otherwise the saved sort applies; pivot tables sort by dimensions only, and updateWidget changes the saved sort. Set refresh to bypass cached results and replace them. Viewers cannot submit SQL or field names. Returns rows and applied control state.',
               readOnly: true,
               fixed,
             },

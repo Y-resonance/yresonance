@@ -35,7 +35,8 @@ export function widgetDependencyState(definition: WidgetDefinition, metadata: Qu
       : []),
   ]);
   return {
-    queryResultVersion: 4,
+    // Bump when compiled results change for an unchanged definition, such as a new row order.
+    queryResultVersion: 5,
     definition: queryDefinition(definition),
     fields: metadata.fields
       .map(({ id, columnName, canonicalName, label, castTo }) => ({

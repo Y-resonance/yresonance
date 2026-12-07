@@ -41,6 +41,7 @@ import {
 } from '#/domain/agent-mode';
 import type { ControlState, DashboardWidget, WidgetSort } from '#/domain/schema';
 import { parseSortSearch, sortSearchValue } from '#/domain/table-sort';
+import { stableStringify } from '#/domain/hash';
 import { pageTitle, usePageTitle } from '#/lib/page-title';
 import { cn } from '#/lib/utils';
 import { useWebMcpTools } from '#/webmcp/use-webmcp-tools';
@@ -210,6 +211,14 @@ function DashboardContent() {
       });
       const current = dashboardWidgets(dashboard).find((item) => item.id === widget.id);
       if (current?.definition.type !== 'table') throw new Error('This table no longer exists.');
+      // Metrics are sorted by position, so the clicked one must still sit where it was shown.
+      if (
+        sort?.target.kind === 'metric' &&
+        widget.definition.type === 'table' &&
+        stableStringify(current.definition.metrics[sort.target.index]?.source) !==
+          stableStringify(widget.definition.metrics[sort.target.index]?.source)
+      )
+        throw new Error('This table changed since it was shown. Reload it to sort.');
       await callApi({
         action: 'updateWidget',
         dashboardId,
@@ -221,11 +230,15 @@ function DashboardContent() {
       setSaveStatus('error');
       throw caught;
     }
-    // The table now shows the saved sort rather than one from the URL.
-    if (sorts[widget.id]) {
-      const { [widget.id]: _saved, ...others } = sorts;
-      changeSorts(others);
-    }
+    // The table now shows the saved sort rather than one from the URL. Read from the current URL,
+    // which may have changed during the save.
+    void navigate({
+      search: (current) => {
+        const { [widget.id]: _saved, ...others } = parseSortSearch(current.sort);
+        return { ...current, sort: sortSearchValue(others) };
+      },
+      replace: true,
+    });
     await refresh();
   };
   useEffect(() => {

@@ -49,6 +49,12 @@ describe('viewer header clicks', () => {
     expect(viewerClicks(ascendingCtr, ctr, 2)).toEqual([desc(ctr), asc(ctr)]);
   });
 
+  it('never skip a step for a saved sort with tie-breakers', () => {
+    const tieBroken = { ...table, sort: [desc(ctr), desc(placement)] };
+    expect(viewerClicks(tieBroken, ctr, 3)).toEqual([desc(ctr), asc(ctr), desc(ctr)]);
+    expect(nextViewerSort(tieBroken, asc(ctr), ctr)).toBeUndefined();
+  });
+
   it('keep no viewer sort when a click lands on the editor default', () => {
     const sortedByCtr = { ...table, sort: [desc(ctr)] };
     expect(nextViewerSort(sortedByCtr, asc(placement), ctr)).toBeUndefined();

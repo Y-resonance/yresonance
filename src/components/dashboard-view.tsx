@@ -988,13 +988,15 @@ function QueryCard({
     },
   });
   // Keep the previous page or refresh usable on failure, but never reuse rows for
-  // a different filter, definition, sort, or drill level.
+  // a different filter, definition, or drill level. A new sort keeps the old rows until the
+  // sorted ones arrive, like paging, so the header a keyboard user just pressed stays focused.
   const resultContext = stableStringify([
     dashboardId,
     shareToken,
-    definitionKey,
+    definition.type === 'table'
+      ? stableStringify(withoutCardPresentation({ ...definition, sort: undefined }))
+      : definitionKey,
     controlsKey,
-    sortKey,
     drillPath,
     preview,
   ]);
