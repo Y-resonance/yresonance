@@ -4,6 +4,7 @@ import { useDebouncedValue } from '#/lib/use-debounced-value';
 import type { ReactCodeMirrorRef } from '@uiw/react-codemirror';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useApiQuery } from '#/api/query';
+import { expressionMetricName } from '#/domain/query-result';
 import {
   errorRange,
   formulaContext,
@@ -68,7 +69,7 @@ export function MetricFormulaDialog({
 
   useEffect(() => {
     if (!open) return;
-    setName(metric?.userDefinedName ?? 'Custom metric');
+    setName(metric?.userDefinedName ?? expressionMetricName);
     setExpression(metric?.source.kind === 'expression' ? metric.source.expression : '');
     setNative(Boolean(metric?.source.kind === 'expression' && metric.source.formulaDialect));
     setSaveLibrary(false);

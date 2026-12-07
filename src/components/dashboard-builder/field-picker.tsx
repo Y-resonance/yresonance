@@ -99,19 +99,12 @@ export function formulaFieldId(fields: SourceField[], fieldId: string) {
   return field && 'expression' in field ? field.id : undefined;
 }
 
-export function EditFormulaButton({
-  label,
-  onClick,
-  size = 'icon-sm',
-}: {
-  label: string;
-  onClick: () => void;
-  size?: 'icon-sm' | 'icon-xs';
-}) {
+/** A small button inside a field pill that opens a calculated field's formula. */
+export function EditFormulaButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <Tooltip>
       <TooltipTrigger
-        render={<Button variant="ghost" size={size} aria-label={label} onClick={onClick} />}
+        render={<Button variant="ghost" size="icon-xs" aria-label={label} onClick={onClick} />}
       >
         <SquareFunctionIcon />
       </TooltipTrigger>

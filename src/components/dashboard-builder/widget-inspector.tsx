@@ -1362,7 +1362,14 @@ function OptionalDimensionSetting({
               if (fieldId === (value?.fieldId ?? '')) return;
               if (!fieldId) setOpen(false);
               // The custom name belongs to the chart's column, so it survives a new field.
-              void onChange(fieldId ? { ...value, fieldId } : undefined);
+              void onChange(
+                fieldId
+                  ? {
+                      fieldId,
+                      ...(value?.userDefinedName ? { userDefinedName: value.userDefinedName } : {}),
+                    }
+                  : undefined,
+              );
             }}
           />
         </div>

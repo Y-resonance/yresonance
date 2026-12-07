@@ -172,6 +172,12 @@ export function MetricSettings({
               metric.source.kind === 'expression'
                 ? expressionMetricName
                 : (choices.find((choice) => choice.id === value)?.label ?? value);
+            // A name that only repeats the default is no custom name, so it neither shows as one
+            // nor moves to another field.
+            const customName =
+              metric.userDefinedName && metric.userDefinedName !== defaultName
+                ? metric.userDefinedName
+                : undefined;
             const open = openIndex === index;
             const calculatedFieldId = formulaFieldId(fields, value);
             return (
@@ -209,10 +215,7 @@ export function MetricSettings({
                   label: `Metric${metrics.length > 1 ? ` ${index + 1}` : ''}`,
                   value,
                   fields: metricChoices,
-                  customName:
-                    metric.userDefinedName && metric.userDefinedName !== defaultName
-                      ? { name: metric.userDefinedName, defaultName }
-                      : undefined,
+                  customName: customName ? { name: customName, defaultName } : undefined,
                   onCreate: { label: 'Add custom metric', action: () => setFormulaOpen(true) },
                   onChange: (id) => {
                     if (id === value) return;
@@ -220,16 +223,13 @@ export function MetricSettings({
                     const next = metricFor(id);
                     void update(
                       index,
-                      metric.userDefinedName
-                        ? { ...next, userDefinedName: metric.userDefinedName }
-                        : next,
+                      customName ? { ...next, userDefinedName: customName } : next,
                     );
                   },
                 }}
                 action={
                   calculatedFieldId ? (
                     <EditFormulaButton
-                      size="icon-xs"
                       label={`Edit formula for metric ${index + 1}`}
                       onClick={() => onEditCalculatedField(calculatedFieldId)}
                     />
