@@ -21,7 +21,7 @@ test('table metric formatting opens per metric and keeps the list compact', asyn
 
   // No editor is open until a metric's formatting is toggled.
   await expect(settings.getByRole('button', { name: 'Add rule' })).toHaveCount(0);
-  const second = settings.getByRole('button', { name: 'Formatting for metric 2' });
+  const second = settings.getByRole('button', { name: 'Customize metric 2' });
   await second.click();
   await expect(second).toHaveAttribute('aria-expanded', 'true');
   await settings.getByRole('button', { name: 'Add rule' }).click();
@@ -30,13 +30,93 @@ test('table metric formatting opens per metric and keeps the list compact', asyn
     .toEqual([{ comparator: 'gte', value: 0, color: 'positive' }]);
 
   // Opening another metric closes the first, so only one editor shows at a time.
-  await settings.getByRole('button', { name: 'Formatting for metric 1' }).click();
+  await settings.getByRole('button', { name: 'Customize metric 1' }).click();
   await expect(second).toHaveAttribute('aria-expanded', 'false');
   await expect(settings.getByLabel('Rule 1 comparator')).toHaveCount(0);
   await settings.getByRole('button', { name: 'Heatmap' }).click();
   await expect
     .poll(() => metrics()[0]?.colorScale)
     .toEqual({ style: 'heatmap', color: 'positive' });
+});
+
+test('a chart renames its columns, keeps the names across field swaps and resets them', async ({
+  page,
+}) => {
+  const state = await mockYresonanceApi(page, { role: 'editor' });
+  await page.goto('/dashboards/dash_demo');
+  await expect(page.getByRole('status', { name: 'Changes saved' })).toBeVisible();
+  const table = () => {
+    const widget = state.dashboard.pages[0].widgets.find((item) => item.id === 'w_campaigns');
+    if (widget?.definition.type !== 'table') throw new Error('The demo table is missing.');
+    return widget.definition;
+  };
+
+  await page.getByRole('button', { name: 'Edit Campaigns' }).click();
+  const settings = page.getByRole('complementary');
+  await settings.getByRole('button', { name: 'Customize dimension 1' }).click();
+  const dimensionName = settings.getByLabel('Name for dimension 1');
+  await expect(dimensionName).toHaveAttribute('placeholder', 'Campaign');
+  await dimensionName.fill('Kampagne');
+  await dimensionName.press('Enter');
+  await expect
+    .poll(() => table().dimensions[0])
+    .toEqual({
+      fieldId: 'f_campaign',
+      userDefinedName: 'Kampagne',
+    });
+  await expect(settings.getByRole('img', { name: 'renamed from Campaign' })).toBeVisible();
+
+  await settings.getByRole('button', { name: 'Customize metric 1' }).click();
+  const metricName = settings.getByLabel('Name for metric 1');
+  await metricName.fill('Ad spend');
+  await metricName.press('Enter');
+  await expect.poll(() => table().metrics[0]?.userDefinedName).toBe('Ad spend');
+
+  // A new field changes what the column holds, not what the chart calls it.
+  await settings.getByRole('button', { name: /^Kampagne/ }).click();
+  await page.getByRole('option', { name: 'ABC Platform' }).click();
+  await expect
+    .poll(() => table().dimensions[0])
+    .toEqual({
+      fieldId: 'f_platform',
+      userDefinedName: 'Kampagne',
+    });
+  await settings.getByRole('button', { name: /^Ad spend/ }).click();
+  await page.getByRole('option', { name: '123 Impressions' }).click();
+  await expect
+    .poll(() => table().metrics[0])
+    .toMatchObject({
+      source: { kind: 'field', fieldId: 'f_impressions' },
+      userDefinedName: 'Ad spend',
+    });
+  await expect(settings.getByRole('img', { name: 'renamed from Impressions' })).toBeVisible();
+
+  // A name that matches the field's own name still belongs to the column.
+  await metricName.fill('Impressions');
+  await metricName.press('Enter');
+  await expect.poll(() => table().metrics[0]?.userDefinedName).toBe('Impressions');
+  await expect(settings.getByRole('img', { name: 'renamed from Impressions' })).toHaveCount(0);
+  await settings.getByRole('button', { name: /^Impressions/ }).click();
+  await page.getByRole('option', { name: '123 Media cost' }).click();
+  await expect
+    .poll(() => table().metrics[0])
+    .toMatchObject({
+      source: { kind: 'field', fieldId: 'f_spend' },
+      userDefinedName: 'Impressions',
+    });
+
+  // Clearing the name brings the field's own name back. The panel stayed open across the swaps.
+  await expect(metricName).toHaveAttribute('placeholder', 'Media cost');
+  await metricName.fill('');
+  await metricName.press('Enter');
+  await expect.poll(() => table().metrics[0]?.userDefinedName).toBeUndefined();
+  await expect(settings.getByRole('img', { name: 'renamed from Media cost' })).toHaveCount(0);
+
+  // Scorecards name their value in the title, so their metric has no name to edit.
+  await page.getByRole('button', { name: 'Close widget settings' }).click();
+  await page.getByRole('button', { name: 'Edit Media spend' }).click();
+  await expect(settings.getByRole('heading', { name: 'Media spend' })).toBeVisible();
+  await expect(settings.getByRole('button', { name: 'Customize metric 1' })).toHaveCount(0);
 });
 
 test('a compact report table keeps its decimals and fits its width and content', async ({
@@ -53,7 +133,7 @@ test('a compact report table keeps its decimals and fits its width and content',
 
   await page.getByRole('button', { name: 'Edit Campaigns' }).click();
   const settings = page.getByRole('complementary');
-  await settings.getByRole('button', { name: 'Formatting for metric 1' }).click();
+  await settings.getByRole('button', { name: 'Customize metric 1' }).click();
   const decimals = settings.getByLabel('Decimals for metric 1');
   await decimals.fill('2');
   await decimals.press('Enter');

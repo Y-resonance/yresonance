@@ -103,10 +103,28 @@ function queryDefinition(definition: WidgetDefinition) {
     } = metric;
     return queryMetric;
   };
-  const query = withoutCardPresentation(definition);
+  const query = withoutCardPresentation(withoutDimensionNames(definition));
   if ('metric' in query) return { ...query, metric: withoutMetricPresentation(query.metric) };
   if ('metrics' in query)
     return { ...query, metrics: query.metrics.map(withoutMetricPresentation) };
+  return query;
+}
+
+// A custom dimension name only relabels a column, so renaming one keeps the cached rows.
+function withoutDimensionNames(definition: WidgetDefinition): WidgetDefinition {
+  const unnamed = <Dimension extends { userDefinedName?: string }>({
+    userDefinedName: _userDefinedName,
+    ...dimension
+  }: Dimension) => dimension;
+  let query = definition;
+  if ('dimension' in query) query = { ...query, dimension: unnamed(query.dimension) };
+  if ('dimensions' in query) query = { ...query, dimensions: query.dimensions.map(unnamed) };
+  if ('drillDimensions' in query && query.drillDimensions)
+    query = { ...query, drillDimensions: query.drillDimensions.map(unnamed) };
+  if ('breakdownDimension' in query && query.breakdownDimension)
+    query = { ...query, breakdownDimension: unnamed(query.breakdownDimension) };
+  if ('pivotDimension' in query && query.pivotDimension)
+    query = { ...query, pivotDimension: unnamed(query.pivotDimension) };
   return query;
 }
 

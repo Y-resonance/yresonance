@@ -125,6 +125,58 @@ describe('widget dependency cache state', () => {
     expect(formatted).toBe(before);
   });
 
+  it('keeps cached results when a chart renames its columns', async () => {
+    const metadata = { fields: [baseField], calculatedFields: [], libraryMetrics: [] };
+    const metric = {
+      source: { kind: 'field' as const, fieldId: 'cost', aggregation: 'sum' as const },
+      dataType: 'currency' as const,
+    };
+    const card = { title: 'Spend', dataSourceId: 'source', dateRangeFieldId: 'date' };
+    const bar = {
+      ...card,
+      type: 'bar' as const,
+      dimension: { fieldId: 'campaign' },
+      breakdownDimension: { fieldId: 'platform' },
+      metric,
+    };
+    const table = {
+      ...card,
+      type: 'table' as const,
+      dimensions: [{ fieldId: 'campaign' }],
+      pivotDimension: { fieldId: 'platform' },
+      metrics: [metric],
+      resultLimit: { mode: 'top' as const, amount: 10 },
+    };
+    const renamedMetric = { ...metric, userDefinedName: 'Ad spend' };
+
+    expect(
+      await hashJson(
+        widgetDependencyState(
+          {
+            ...bar,
+            dimension: { fieldId: 'campaign', userDefinedName: 'Kampagne' },
+            breakdownDimension: { fieldId: 'platform', userDefinedName: 'Kanal' },
+            metric: renamedMetric,
+          },
+          metadata,
+        ),
+      ),
+    ).toBe(await hashJson(widgetDependencyState(bar, metadata)));
+    expect(
+      await hashJson(
+        widgetDependencyState(
+          {
+            ...table,
+            dimensions: [{ fieldId: 'campaign', userDefinedName: 'Kampagne' }],
+            pivotDimension: { fieldId: 'platform', userDefinedName: 'Kanal' },
+            metrics: [renamedMetric],
+          },
+          metadata,
+        ),
+      ),
+    ).toBe(await hashJson(widgetDependencyState(table, metadata)));
+  });
+
   it('keeps cached results across title and box restyling', async () => {
     const metadata = {
       fields: [baseField],

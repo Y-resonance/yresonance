@@ -4,6 +4,7 @@ import { useDebouncedValue } from '#/lib/use-debounced-value';
 import type { ReactCodeMirrorRef } from '@uiw/react-codemirror';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useApiQuery } from '#/api/query';
+import { expressionMetricName } from '#/domain/query-result';
 import {
   errorRange,
   formulaContext,
@@ -68,7 +69,7 @@ export function MetricFormulaDialog({
 
   useEffect(() => {
     if (!open) return;
-    setName(metric?.userDefinedName ?? 'Custom metric');
+    setName(metric?.userDefinedName ?? expressionMetricName);
     setExpression(metric?.source.kind === 'expression' ? metric.source.expression : '');
     setNative(Boolean(metric?.source.kind === 'expression' && metric.source.formulaDialect));
     setSaveLibrary(false);
@@ -130,7 +131,10 @@ export function MetricFormulaDialog({
         {
           dataType: 'number' as const,
           ...metric,
-          userDefinedName: name,
+          // A new formula metric does not store the default name, so it never follows the column
+          // to another field. A name the metric already had stays, even when it is the default.
+          userDefinedName:
+            name === expressionMetricName && !metric?.userDefinedName ? undefined : name,
           source: { kind: 'expression', expression, formulaDialect },
         },
         saveLibrary ? { name, expression, semanticType: 'count', formulaDialect } : undefined,

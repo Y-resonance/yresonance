@@ -6,7 +6,7 @@ import {
   type Aggregation,
 } from '#/domain/schema';
 import { comboAxisFor } from '#/domain/widget-editing';
-import { metricDataType } from '#/domain/query-result';
+import { expressionMetricName, metricDataType } from '#/domain/query-result';
 import { type LibraryMetricDraft, MetricFormulaDialog } from '#/components/metric-formula-dialog';
 import { useState } from 'react';
 import { Field, FieldLabel } from '#/components/ui/field';
@@ -19,13 +19,12 @@ import {
   SelectItem,
 } from '#/components/ui/select';
 import { Tooltip, TooltipTrigger, TooltipContent } from '#/components/ui/tooltip';
-import { CircleHelpIcon, Trash2Icon, PlusIcon, PaletteIcon } from 'lucide-react';
+import { CircleHelpIcon, Trash2Icon, PlusIcon } from 'lucide-react';
 import { Button } from '#/components/ui/button';
 import { NativeSelect, NativeSelectOption } from '#/components/ui/native-select';
 import { Input } from '#/components/ui/input';
 import { Switch } from '#/components/ui/switch';
 import { ToggleGroup, ToggleGroupItem } from '#/components/ui/toggle-group';
-import { cn } from '#/lib/utils';
 import { type QuerySettingsProps } from './shared';
 import {
   fieldChoices,
@@ -37,6 +36,7 @@ import {
   EditFormulaButton,
   formulaFieldId,
 } from './field-picker';
+import { FieldRow, FieldNameInput, showsFieldNames, useFieldRowAnchor } from './field-row';
 
 export function MetricSettings({
   definition,
@@ -53,8 +53,9 @@ export function MetricSettings({
 }) {
   const [formulaOpen, setFormulaOpen] = useState(false);
   const [editedIndex, setEditedIndex] = useState<number>();
-  // One table metric at a time shows its formatting editor, so the list stays scannable.
-  const [formattingIndex, setFormattingIndex] = useState<number>();
+  // One metric at a time shows its name and formatting panel, so the list stays scannable.
+  const [openIndex, setOpenIndex] = useState<number>();
+  const named = showsFieldNames(definition.type);
   const choices = [
     ...fieldChoices(
       fields.filter((field) => field.role === 'metric'),
@@ -117,8 +118,8 @@ export function MetricSettings({
     return Promise.resolve(false);
   }
   function removeMetric(index: number) {
-    // Indexes shift after a removal, so an open editor would jump to another metric.
-    setFormattingIndex(undefined);
+    // Indexes shift after a removal, so an open panel would jump to another metric.
+    setOpenIndex(undefined);
     const keep = (_: unknown, itemIndex: number) => itemIndex !== index;
     if (definition.type === 'combo')
       return commit({ ...definition, metrics: definition.metrics.filter(keep) });
@@ -160,129 +161,105 @@ export function MetricSettings({
                 ? [
                     {
                       id: value,
-                      label: metric.userDefinedName ?? 'Custom expression',
+                      label: metric.userDefinedName ?? expressionMetricName,
                       group: 'Chart metrics',
                       prefix: 'fx',
                     },
                     ...choices,
                   ]
                 : choices;
+            const defaultName =
+              metric.source.kind === 'expression'
+                ? expressionMetricName
+                : (choices.find((choice) => choice.id === value)?.label ?? value);
+            // A name that only repeats the default is no custom name, so it neither shows as one
+            // nor moves to another field.
+            const customName =
+              metric.userDefinedName && metric.userDefinedName !== defaultName
+                ? metric.userDefinedName
+                : undefined;
+            const open = openIndex === index;
+            const calculatedFieldId = formulaFieldId(fields, value);
             return (
-              <div key={`${value}-${index}`} className="flex flex-col gap-2">
-                <div className="flex items-center gap-1">
-                  <div className="flex h-8 min-w-0 flex-1 overflow-hidden rounded-full border border-metric/40 bg-metric/10">
-                    {metric.source.kind === 'field' ? (
-                      <Select
-                        value={metric.source.aggregation}
-                        onValueChange={(aggregation) => {
-                          if (!aggregation) return;
-                          void update(index, {
-                            ...metric,
-                            source: {
-                              kind: 'field',
-                              fieldId: metric.source.kind === 'field' ? metric.source.fieldId : '',
-                              aggregation,
-                            },
-                          });
-                        }}
-                      >
-                        <SelectTrigger
-                          aria-label={`Aggregation for metric ${index + 1}`}
-                          className="w-28 shrink-0"
-                          variant="embedded"
-                        >
-                          <SelectValue>
-                            {(aggregation: Aggregation | null) => {
-                              if (!aggregation) return null;
-                              const Icon = aggregationIcons[aggregation];
-                              return (
-                                <>
-                                  <Icon />
-                                  {aggregationLabel(aggregation)}
-                                </>
-                              );
-                            }}
-                          </SelectValue>
-                        </SelectTrigger>
-                        <SelectContent
-                          className="min-w-40"
-                          align="start"
-                          alignItemWithTrigger={false}
-                        >
-                          <SelectGroup>
-                            {aggregations.map((item) => {
-                              const Icon = aggregationIcons[item];
-                              return (
-                                <Tooltip key={item}>
-                                  <TooltipTrigger
-                                    render={<SelectItem className="pr-16" value={item} />}
-                                  >
-                                    <Icon />
-                                    <span>{aggregationLabel(item)}</span>
-                                    <CircleHelpIcon
-                                      data-slot="aggregation-help"
-                                      className="absolute right-8"
-                                      aria-hidden="true"
-                                    />
-                                  </TooltipTrigger>
-                                  <TooltipContent side="right">
-                                    {aggregationDescriptions[item]}
-                                  </TooltipContent>
-                                </Tooltip>
-                              );
-                            })}
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
-                    ) : (
-                      <span className="flex w-12 shrink-0 items-center justify-center border-r border-metric/30 font-mono text-xs font-semibold text-muted-foreground">
-                        fx
-                      </span>
-                    )}
-                    <FieldPicker
-                      appearance="embedded"
-                      label={`Metric${metrics.length > 1 ? ` ${index + 1}` : ''}`}
-                      tone="metric"
-                      value={value}
-                      fields={metricChoices}
-                      onCreate={{ label: 'Add custom metric', action: () => setFormulaOpen(true) }}
-                      onChange={(id) => {
-                        if (id !== value) void update(index, metricFor(id));
-                      }}
-                    />
-                  </div>
-                  {metric.source.kind === 'expression' ? (
-                    <EditFormulaButton
-                      label={`Edit formula for metric ${index + 1}`}
-                      onClick={() => setEditedIndex(index)}
-                    />
-                  ) : formulaFieldId(fields, value) ? (
-                    <EditFormulaButton
-                      label={`Edit formula for metric ${index + 1}`}
-                      onClick={() => onEditCalculatedField(value)}
-                    />
-                  ) : null}
-                  {definition.type === 'table' ? (
-                    <FormattingToggle
+              <FieldRow
+                key={`${value}-${index}`}
+                tone="metric"
+                leadClassName="w-28"
+                lead={
+                  metric.source.kind === 'field' ? (
+                    <AggregationSelect
                       index={index}
-                      metric={metric}
-                      open={formattingIndex === index}
-                      onToggle={() =>
-                        setFormattingIndex(formattingIndex === index ? undefined : index)
+                      value={metric.source.aggregation}
+                      onChange={(aggregation) =>
+                        void update(index, {
+                          ...metric,
+                          source: { kind: 'field', fieldId: value, aggregation },
+                        })
                       }
                     />
-                  ) : null}
-                  {'metrics' in definition && definition.metrics.length > 1 ? (
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={`Remove metric ${index + 1}`}
-                      onClick={() => void removeMetric(index)}
-                    >
-                      <Trash2Icon />
-                    </Button>
-                  ) : null}
-                </div>
+                  ) : (
+                    <FormulaLead
+                      label={metric.source.kind === 'expression' ? 'Formula' : 'Library'}
+                      edit={
+                        metric.source.kind === 'expression'
+                          ? {
+                              label: `Edit formula for metric ${index + 1}`,
+                              onEdit: () => setEditedIndex(index),
+                            }
+                          : undefined
+                      }
+                    />
+                  )
+                }
+                picker={{
+                  label: `Metric${metrics.length > 1 ? ` ${index + 1}` : ''}`,
+                  value,
+                  fields: metricChoices,
+                  customName: customName ? { name: customName, defaultName } : undefined,
+                  onCreate: { label: 'Add custom metric', action: () => setFormulaOpen(true) },
+                  onChange: (id) => {
+                    if (id === value) return;
+                    // The custom name belongs to the chart's column, so it survives a new field,
+                    // even when it happens to match the field it was on.
+                    const next = metricFor(id);
+                    void update(
+                      index,
+                      metric.userDefinedName
+                        ? { ...next, userDefinedName: metric.userDefinedName }
+                        : next,
+                    );
+                  },
+                }}
+                action={
+                  calculatedFieldId ? (
+                    <EditFormulaButton
+                      label={`Edit formula for metric ${index + 1}`}
+                      onClick={() => onEditCalculatedField(calculatedFieldId)}
+                    />
+                  ) : undefined
+                }
+                settings={
+                  named
+                    ? {
+                        label: `Customize metric ${index + 1}`,
+                        tone: 'metric',
+                        open,
+                        onToggle: () => setOpenIndex(open ? undefined : index),
+                        customized: Boolean(
+                          customName || (definition.type === 'table' && formatted(metric)),
+                        ),
+                      }
+                    : undefined
+                }
+                remove={
+                  'metrics' in definition && definition.metrics.length > 1
+                    ? {
+                        label: `Remove metric ${index + 1}`,
+                        onRemove: () => void removeMetric(index),
+                      }
+                    : undefined
+                }
+              >
                 {definition.type === 'combo' ? (
                   <ComboMetricSettings
                     index={index}
@@ -297,7 +274,19 @@ export function MetricSettings({
                     }
                   />
                 ) : null}
-                {definition.type === 'table' && formattingIndex === index ? (
+                {open && named ? (
+                  <FieldNameInput
+                    label={`Name for metric ${index + 1}`}
+                    name={metric.userDefinedName}
+                    defaultName={defaultName}
+                    chartType={definition.type}
+                    role="metric"
+                    onCommit={(userDefinedName) =>
+                      void update(index, { ...metric, userDefinedName })
+                    }
+                  />
+                ) : null}
+                {open && definition.type === 'table' ? (
                   <ConditionalFormatSettings
                     metric={metric}
                     metricLabel={`metric ${index + 1}`}
@@ -306,7 +295,7 @@ export function MetricSettings({
                     }}
                   />
                 ) : null}
-              </div>
+              </FieldRow>
             );
           })}
           {'metrics' in definition ? (
@@ -350,7 +339,7 @@ function ComboMetricSettings({
   onChange: (metric: ComboMetric) => void;
 }) {
   return (
-    <div className="grid grid-cols-2 gap-1 pl-2">
+    <div className="grid grid-cols-2 gap-1">
       <NativeSelect
         className="w-full"
         size="sm"
@@ -382,46 +371,112 @@ function ComboMetricSettings({
 type ConditionalFormat = NonNullable<WidgetMetric['conditionalFormat']>;
 type ColorScale = NonNullable<WidgetMetric['colorScale']>;
 
-// Opens a table metric's formatting editor. Tinted while the metric has rules, a scale or its own
-// decimals, so formatted metrics stand out while every editor is closed.
-function FormattingToggle({
-  index,
-  metric,
-  open,
-  onToggle,
-}: {
-  index: number;
-  metric: WidgetMetric;
-  open: boolean;
-  onToggle: () => void;
-}) {
-  const formatted = Boolean(
+// Rules, a scale or own decimals change how a table shows the metric's values.
+function formatted(metric: WidgetMetric) {
+  return Boolean(
     metric.conditionalFormat?.length ||
     metric.colorScale ||
     metric.displayFormat?.radix !== undefined ||
     metric.displayFormat?.fixedDecimals,
   );
+}
+
+// The fixed lead slot of a metric row: how a field is aggregated.
+function AggregationSelect({
+  index,
+  value,
+  onChange,
+}: {
+  index: number;
+  value: Aggregation;
+  onChange: (aggregation: Aggregation) => void;
+}) {
+  const anchor = useFieldRowAnchor();
+  return (
+    <Select
+      value={value}
+      onValueChange={(aggregation) => {
+        if (aggregation) onChange(aggregation);
+      }}
+    >
+      <SelectTrigger
+        aria-label={`Aggregation for metric ${index + 1}`}
+        className="w-full border-r-0"
+        variant="embedded"
+      >
+        <SelectValue>
+          {(aggregation: Aggregation | null) => {
+            if (!aggregation) return null;
+            const Icon = aggregationIcons[aggregation];
+            return (
+              <>
+                <Icon />
+                {aggregationLabel(aggregation)}
+              </>
+            );
+          }}
+        </SelectValue>
+      </SelectTrigger>
+      <SelectContent
+        className="min-w-40"
+        align="start"
+        alignItemWithTrigger={false}
+        anchor={anchor}
+      >
+        <SelectGroup>
+          {aggregations.map((item) => {
+            const Icon = aggregationIcons[item];
+            return (
+              <Tooltip key={item}>
+                <TooltipTrigger render={<SelectItem className="pr-16" value={item} />}>
+                  <Icon />
+                  <span>{aggregationLabel(item)}</span>
+                  <CircleHelpIcon
+                    data-slot="aggregation-help"
+                    className="absolute right-8"
+                    aria-hidden="true"
+                  />
+                </TooltipTrigger>
+                <TooltipContent side="right">{aggregationDescriptions[item]}</TooltipContent>
+              </Tooltip>
+            );
+          })}
+        </SelectGroup>
+      </SelectContent>
+    </Select>
+  );
+}
+
+// The lead slot of a formula metric. A chart's own formula opens its editor from here.
+function FormulaLead({
+  label,
+  edit,
+}: {
+  label: string;
+  edit?: { label: string; onEdit: () => void };
+}) {
+  const content = (
+    <>
+      <span className="font-mono font-semibold">fx</span>
+      <span className="text-muted-foreground">{label}</span>
+    </>
+  );
+  if (!edit) return <span className="flex items-center gap-1.5 pl-2 text-xs">{content}</span>;
   return (
     <Tooltip>
       <TooltipTrigger
         render={
           <Button
             variant="ghost"
-            size="icon-sm"
-            aria-label={`Formatting for metric ${index + 1}`}
-            aria-expanded={open}
-            data-formatted={formatted || undefined}
-            className={cn(
-              formatted && 'bg-metric/10 text-metric hover:bg-metric/15 hover:text-metric',
-              open && 'ring-2 ring-metric/50',
-            )}
-            onClick={onToggle}
+            aria-label={edit.label}
+            className="h-full justify-start gap-1.5 rounded-none pl-2 text-xs font-normal hover:bg-metric/15"
+            onClick={edit.onEdit}
           />
         }
       >
-        <PaletteIcon />
+        {content}
       </TooltipTrigger>
-      <TooltipContent>Formatting</TooltipContent>
+      <TooltipContent>Edit formula</TooltipContent>
     </Tooltip>
   );
 }
@@ -451,7 +506,7 @@ function ConditionalFormatSettings({
   const setScale = (next: ColorScale) =>
     onChange({ ...metric, conditionalFormat: undefined, colorScale: next });
   return (
-    <div className="mb-1 ml-1.5 grid gap-2 border-l-2 border-metric/40 pl-2.5">
+    <>
       <DecimalSettings metric={metric} metricLabel={metricLabel} onChange={onChange} />
       <ToggleGroup
         aria-label={`Formatting style for ${metricLabel}`}
@@ -557,7 +612,7 @@ function ConditionalFormatSettings({
           <PlusIcon data-icon="inline-start" /> Add rule
         </Button>
       )}
-    </div>
+    </>
   );
 }
 

@@ -6,6 +6,7 @@ import type {
   SemanticType,
   WidgetDefinition,
 } from '#/domain/schema';
+import { expressionMetricName } from '#/domain/query-result';
 import { resolveDateRange } from '#/domain/dates';
 import { resolveDateGranularity } from '#/domain/date-granularity';
 import type {
@@ -280,9 +281,9 @@ function metricExpression(
       fields: formulaFields(context),
       dialect: context.dialect,
     });
-    assertNumericMetric(compiled.type, 'Widget expression');
+    assertNumericMetric(compiled.type, metric.userDefinedName ?? expressionMetricName);
     definitions.push({
-      name: metric.userDefinedName ?? 'Widget expression',
+      name: metric.userDefinedName ?? expressionMetricName,
       expression: metric.source.expression,
       description: null,
     });
