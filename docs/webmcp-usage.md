@@ -38,8 +38,12 @@ delete data. Write tools return the stored result so the agent can verify what h
 page refreshes after each write.
 
 Security model: clients never send SQL or column names. The only query path is
-`queryWidget(widgetId, controlState, drillPath)`, used by the GUI and the WebMCP tool alike. A
-drill path only carries values for levels the editor defined. Viewers and agents
+`queryWidget(widgetId, controlState, drillPath, sort)`, used by the GUI and the WebMCP tool alike. A
+drill path only carries values for levels the editor defined. A table `sort` only names a
+dimension or metric the table already shows (pivot tables: dimensions only), applies to that one
+query. A column the table no longer shows falls back to the saved sort, and a sort on any other
+widget type is refused with `invalid_sort`. Editors change the saved sort with
+`updateWidget`. Viewers and agents
 on a shared link can only run queries the dashboard already defines. Portable formulas use yresonance's AST compiler. Editors can also set `formulaDialect` to
 `bigquery`, `duckdb`, or `clickhouse` for a native SELECT-list expression. Native expressions
 reference raw or calculated fields as `{{canonical_field_name}}`; names inside SQL strings and

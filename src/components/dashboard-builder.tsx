@@ -13,6 +13,7 @@ import {
   type DashboardWidget,
   type DateRange,
   type WidgetDefinition,
+  type WidgetSort,
 } from '#/domain/schema';
 import { useState, useRef, useEffect, useMemo, type Dispatch, type SetStateAction } from 'react';
 import { IDLE_RELEASE_MS } from '#/domain/collaboration';
@@ -737,6 +738,16 @@ function Builder({
     void saveLayout(layoutFor(next.widgets), next.canvasRows);
   }
 
+  // A table header click in the builder saves the default sort, like any other widget edit.
+  async function saveSort(widget: DashboardWidget, sort: WidgetSort | undefined) {
+    if (widget.definition.type !== 'table') return;
+    const saved = await updateWidget(widget, {
+      ...widget.definition,
+      sort: sort ? [sort] : undefined,
+    });
+    if (!saved) throw new Error('The sort was not saved.');
+  }
+
   function saveRowRemoval(row: number) {
     const next = removeEmptyRow(dashboardRef.current.widgets, dashboardRef.current.canvasRows, row);
     if (!next) return;
@@ -895,6 +906,7 @@ function Builder({
             saveLayout={saveLayout}
             saveRowInsertion={saveRowInsertion}
             saveRowRemoval={saveRowRemoval}
+            saveSort={saveSort}
           />
         </div>
         {desktop ? (

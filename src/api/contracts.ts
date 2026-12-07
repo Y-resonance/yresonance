@@ -11,6 +11,7 @@ import {
   dateRangeSchema,
   drillPathSchema,
   fieldRoleSchema,
+  sortSchema,
   gridPlacementSchema,
   semanticTypeSchema,
   currencySchema,
@@ -160,6 +161,9 @@ export const apiRequestSchema = z.discriminatedUnion('action', [
     widgetId: z.string().min(1),
     controlState: controlStateSchema.optional(),
     drillPath: drillPathSchema.optional(),
+    // A viewer's table sort in place of the saved one, for this query only. It may only name a
+    // dimension or metric the table already shows.
+    sort: sortSchema.optional(),
     page: z.number().int().nonnegative().optional(),
     refresh: z.boolean().optional(),
   }),

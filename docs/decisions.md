@@ -21,7 +21,9 @@ explain. Update it when a decision changes, not when an implementation detail do
 ## Security model
 
 - Viewers can only trigger queries a dashboard already defines. Clients never send SQL or column
-  names. The one query path is `queryWidget(widgetId, controlState, drillPath)`, shared by UI and tool.
+  names. The one query path is `queryWidget(widgetId, controlState, drillPath, sort)`, shared by UI
+  and tool. A viewer's table `sort` may only reorder rows by a dimension or metric the table
+  already shows, so it picks among the dashboard's own columns rather than defining a new query.
 - Column secrecy is explicitly not a goal. A derived metric next to its denominator makes the
   numerator derivable anyway (CPM and impressions give spend).
 - Formulas have row-level calculated fields and aggregate metrics. Untagged formulas keep the
@@ -194,6 +196,14 @@ explain. Update it when a decision changes, not when an implementation detail do
   filters, so the security model holds. Drill state stays inside one widget; cross-filtering other
   widgets is a separate topic. Clicked levels cannot be dates because a date bucket is not an
   equality filter. Tables are excluded: they already show several dimensions with subtotals.
+- Tables sort by clicking a column header, one column at a time; it is their only sort control.
+  The sort runs in the query, before the result limit and paging. A viewer's sort lives in the
+  URL (`?sort=`), so it survives a reload and can be shared, while the plain link keeps the
+  editor's default. Nothing is stored on the server for it. An editor's click, in the builder or
+  in view mode, saves the default as a normal widget edit. Subtotal tables keep their groups and
+  sort within them, unless the sort is on the grouping dimension. A summary row alone does not
+  group, so it stays at the bottom of a flat sort. A metric under one pivot value has no column
+  in the query, so pivot tables only sort by their row dimensions.
 - Comparison runs as a second query with a shifted date range.
 - Relative dates resolve in the dashboard's timezone, default `Europe/Berlin`.
 - Yesterday is the latest queryable day because the current day's data is incomplete. Every range is
