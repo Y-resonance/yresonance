@@ -267,9 +267,18 @@ export function BuilderCanvas({
     );
   }
   const stopEdgeScrollRef = useRef<() => void>(undefined);
-  useEffect(() => () => stopEdgeScrollRef.current?.(), []);
+  // The grid never reports the release when it goes away mid-gesture: on unmount, or when a
+  // narrowing window switches the canvas to the stacked layout.
+  useEffect(
+    () => () => {
+      stopEdgeScrollRef.current?.();
+      stopEdgeScrollRef.current = undefined;
+      setGestureRows(undefined);
+    },
+    [desktop],
+  );
   // Moves and vertical resizes scroll the page at the screen edges; side handles do not.
-  function startGesture(current: Layout, edgeScroll?: { shiftByScroll: boolean }) {
+  function startGesture(current: Layout, event: Event, edgeScroll?: { shiftByScroll: boolean }) {
     gridGestureRef.current = true;
     setGestureRows({ rows: bottom(current), peak: bottom(current) });
     stopEdgeScrollRef.current?.();
@@ -278,6 +287,7 @@ export function BuilderCanvas({
           top: () =>
             document.querySelector('[data-builder-toolbar]')?.getBoundingClientRect().bottom ?? 0,
           ...edgeScroll,
+          start: event,
         })
       : undefined;
   }
@@ -467,9 +477,9 @@ export function BuilderCanvas({
                   const entry = catalog.find((item) => item.type === draggedType.current);
                   return entry ? { w: entry.size.width, h: entry.size.height } : false;
                 }}
-                onDragStart={(current, item) => {
+                onDragStart={(current, item, _item, _placeholder, event) => {
                   if (item?.i === DROPPING_ID) return;
-                  startGesture(current, { shiftByScroll: false });
+                  startGesture(current, event, { shiftByScroll: false });
                   if (!item || selectedIds.length < 2 || !selectedIds.includes(item.i)) return;
                   groupDragRef.current = {
                     id: item.i,
@@ -483,10 +493,10 @@ export function BuilderCanvas({
                     ),
                   };
                 }}
-                onResizeStart={(current, _old, _item, _placeholder, _event, handle) => {
+                onResizeStart={(current, _old, _item, _placeholder, event, handle) => {
                   const edge = handle?.className.match(/react-resizable-handle-([ns])/)?.[1];
                   // A north handle moves with the page, so its moves are shifted by the scroll.
-                  startGesture(current, edge ? { shiftByScroll: edge === 'n' } : undefined);
+                  startGesture(current, event, edge ? { shiftByScroll: edge === 'n' } : undefined);
                 }}
                 onDrag={trackGestureRows}
                 onResize={trackGestureRows}

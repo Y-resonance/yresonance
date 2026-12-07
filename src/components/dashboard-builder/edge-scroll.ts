@@ -12,17 +12,20 @@ const MAX_SPEED = 900;
  * resize handle measures the pointer against itself and moves with the page, so it never sees the
  * scroll: for it (`shiftByScroll`) every move is shifted by the distance scrolled since the start.
  * `top` returns where the screen's usable area starts, below the pinned header and toolbar. It is
- * read every frame, because the toolbar only pins once the page has scrolled.
+ * read every frame, because the toolbar only pins once the page has scrolled. `start` is the
+ * event that began the gesture: it reached the grid before this listener existed.
  */
 export function followGestureWithScroll({
   top,
   shiftByScroll,
+  start,
 }: {
   top: () => number;
   shiftByScroll: boolean;
+  start: Event;
 }) {
   const startScrollY = window.scrollY;
-  let pointer: { x: number; y: number } | undefined;
+  let pointer = start instanceof MouseEvent ? { x: start.clientX, y: start.clientY } : undefined;
   let frame = 0;
   let lastFrame: number | undefined;
 
@@ -74,10 +77,14 @@ export function followGestureWithScroll({
   // Also covers wheel scrolling mid-gesture.
   window.addEventListener('scroll', replay);
   frame = requestAnimationFrame(step);
-  return () => {
+  function stop() {
     document.body.style.userSelect = userSelect;
     cancelAnimationFrame(frame);
     window.removeEventListener('mousemove', onMove, { capture: true });
     window.removeEventListener('scroll', replay);
-  };
+    window.removeEventListener('blur', stop);
+  }
+  // Leaving the window mid-gesture can swallow the release, so the grid never reports the end.
+  window.addEventListener('blur', stop);
+  return stop;
 }

@@ -39,6 +39,29 @@ test('holding a bottom edge at the screen bottom scrolls on and keeps growing th
   expect(saved().canvasRows).toBe(campaigns.y + campaigns.height);
 });
 
+test('grabbing a bottom edge already at the screen bottom scrolls without moving', async ({
+  page,
+}) => {
+  await mockYresonanceApi(page, { role: 'editor' });
+  await page.goto('/dashboards/dash_demo');
+  await expect(page.getByRole('status', { name: 'Changes saved' })).toBeVisible();
+  const handle = page
+    .locator('.react-grid-item')
+    .filter({ hasText: 'Campaigns' })
+    .locator('.react-resizable-handle-s');
+  const edge = (await handle.boundingBox())!;
+  // The handle ends up 20 px above the bottom of the screen, inside the scroll zone.
+  await page.setViewportSize({
+    width: page.viewportSize()!.width,
+    height: Math.round(edge.y + edge.height / 2 + 20),
+  });
+  const grab = (await handle.boundingBox())!;
+  await page.mouse.move(grab.x + 24, grab.y + grab.height / 2);
+  await page.mouse.down();
+  await expect.poll(() => scrollY(page)).toBeGreaterThan(200);
+  await page.mouse.up();
+});
+
 test('a top edge held under the toolbar scrolls up and keeps growing the widget', async ({
   page,
 }) => {
