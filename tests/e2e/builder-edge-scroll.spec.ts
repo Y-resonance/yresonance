@@ -23,12 +23,18 @@ test('holding a bottom edge at the screen bottom scrolls on and keeps growing th
   await expect.poll(() => scrollY(page)).toBeGreaterThan(800);
   // The new rows are drawn before release.
   expect(await gridCells(page)).toBeGreaterThan(20 * 12);
+  // Pulling back a little shrinks the widget to the pointer, and no further: a page that shrank
+  // with it would clamp the scroll and collapse the widget.
+  await page.mouse.move(edge.x + 24, 400, { steps: 4 });
+  await page.waitForTimeout(500);
+  const pulledBack = (await card.boundingBox())!;
+  expect(Math.abs(pulledBack.y + pulledBack.height - 400)).toBeLessThan(64);
   await page.mouse.up();
 
   const saved = () => state.dashboard.pages[0];
   await expect
     .poll(() => saved().widgets.find((widget) => widget.id === 'w_campaigns')?.layout.height)
-    .toBeGreaterThan(15);
+    .toBeGreaterThan(10);
   const campaigns = saved().widgets.find((widget) => widget.id === 'w_campaigns')!.layout;
   expect(saved().canvasRows).toBe(campaigns.y + campaigns.height);
 });

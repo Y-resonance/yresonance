@@ -11,13 +11,14 @@ const MAX_SPEED = 900;
  * run on pointer moves, so every scroll replays the last pointer position as a mousemove. A north
  * resize handle measures the pointer against itself and moves with the page, so it never sees the
  * scroll: for it (`shiftByScroll`) every move is shifted by the distance scrolled since the start.
- * `top` is where the screen's usable area starts, below the pinned header and toolbar.
+ * `top` returns where the screen's usable area starts, below the pinned header and toolbar. It is
+ * read every frame, because the toolbar only pins once the page has scrolled.
  */
 export function followGestureWithScroll({
   top,
   shiftByScroll,
 }: {
-  top: number;
+  top: () => number;
   shiftByScroll: boolean;
 }) {
   const startScrollY = window.scrollY;
@@ -58,7 +59,7 @@ export function followGestureWithScroll({
       const distance = (depth: number) =>
         Math.ceil((MAX_SPEED * Math.min(1, depth / EDGE_ZONE) * elapsed) / 1000);
       const belowZone = pointer.y - (window.innerHeight - EDGE_ZONE);
-      const aboveZone = top + EDGE_ZONE - pointer.y;
+      const aboveZone = top() + EDGE_ZONE - pointer.y;
       if (belowZone > 0) window.scrollBy(0, distance(belowZone));
       else if (aboveZone > 0) window.scrollBy(0, -distance(aboveZone));
     }

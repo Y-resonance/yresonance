@@ -254,19 +254,28 @@ export function BuilderCanvas({
   const groupDragRef = useRef<{ id: string; origins: Map<string, DashboardWidget['layout']> }>(
     undefined,
   );
-  // Rows the moved or resized widget reaches mid-gesture, so the grid draws them before release.
-  // Set while a gesture runs.
-  const [gestureRows, setGestureRows] = useState<number>();
+  // Rows the moved or resized widget reaches mid-gesture, so the grid draws them before release,
+  // and the most it reached. The page keeps that peak height until release: if it shrank as the
+  // widget is pulled back, the browser would clamp the scroll, which moves the widget under the
+  // pointer and shrinks it further. Set while a gesture runs.
+  const [gestureRows, setGestureRows] = useState<{ rows: number; peak: number }>();
+  // Only during a gesture: a catalog widget dragged over the canvas moves too.
+  function trackGestureRows(current: Layout) {
+    const rows = bottom(current);
+    setGestureRows((gesture) =>
+      !gesture || gesture.rows === rows ? gesture : { rows, peak: Math.max(gesture.peak, rows) },
+    );
+  }
   const stopEdgeScrollRef = useRef<() => void>(undefined);
   useEffect(() => () => stopEdgeScrollRef.current?.(), []);
   // Moves and vertical resizes scroll the page at the screen edges; side handles do not.
   function startGesture(current: Layout, edgeScroll?: { shiftByScroll: boolean }) {
     gridGestureRef.current = true;
-    setGestureRows(bottom(current));
+    setGestureRows({ rows: bottom(current), peak: bottom(current) });
     stopEdgeScrollRef.current?.();
     stopEdgeScrollRef.current = edgeScroll
       ? followGestureWithScroll({
-          top:
+          top: () =>
             document.querySelector('[data-builder-toolbar]')?.getBoundingClientRect().bottom ?? 0,
           ...edgeScroll,
         })
@@ -361,12 +370,13 @@ export function BuilderCanvas({
   );
   const gridRows = Math.max(
     dashboard.canvasRows,
-    gestureRows ?? 0,
+    gestureRows?.rows ?? 0,
     pendingAddition ? pendingAddition.layout.y + pendingAddition.layout.height + 2 : 0,
   );
-  // Matches the height GridBackground draws for the canvas rows.
-  const canvasHeight =
-    gridRows * (DASHBOARD_GRID.rowHeight + DASHBOARD_GRID.margin[1]) + DASHBOARD_GRID.margin[1];
+  // Matches the height GridBackground draws for that many rows.
+  const rowsHeight = (rows: number) =>
+    rows * (DASHBOARD_GRID.rowHeight + DASHBOARD_GRID.margin[1]) + DASHBOARD_GRID.margin[1];
+  const canvasHeight = rowsHeight(gridRows);
   const insertionCuts = rowInsertionCuts(dashboard.widgets, dashboard.canvasRows);
   const frames = new Map(
     dashboard.widgets.map((widget) => [widget.id, widgetFrame(dashboard.theme, widget)]),
@@ -380,7 +390,7 @@ export function BuilderCanvas({
           className="relative"
           style={{
             ...dashboardCanvasStyle(dashboard.theme),
-            minHeight: canvasHeight,
+            minHeight: rowsHeight(Math.max(gridRows, gestureRows?.peak ?? 0)),
             // Page room below the canvas, so edge scrolling can always pull a widget further down.
             marginBottom: gestureRows === undefined ? undefined : 2 * DASHBOARD_GRID.rowHeight,
           }}
@@ -478,13 +488,8 @@ export function BuilderCanvas({
                   // A north handle moves with the page, so its moves are shifted by the scroll.
                   startGesture(current, edge ? { shiftByScroll: edge === 'n' } : undefined);
                 }}
-                // Only during a gesture: a catalog widget dragged over the canvas moves too.
-                onDrag={(current) =>
-                  setGestureRows((rows) => (rows === undefined ? rows : bottom(current)))
-                }
-                onResize={(current) =>
-                  setGestureRows((rows) => (rows === undefined ? rows : bottom(current)))
-                }
+                onDrag={trackGestureRows}
+                onResize={trackGestureRows}
                 onDragStop={(next, _old, item) => {
                   endGesture(next, item, 'move');
                   const group = groupDragRef.current;
