@@ -13,6 +13,7 @@ import {
   SquareFunctionIcon,
   PlusIcon,
   ChevronsUpDownIcon,
+  PencilLineIcon,
 } from 'lucide-react';
 import { type SourceField } from './shared';
 import { Tooltip, TooltipTrigger, TooltipContent } from '#/components/ui/tooltip';
@@ -98,15 +99,46 @@ export function formulaFieldId(fields: SourceField[], fieldId: string) {
   return field && 'expression' in field ? field.id : undefined;
 }
 
-export function EditFormulaButton({ label, onClick }: { label: string; onClick: () => void }) {
+export function EditFormulaButton({
+  label,
+  onClick,
+  size = 'icon-sm',
+}: {
+  label: string;
+  onClick: () => void;
+  size?: 'icon-sm' | 'icon-xs';
+}) {
   return (
     <Tooltip>
       <TooltipTrigger
-        render={<Button variant="ghost" size="icon-sm" aria-label={label} onClick={onClick} />}
+        render={<Button variant="ghost" size={size} aria-label={label} onClick={onClick} />}
       >
         <SquareFunctionIcon />
       </TooltipTrigger>
       <TooltipContent>Edit formula</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/**
+ * Marks a field shown under a custom name. Hovering it shows the name the field would show
+ * otherwise. It sits inside the picker trigger, so it is a span, not a button.
+ */
+function CustomNameMarker({ defaultName }: { defaultName: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <span
+            role="img"
+            aria-label={`renamed from ${defaultName}`}
+            className="inline-flex shrink-0 text-muted-foreground"
+          />
+        }
+      >
+        <PencilLineIcon className="size-3" />
+      </TooltipTrigger>
+      <TooltipContent>{defaultName}</TooltipContent>
     </Tooltip>
   );
 }
@@ -124,6 +156,19 @@ export function axisLabel(
   return label;
 }
 
+export interface FieldPickerProps {
+  label: string;
+  value: string;
+  fields: Array<{ id: string; label: string; group?: string; prefix?: string }>;
+  onChange: (value: string) => void;
+  appearance?: 'default' | 'assignment' | 'embedded' | 'add';
+  tone?: 'dimension' | 'metric';
+  prefix?: string;
+  onCreate?: { label: string; action: () => void };
+  /** Shown in italics with a marker instead of the field's own label. */
+  customName?: { name: string; defaultName: string };
+}
+
 export function FieldPicker({
   label,
   value,
@@ -133,16 +178,8 @@ export function FieldPicker({
   tone,
   prefix,
   onCreate,
-}: {
-  label: string;
-  value: string;
-  fields: Array<{ id: string; label: string; group?: string; prefix?: string }>;
-  onChange: (value: string) => void;
-  appearance?: 'default' | 'assignment' | 'embedded' | 'add';
-  tone?: 'dimension' | 'metric';
-  prefix?: string;
-  onCreate?: { label: string; action: () => void };
-}) {
+  customName,
+}: FieldPickerProps) {
   const [open, setOpen] = useState(false);
   const selected = fields.find((field) => field.id === value);
   const groups = [...new Set(fields.map((field) => field.group ?? ''))];
@@ -166,7 +203,9 @@ export function FieldPicker({
                   tone === 'metric' &&
                   'border border-metric/40 bg-metric/10 hover:bg-metric/15',
                 appearance === 'embedded' &&
-                  'h-full min-w-0 justify-start rounded-none bg-transparent px-2 hover:bg-metric/10',
+                  'h-full min-w-0 justify-start rounded-none bg-transparent px-2',
+                appearance === 'embedded' &&
+                  (tone === 'dimension' ? 'hover:bg-dimension/10' : 'hover:bg-metric/10'),
                 appearance === 'add' &&
                   'h-8 justify-start rounded-full border-dashed text-muted-foreground',
               )}
@@ -190,9 +229,21 @@ export function FieldPicker({
                   {prefix}
                 </span>
               ) : null}
-              <span className={cn('truncate', appearance === 'assignment' && 'px-2')}>
-                {selected?.label ?? `Select ${label.toLocaleLowerCase()}`}
-              </span>
+              {customName ? (
+                <span
+                  className={cn(
+                    'flex min-w-0 items-center gap-1',
+                    appearance === 'assignment' && 'px-2',
+                  )}
+                >
+                  <span className="truncate italic">{customName.name}</span>
+                  <CustomNameMarker defaultName={customName.defaultName} />
+                </span>
+              ) : (
+                <span className={cn('truncate', appearance === 'assignment' && 'px-2')}>
+                  {selected?.label ?? `Select ${label.toLocaleLowerCase()}`}
+                </span>
+              )}
               {appearance === 'default' ? (
                 <ChevronsUpDownIcon className="shrink-0 text-muted-foreground" />
               ) : null}

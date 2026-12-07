@@ -17,7 +17,7 @@ import {
   type QuerySettingsProps,
 } from './shared';
 import { type LibraryMetricDraft } from '#/components/metric-formula-dialog';
-import { useState, useRef, useEffect, lazy, Suspense } from 'react';
+import { useState, useRef, useEffect, lazy, Suspense, type ReactNode } from 'react';
 import type { z } from 'zod';
 import { type DatasourceFieldRow } from '#/domain/datasource-fields';
 import { changeSource } from './datasource';
@@ -57,13 +57,9 @@ import {
   filterValueFromInput,
 } from '#/domain/widget-editing';
 import { Switch } from '#/components/ui/switch';
-import {
-  FieldPicker,
-  fieldChoices,
-  axisLabel,
-  formulaFieldId,
-  EditFormulaButton,
-} from './field-picker';
+import { Tooltip, TooltipTrigger, TooltipContent } from '#/components/ui/tooltip';
+import { FieldRow, FieldNameInput, SubSettings, TrailingSlots, showsFieldNames } from './field-row';
+import { FieldPicker, fieldChoices, axisLabel, formulaFieldId } from './field-picker';
 import { MetricSettings } from './metric-settings';
 import { AppearanceSettings, TableStyleSettings } from './appearance-settings';
 import { resolveAppearance } from '#/domain/appearance';
@@ -432,133 +428,101 @@ function DimensionSettings({
   commit,
   onEditCalculatedField,
 }: QuerySettingsProps & { onEditCalculatedField: (fieldId: string) => void }) {
-  const dimensions = fields.filter((field) => field.role === 'dimension');
-  const choices = fieldChoices(dimensions, 'Fields');
+  // One dimension at a time shows its name panel, like metrics.
+  const [openIndex, setOpenIndex] = useState<number>();
+  const choices = fieldChoices(
+    fields.filter((field) => field.role === 'dimension'),
+    'Fields',
+  );
+  const isDate = (fieldId: string) =>
+    fields.some((field) => field.id === fieldId && field.semanticType === 'date');
+  const rowProps = (index: number) => ({
+    choices,
+    fields,
+    chartType: definition.type,
+    open: openIndex === index,
+    onToggle: () => setOpenIndex(openIndex === index ? undefined : index),
+    onEditFormula: onEditCalculatedField,
+  });
   if ('dimension' in definition) {
-    const date = dimensions.find(
-      (field) => field.id === definition.dimension.fieldId && field.semanticType === 'date',
-    );
+    const dimension = definition.dimension;
     return (
       <>
         <Field>
           <FieldLabel>{axisLabel('dimension', definition.type, false)}</FieldLabel>
-          <div className="flex items-center gap-1">
-            <div className="min-w-0 flex-1">
-              <FieldPicker
-                appearance="assignment"
-                label="Dimension"
-                prefix={
-                  choices.find((field) => field.id === definition.dimension.fieldId)?.prefix ??
-                  'ABC'
+          <DimensionRow
+            {...rowProps(0)}
+            name="dimension"
+            label="Dimension"
+            dimension={dimension}
+            onChange={(next) => void commit({ ...definition, dimension: next })}
+            onFieldChange={(fieldId) => {
+              const next = dimensionForField(dimension, fieldId, fields, 'auto');
+              // A date top level cannot be drilled from, so its drill levels go with it.
+              void commit(
+                definition.type === 'combo' || !isDate(fieldId)
+                  ? { ...definition, dimension: next }
+                  : { ...definition, dimension: next, drillDimensions: undefined },
+              );
+            }}
+          >
+            {isDate(dimension.fieldId) ? (
+              <DateGranularitySetting
+                value={dimension.dateGranularity ?? 'auto'}
+                onChange={(dateGranularity) =>
+                  commit({ ...definition, dimension: { ...dimension, dateGranularity } })
                 }
-                tone="dimension"
-                value={definition.dimension.fieldId}
-                fields={choices}
-                onChange={(fieldId) => {
-                  const dimension = dimensionForField(
-                    definition.dimension,
-                    fieldId,
-                    fields,
-                    'auto',
-                  );
-                  // A date top level cannot be drilled from, so its drill levels go with it.
-                  const date = fields.some(
-                    (field) => field.id === fieldId && field.semanticType === 'date',
-                  );
-                  void commit(
-                    definition.type === 'combo' || !date
-                      ? { ...definition, dimension }
-                      : { ...definition, dimension, drillDimensions: undefined },
-                  );
-                }}
-              />
-            </div>
-            {formulaFieldId(fields, definition.dimension.fieldId) ? (
-              <EditFormulaButton
-                label="Edit dimension formula"
-                onClick={() => onEditCalculatedField(definition.dimension.fieldId)}
               />
             ) : null}
-          </div>
+          </DimensionRow>
         </Field>
-        {date ? (
-          <DateGranularitySetting
-            value={definition.dimension.dateGranularity ?? 'auto'}
-            onChange={(dateGranularity) =>
-              commit({ ...definition, dimension: { ...definition.dimension, dateGranularity } })
-            }
-          />
-        ) : definition.type === 'combo' ? null : (
+        {isDate(dimension.fieldId) || definition.type === 'combo' ? null : (
           <DrillDownSettings definition={definition} fields={fields} commit={commit} />
         )}
       </>
     );
   }
-  if ('dimensions' in definition)
+  if ('dimensions' in definition) {
+    const replace = (index: number, next: DimensionDefinition) =>
+      void commit({
+        ...definition,
+        dimensions: definition.dimensions.map((item, itemIndex) =>
+          itemIndex === index ? next : item,
+        ),
+      });
     return (
       <Field>
         <FieldLabel>{axisLabel('dimension', definition.type, true)}</FieldLabel>
         <div className="flex flex-col gap-1.5">
           {definition.dimensions.map((dimension, index) => (
-            <div key={`${dimension.fieldId}-${index}`} className="flex flex-col gap-1">
-              <div className="flex items-center gap-1">
-                <FieldPicker
-                  appearance="assignment"
-                  label={`Dimension ${index + 1}`}
-                  prefix={choices.find((field) => field.id === dimension.fieldId)?.prefix ?? 'ABC'}
-                  tone="dimension"
-                  value={dimension.fieldId}
-                  fields={choices}
-                  onChange={(fieldId) =>
-                    void commit({
-                      ...definition,
-                      dimensions: definition.dimensions.map((item, itemIndex) =>
-                        itemIndex === index
-                          ? dimensionForField(item, fieldId, fields, 'raw')
-                          : item,
-                      ),
-                    })
-                  }
-                />
-                {formulaFieldId(fields, dimension.fieldId) ? (
-                  <EditFormulaButton
-                    label={`Edit formula for dimension ${index + 1}`}
-                    onClick={() => onEditCalculatedField(dimension.fieldId)}
-                  />
-                ) : null}
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={`Remove dimension ${index + 1}`}
-                  onClick={() =>
-                    void commit({
-                      ...definition,
-                      dimensions: definition.dimensions.filter(
-                        (_, itemIndex) => itemIndex !== index,
-                      ),
-                    })
-                  }
-                >
-                  <Trash2Icon />
-                </Button>
-              </div>
-              {fields.find(
-                (field) => field.id === dimension.fieldId && field.semanticType === 'date',
-              ) ? (
+            <DimensionRow
+              {...rowProps(index)}
+              key={`${dimension.fieldId}-${index}`}
+              name={`dimension ${index + 1}`}
+              label={`Dimension ${index + 1}`}
+              dimension={dimension}
+              onChange={(next) => replace(index, next)}
+              onFieldChange={(fieldId) =>
+                replace(index, dimensionForField(dimension, fieldId, fields, 'raw'))
+              }
+              onRemove={() => {
+                // Indexes shift after a removal, so an open panel would jump to another row.
+                setOpenIndex(undefined);
+                void commit({
+                  ...definition,
+                  dimensions: definition.dimensions.filter((_, itemIndex) => itemIndex !== index),
+                });
+              }}
+            >
+              {isDate(dimension.fieldId) ? (
                 <DateGranularitySetting
-                  compact
                   value={dimension.dateGranularity ?? 'raw'}
-                  onChange={(dateGranularity) =>
-                    commit({
-                      ...definition,
-                      dimensions: definition.dimensions.map((item, itemIndex) =>
-                        itemIndex === index ? { ...item, dateGranularity } : item,
-                      ),
-                    })
+                  onChange={async (dateGranularity) =>
+                    replace(index, { ...dimension, dateGranularity })
                   }
                 />
               ) : null}
-            </div>
+            </DimensionRow>
           ))}
           <FieldPicker
             appearance="add"
@@ -579,7 +543,112 @@ function DimensionSettings({
         </div>
       </Field>
     );
+  }
   return null;
+}
+
+/**
+ * One dimension of a chart. Its type prefix fills the fixed lead slot; a calculated field's fx
+ * prefix opens its formula. The panel renames the column the chart shows.
+ */
+function DimensionRow({
+  name,
+  label,
+  dimension,
+  choices,
+  fields,
+  chartType,
+  open,
+  onToggle,
+  onChange,
+  onFieldChange,
+  onRemove,
+  onEditFormula,
+  children,
+}: {
+  /** How labels for screen readers refer to this row, e.g. "dimension 2". */
+  name: string;
+  label: string;
+  dimension: DimensionDefinition;
+  choices: ReturnType<typeof fieldChoices>;
+  fields: SourceField[];
+  chartType: WidgetDefinition['type'];
+  open: boolean;
+  onToggle: () => void;
+  onChange: (dimension: DimensionDefinition) => void;
+  onFieldChange: (fieldId: string) => void;
+  onRemove?: () => void;
+  onEditFormula: (fieldId: string) => void;
+  children?: ReactNode;
+}) {
+  const defaultName =
+    choices.find((choice) => choice.id === dimension.fieldId)?.label ?? dimension.fieldId;
+  const calculatedFieldId = formulaFieldId(fields, dimension.fieldId);
+  const prefix = choices.find((choice) => choice.id === dimension.fieldId)?.prefix ?? 'ABC';
+  const prefixClass = 'flex items-center justify-center font-mono text-xs font-semibold';
+  return (
+    <FieldRow
+      tone="dimension"
+      leadClassName="w-14"
+      lead={
+        calculatedFieldId ? (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  aria-label={`Edit formula for ${name}`}
+                  className={cn(prefixClass, 'h-full rounded-none hover:bg-dimension/15')}
+                  onClick={() => onEditFormula(calculatedFieldId)}
+                />
+              }
+            >
+              fx
+            </TooltipTrigger>
+            <TooltipContent>Edit formula</TooltipContent>
+          </Tooltip>
+        ) : (
+          <span className={cn(prefixClass, 'text-muted-foreground')}>{prefix}</span>
+        )
+      }
+      picker={{
+        label,
+        value: dimension.fieldId,
+        fields: choices,
+        customName:
+          dimension.userDefinedName && dimension.userDefinedName !== defaultName
+            ? { name: dimension.userDefinedName, defaultName }
+            : undefined,
+        onChange: (fieldId) => {
+          if (fieldId !== dimension.fieldId) onFieldChange(fieldId);
+        },
+      }}
+      settings={
+        showsFieldNames(chartType)
+          ? {
+              label: `Customize ${name}`,
+              tone: 'dimension',
+              open,
+              onToggle,
+              customized: Boolean(dimension.userDefinedName),
+            }
+          : undefined
+      }
+      remove={onRemove ? { label: `Remove ${name}`, onRemove } : undefined}
+    >
+      {children}
+      {open ? (
+        <FieldNameInput
+          label={`Name for ${name}`}
+          name={dimension.userDefinedName}
+          defaultName={defaultName}
+          chartType={chartType}
+          role="dimension"
+          onCommit={(userDefinedName) => onChange({ ...dimension, userDefinedName })}
+        />
+      ) : null}
+    </FieldRow>
+  );
 }
 
 type DimensionDefinition = Extract<WidgetDefinition, { type: 'line' }>['dimension'];
@@ -863,15 +932,15 @@ function TextStyleSettings<Style extends TextStyle>({
 function DateGranularitySetting({
   value,
   onChange,
-  compact = false,
 }: {
   value: DateGranularity;
   onChange: (value: DateGranularity) => Promise<void>;
-  compact?: boolean;
 }) {
-  const select = (
+  return (
     <NativeSelect
-      aria-label={compact ? 'Date granularity' : undefined}
+      size="sm"
+      className="w-full"
+      aria-label="Date granularity"
       value={value}
       onChange={(event) => void onChange(event.target.value as DateGranularity)}
     >
@@ -883,13 +952,6 @@ function DateGranularitySetting({
       <NativeSelectOption value="quarter">Quarter</NativeSelectOption>
       <NativeSelectOption value="year">Year</NativeSelectOption>
     </NativeSelect>
-  );
-  if (compact) return select;
-  return (
-    <Field>
-      <FieldLabel>Date granularity</FieldLabel>
-      {select}
-    </Field>
   );
 }
 
@@ -1135,12 +1197,12 @@ function TypeSettings({
             value={definition.comparison?.mode ?? 'none'}
             onChange={(mode) => commit({ ...definition, comparison: { mode } })}
           />
-          <BreakdownSetting
-            value={definition.breakdownDimension?.fieldId ?? ''}
+          <OptionalDimensionSetting
+            label="Breakdown"
+            value={definition.breakdownDimension}
             fields={dimensions}
-            onChange={(fieldId) =>
-              commit({ ...definition, breakdownDimension: fieldId ? { fieldId } : undefined })
-            }
+            chartType={definition.type}
+            onChange={(breakdownDimension) => commit({ ...definition, breakdownDimension })}
           />
           {/* A breakdown or a comparison already spends the palette on series, so the choice is
               only offered while the chart draws a single series. */}
@@ -1168,12 +1230,12 @@ function TypeSettings({
     case 'pie':
       return (
         <>
-          <BreakdownSetting
-            value={definition.breakdownDimension?.fieldId ?? ''}
+          <OptionalDimensionSetting
+            label="Breakdown"
+            value={definition.breakdownDimension}
             fields={dimensions}
-            onChange={(fieldId) =>
-              commit({ ...definition, breakdownDimension: fieldId ? { fieldId } : undefined })
-            }
+            chartType={definition.type}
+            onChange={(breakdownDimension) => commit({ ...definition, breakdownDimension })}
           />
           <LimitSetting
             value={definition.limit ?? 20}
@@ -1213,21 +1275,14 @@ function TypeSettings({
               })
             }
           />
-          <FieldPicker
+          <OptionalDimensionSetting
             label="Pivot columns"
-            value={definition.pivotDimension?.fieldId ?? ''}
-            fields={[
-              { id: '', label: 'None' },
-              ...dimensions.filter(
-                (field) => !definition.dimensions.some((item) => item.fieldId === field.id),
-              ),
-            ]}
-            onChange={(fieldId) =>
-              void commit({
-                ...definition,
-                pivotDimension: fieldId ? { fieldId } : undefined,
-              })
-            }
+            value={definition.pivotDimension}
+            fields={dimensions.filter(
+              (field) => !definition.dimensions.some((item) => item.fieldId === field.id),
+            )}
+            chartType={definition.type}
+            onChange={(pivotDimension) => commit({ ...definition, pivotDimension })}
           />
           <Field orientation="horizontal">
             <FieldLabel>Show subtotals</FieldLabel>
@@ -1271,22 +1326,73 @@ function ComparisonSetting({
   );
 }
 
-function BreakdownSetting({
+/**
+ * An optional extra dimension, such as a breakdown or pivot columns, picked from a plain select.
+ * It adds a column to the chart, so its panel renames that column like the dimension rows above.
+ */
+function OptionalDimensionSetting({
+  label,
   value,
   fields,
+  chartType,
   onChange,
 }: {
-  value: string;
+  label: string;
+  value: DimensionDefinition | undefined;
   fields: SourceField[];
-  onChange: (value: string) => Promise<void>;
+  chartType: WidgetDefinition['type'];
+  onChange: (value: DimensionDefinition | undefined) => Promise<void>;
 }) {
+  const [open, setOpen] = useState(false);
+  const defaultName = fields.find((field) => field.id === value?.fieldId)?.label ?? '';
   return (
-    <FieldPicker
-      label="Breakdown"
-      value={value}
-      fields={[{ id: '', label: 'None' }, ...fields]}
-      onChange={(fieldId) => void onChange(fieldId)}
-    />
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-end gap-1">
+        <div className="min-w-0 flex-1">
+          <FieldPicker
+            label={label}
+            value={value?.fieldId ?? ''}
+            fields={[{ id: '', label: 'None' }, ...fields]}
+            customName={
+              value?.userDefinedName && value.userDefinedName !== defaultName
+                ? { name: value.userDefinedName, defaultName }
+                : undefined
+            }
+            onChange={(fieldId) => {
+              if (fieldId === (value?.fieldId ?? '')) return;
+              if (!fieldId) setOpen(false);
+              // The custom name belongs to the chart's column, so it survives a new field.
+              void onChange(fieldId ? { ...value, fieldId } : undefined);
+            }}
+          />
+        </div>
+        <TrailingSlots
+          settings={
+            value
+              ? {
+                  label: `Customize ${label.toLocaleLowerCase()}`,
+                  tone: 'dimension',
+                  open,
+                  onToggle: () => setOpen(!open),
+                  customized: Boolean(value.userDefinedName),
+                }
+              : undefined
+          }
+        />
+      </div>
+      <SubSettings tone="dimension">
+        {open && value ? (
+          <FieldNameInput
+            label={`Name for ${label.toLocaleLowerCase()}`}
+            name={value.userDefinedName}
+            defaultName={defaultName}
+            chartType={chartType}
+            role="dimension"
+            onCommit={(userDefinedName) => void onChange({ ...value, userDefinedName })}
+          />
+        ) : null}
+      </SubSettings>
+    </div>
   );
 }
 

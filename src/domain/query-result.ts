@@ -140,12 +140,15 @@ function fieldById(fieldId: string, metadata: QueryResultMetadata) {
   return field;
 }
 
+/** What an expression metric is called until someone names it. */
+export const expressionMetricName = 'Custom expression';
+
 function metricSourceName(
   source: ReturnType<typeof widgetMetrics>[number]['source'],
   metadata: QueryResultMetadata,
 ) {
   if (source.kind === 'field') return fieldById(source.fieldId, metadata).label;
-  if (source.kind === 'expression') return 'Widget expression';
+  if (source.kind === 'expression') return expressionMetricName;
   return libraryMetricById(source.libraryMetricId, metadata).name;
 }
 
