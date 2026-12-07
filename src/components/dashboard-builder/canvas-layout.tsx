@@ -274,6 +274,7 @@ export function BuilderCanvas({
       stopEdgeScrollRef.current?.();
       stopEdgeScrollRef.current = undefined;
       setGestureRows(undefined);
+      groupDragRef.current = undefined;
     },
     [desktop],
   );
