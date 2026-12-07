@@ -869,8 +869,12 @@ function Builder({
           {desktop !== false ? (
             <>
               {/* Pinned so a widget can be added from the bottom of a long canvas. z-40 sits above
-                the canvas row controls (z-30) and below the catalog popover (z-50). */}
-              <div className="sticky top-(--app-header-height,0px) z-40 -mt-2 flex items-center gap-2 bg-background py-2">
+                the canvas row controls (z-30) and below the catalog popover (z-50). Edge scrolling
+                upwards starts below it (data-builder-toolbar). */}
+              <div
+                data-builder-toolbar
+                className="sticky top-(--app-header-height,0px) z-40 -mt-2 flex items-center gap-2 bg-background py-2"
+              >
                 <Popover open={catalogOpen} onOpenChange={setCatalogOpen}>
                   <PopoverTrigger render={<Button variant="outline" size="sm" />}>
                     <Grid2X2PlusIcon data-icon="inline-start" />

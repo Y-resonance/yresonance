@@ -191,6 +191,10 @@ explain. Update it when a decision changes, not when an implementation detail do
   when the cascade pushes only one of them; grouping stacked widgets was judged not worth the
   complexity for this rare case. Dragging still places freely, and shrinking pulls nothing up.
   The canvas and `moveWidget` (when it changes size on the same page) share this rule.
+- Holding a dragged or resized widget near the top or bottom of the screen scrolls the page, and
+  the widget keeps following the pointer, so one pull can carry it past the last canvas row. The
+  grid draws the rows it reaches during the gesture and keeps them on release. react-grid-layout
+  only edge-scrolls overflow containers, never the window, so the builder runs its own loop.
 - Bar, pie and line charts drill down through editor-defined levels (`drillDimensions`). The
   viewer only supplies clicked values as `drillPath`, which `queryWidget` turns into equality
   filters, so the security model holds. Drill state stays inside one widget; cross-filtering other

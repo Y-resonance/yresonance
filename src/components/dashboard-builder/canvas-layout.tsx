@@ -3,6 +3,7 @@ import { Skeleton } from '#/components/ui/skeleton';
 import type { DashboardCanvas } from '#/domain/dashboard-pages';
 import { DASHBOARD_GRID } from '#/domain/layout';
 import {
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -12,7 +13,7 @@ import {
   type MouseEvent as ReactMouseEvent,
 } from 'react';
 import GridLayout, { useContainerWidth, type Compactor, type LayoutItem } from 'react-grid-layout';
-import { noOverlapCompactor } from 'react-grid-layout/core';
+import { bottom, noOverlapCompactor } from 'react-grid-layout/core';
 import { GridBackground } from 'react-grid-layout/extras';
 import { DashboardWidgetView } from '#/components/dashboard-view';
 import type { ControlState, DashboardTheme, WidgetSort } from '#/domain/schema';
@@ -23,12 +24,16 @@ import { dashboardCanvasScheme, dashboardCanvasStyle, widgetBoxStyle } from '#/d
 import { cn } from '#/lib/utils';
 import { GripVerticalIcon, Trash2Icon } from 'lucide-react';
 import { catalog } from './catalog';
+import { followGestureWithScroll } from './edge-scroll';
 import type { BuilderType } from './shared';
 import { type DashboardWidget } from '#/domain/schema';
 import { type Layout } from 'react-grid-layout';
 import { Button } from '#/components/ui/button';
 import { PlusIcon, MinusIcon } from 'lucide-react';
 import { lockHolderLabel, type WidgetLock } from '#/components/dashboard-presence';
+
+// The grid's placeholder for a catalog widget dragged over the canvas.
+const DROPPING_ID = '__dropping__';
 
 export interface PendingCanvasWidget {
   id: string;
@@ -249,6 +254,37 @@ export function BuilderCanvas({
   const groupDragRef = useRef<{ id: string; origins: Map<string, DashboardWidget['layout']> }>(
     undefined,
   );
+  // Rows the moved or resized widget reaches mid-gesture, so the grid draws them before release.
+  // Set while a gesture runs.
+  const [gestureRows, setGestureRows] = useState<number>();
+  const stopEdgeScrollRef = useRef<() => void>(undefined);
+  useEffect(() => () => stopEdgeScrollRef.current?.(), []);
+  // Moves and vertical resizes scroll the page at the screen edges; side handles do not.
+  function startGesture(current: Layout, edgeScroll?: { shiftByScroll: boolean }) {
+    gridGestureRef.current = true;
+    setGestureRows(bottom(current));
+    stopEdgeScrollRef.current?.();
+    stopEdgeScrollRef.current = edgeScroll
+      ? followGestureWithScroll({
+          top:
+            document.querySelector('[data-builder-toolbar]')?.getBoundingClientRect().bottom ?? 0,
+          ...edgeScroll,
+        })
+      : undefined;
+  }
+  function endGesture(next: Layout, item: LayoutItem | null, gesture: 'resize' | 'move') {
+    stopEdgeScrollRef.current?.();
+    stopEdgeScrollRef.current = undefined;
+    setGestureRows(undefined);
+    const rowsAdded = bottom(next) - dashboard.canvasRows;
+    const widget = dashboard.widgets.find((entry) => entry.id === item?.i);
+    if (widget && rowsAdded > 0)
+      browserAnalytics()?.capture('canvas_grown', {
+        rows_added: rowsAdded,
+        widget_type: widget.definition.type,
+        gesture,
+      });
+  }
   function selectFromClick(widgetId: string, event: ReactMouseEvent) {
     // Keeps the canvas background click from deselecting again, and the frame from handling a
     // click on its drag handle a second time.
@@ -325,6 +361,7 @@ export function BuilderCanvas({
   );
   const gridRows = Math.max(
     dashboard.canvasRows,
+    gestureRows ?? 0,
     pendingAddition ? pendingAddition.layout.y + pendingAddition.layout.height + 2 : 0,
   );
   // Matches the height GridBackground draws for the canvas rows.
@@ -341,7 +378,12 @@ export function BuilderCanvas({
           ref={containerRef}
           data-scheme={dashboardCanvasScheme(dashboard.theme)}
           className="relative"
-          style={{ ...dashboardCanvasStyle(dashboard.theme), minHeight: canvasHeight }}
+          style={{
+            ...dashboardCanvasStyle(dashboard.theme),
+            minHeight: canvasHeight,
+            // Page room below the canvas, so edge scrolling can always pull a widget further down.
+            marginBottom: gestureRows === undefined ? undefined : 2 * DASHBOARD_GRID.rowHeight,
+          }}
           onPointerDownCapture={() => {
             gridGestureRef.current = false;
           }}
@@ -403,7 +445,7 @@ export function BuilderCanvas({
                   handles: ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'],
                 }}
                 dropConfig={{ enabled: !saving, defaultItem: { w: 4, h: 3 } }}
-                droppingItem={{ i: '__dropping__', x: 0, y: 0, w: 4, h: 3 }}
+                droppingItem={{ i: DROPPING_ID, x: 0, y: 0, w: 4, h: 3 }}
                 onDrop={(next, item) => {
                   const type = draggedType.current;
                   draggedType.current = undefined;
@@ -416,7 +458,8 @@ export function BuilderCanvas({
                   return entry ? { w: entry.size.width, h: entry.size.height } : false;
                 }}
                 onDragStart={(current, item) => {
-                  gridGestureRef.current = true;
+                  if (item?.i === DROPPING_ID) return;
+                  startGesture(current, { shiftByScroll: false });
                   if (!item || selectedIds.length < 2 || !selectedIds.includes(item.i)) return;
                   groupDragRef.current = {
                     id: item.i,
@@ -430,10 +473,20 @@ export function BuilderCanvas({
                     ),
                   };
                 }}
-                onResizeStart={() => {
-                  gridGestureRef.current = true;
+                onResizeStart={(current, _old, _item, _placeholder, _event, handle) => {
+                  const edge = handle?.className.match(/react-resizable-handle-([ns])/)?.[1];
+                  // A north handle moves with the page, so its moves are shifted by the scroll.
+                  startGesture(current, edge ? { shiftByScroll: edge === 'n' } : undefined);
                 }}
-                onDragStop={(next) => {
+                // Only during a gesture: a catalog widget dragged over the canvas moves too.
+                onDrag={(current) =>
+                  setGestureRows((rows) => (rows === undefined ? rows : bottom(current)))
+                }
+                onResize={(current) =>
+                  setGestureRows((rows) => (rows === undefined ? rows : bottom(current)))
+                }
+                onDragStop={(next, _old, item) => {
+                  endGesture(next, item, 'move');
                   const group = groupDragRef.current;
                   groupDragRef.current = undefined;
                   if (group)
@@ -443,9 +496,11 @@ export function BuilderCanvas({
                     });
                   void saveLayout(next);
                 }}
-                onResizeStop={(next, before) => {
+                onResizeStop={(next, before, item) => {
                   setChartRevision((value) => value + 1);
-                  void saveLayout(before ? pushDownGridItems(next, before) : next);
+                  const pushed = before ? pushDownGridItems(next, before) : next;
+                  endGesture(pushed, item, 'resize');
+                  void saveLayout(pushed);
                 }}
               >
                 {dashboard.widgets.map((widget) => (

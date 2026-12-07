@@ -213,6 +213,8 @@ preserves asset cache headers. See [PostHog's proxy reference](https://posthog.c
   `pinned_widget_count`, `shared`, and `dashboard_id`.
 - `widget_selection_action` records builder actions on selected widgets: `drag` and `remove` for
   two or more, and every arrow-key `nudge`, with `widget_count`.
+- `canvas_grown` records a builder drag or resize that adds canvas rows: `rows_added`,
+  `widget_type`, and `gesture` (`move` or `resize`).
 - `table_sorted` records a table header click: `widget_id`, `dashboard_id`, `column` (a field ID
   or `metric_<n>`) and `column_kind`, `direction` (`asc`, `desc`, or `none` for no saved sort or
   back to the editor's default), `scope` (`saved` for an editor's default, `viewer` for a URL
