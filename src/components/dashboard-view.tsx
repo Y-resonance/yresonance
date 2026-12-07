@@ -1147,21 +1147,17 @@ const ariaSort = { asc: 'ascending', desc: 'descending' } as const;
 function SortHeading({
   label,
   direction,
-  alignEnd,
   onSort,
 }: {
   label: string;
   direction?: WidgetSort['direction'];
-  alignEnd: boolean;
   onSort?: () => void;
 }) {
   const Arrow = direction === 'asc' ? ArrowUp : ArrowDown;
-  // Right-aligned headings keep their text over the numbers, so the arrow goes first.
   const content = (
     <>
-      {direction && alignEnd ? <Arrow aria-hidden className="size-3 shrink-0" /> : null}
       <span className="min-w-0">{label}</span>
-      {direction && !alignEnd ? <Arrow aria-hidden className="size-3 shrink-0" /> : null}
+      {direction ? <Arrow aria-hidden className="size-3 shrink-0" /> : null}
     </>
   );
   if (!onSort)
@@ -1382,7 +1378,6 @@ export function Result({
           <SortHeading
             label={column.label}
             direction={direction}
-            alignEnd={column.kind === 'metric'}
             onSort={target && onSort ? () => onSort(target) : undefined}
           />
         ),
