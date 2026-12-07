@@ -148,11 +148,22 @@ export function compileWidgetQuery(context: QueryContext): CompiledQuery {
       ? compileSort(definition.sort, dimensions)
       : undefined;
   const stableDimensions = dimensions.map((_, index) => `${index + 1} ASC`).join(', ');
-  // Grouped tables keep each subtotal under its group. The grand total has a NULL first
+  const subtotalGroups =
+    definition.type === 'table' && definition.showSubtotals && tableRowDimensions.length > 1;
+  // A sort on the first dimension orders the subtotal groups themselves; any other sort orders
+  // rows within each group.
+  const groupDirection =
+    definition.type === 'table' &&
+    definition.sort?.[0]?.target.kind === 'dimension' &&
+    definition.sort[0].target.fieldId === tableRowDimensions[0]?.fieldId
+      ? definition.sort[0].direction.toUpperCase()
+      : 'ASC';
+  // Subtotal tables keep each subtotal under its group. The grand total has a NULL first
   // dimension, and engines disagree where NULLs sort (BigQuery puts them first), so pin it last.
+  // Totals then follow their detail rows, so a summary row alone stays at the bottom.
   const order = groupedTable
     ? [
-        tableRowDimensions.length > 1 ? '1 ASC NULLS LAST' : undefined,
+        subtotalGroups ? `1 ${groupDirection} NULLS LAST` : undefined,
         `${quoteIdentifier('__grouping')} ASC`,
         explicitSort,
         stableDimensions,

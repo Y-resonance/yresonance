@@ -16,6 +16,7 @@ import {
   sameDateRange,
 } from '#/domain/date-range-search';
 import type { DashboardDocument } from '#/domain/schema';
+import { parseSortSearch, sortSearchValue } from '#/domain/table-sort';
 import type { ImageAsset } from '#/domain/image-assets';
 import { pageTitle, usePageTitle } from '#/lib/page-title';
 import { useWebMcpTools } from '#/webmcp/use-webmcp-tools';
@@ -25,6 +26,8 @@ export const Route = createFileRoute('/share/$token')({
   validateSearch: z.object({
     page: z.string().optional().catch(undefined),
     dateRange: z.string().optional().catch(undefined),
+    // Viewer table sorts, see parseSortSearch. Nothing is stored on the server.
+    sort: z.string().optional().catch(undefined),
   }),
   component: SharedDashboard,
   head: () => ({
@@ -95,6 +98,13 @@ function SharedDashboard() {
               dashboard={dashboard}
               assets={data?.assets}
               shareToken={token}
+              sorts={parseSortSearch(search.sort)}
+              onSortsChange={(sorts) =>
+                void navigate({
+                  search: (current) => ({ ...current, sort: sortSearchValue(sorts) }),
+                  replace: true,
+                })
+              }
               dateRange={parseDateRangeSearch(search.dateRange)}
               onDateRangeChange={(range) => {
                 const defaultRange = dashboardDateControlRange(dashboard);

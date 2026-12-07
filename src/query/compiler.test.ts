@@ -378,6 +378,81 @@ describe('query compiler', () => {
     });
   });
 
+  it.each([
+    {
+      name: 'a metric sort orders rows within each subtotal group',
+      toggles: { showSubtotals: true, showSummaryRow: true },
+      sort: { target: { kind: 'metric', index: 0 }, direction: 'desc' } as const,
+      rows: ['Meta Stories', 'Meta Feed', 'Meta Total', 'Search Feed', 'Search Total', 'Total'],
+    },
+    {
+      name: 'a sort on the grouping dimension orders the groups',
+      toggles: { showSubtotals: true, showSummaryRow: true },
+      sort: { target: { kind: 'dimension', fieldId: 'platform' }, direction: 'desc' } as const,
+      rows: ['Search Feed', 'Search Total', 'Meta Feed', 'Meta Stories', 'Meta Total', 'Total'],
+    },
+    {
+      name: 'a summary row alone keeps a flat sort and stays last',
+      toggles: { showSubtotals: false, showSummaryRow: true },
+      sort: { target: { kind: 'metric', index: 0 }, direction: 'desc' } as const,
+      rows: ['Search Feed', 'Meta Stories', 'Meta Feed', 'Total'],
+    },
+  ])('$name', async ({ toggles, sort, rows: expected }) => {
+    const instance = await DuckDBInstance.create(':memory:');
+    const connection = await instance.connect();
+    // BigQuery sorts NULLs first, so totals must not depend on the engine's default.
+    await connection.run("SET default_null_order = 'nulls_first'");
+    try {
+      const compiled = compileWidgetQuery({
+        dashboard: {
+          ...dashboard,
+          defaultDateRange: {
+            startDate: { fixed: '2026-08-01' },
+            endDate: { fixed: '2026-08-31' },
+          },
+        },
+        definition: {
+          type: 'table',
+          title: 'Cost',
+          dataSourceId: 'source',
+          dateRangeFieldId: 'date',
+          dimensions: [{ fieldId: 'platform' }, { fieldId: 'campaign' }],
+          metrics: [
+            {
+              source: { kind: 'field', fieldId: 'cost', aggregation: 'sum' },
+              dataType: 'currency',
+            },
+          ],
+          resultLimit: { mode: 'top', amount: 50 },
+          sort: [sort],
+          ...toggles,
+        },
+        dataSource,
+        fields,
+        calculatedFields: [],
+        libraryMetrics: [],
+        controlState: {},
+        bucketName: 'bucket',
+        sourceSql: `(VALUES
+          ('Meta', 'Feed', DATE '2026-08-01', 10),
+          ('Meta', 'Stories', DATE '2026-08-01', 30),
+          ('Search', 'Feed', DATE '2026-08-01', 40)
+        ) AS source("Platform", "Campaign", "DateStart", "MediaCost")`,
+      });
+      const rows = (
+        await connection.runAndReadAll(compiled.sql, compiled.parameters.map(String))
+      ).getRowObjectsJson();
+      expect(
+        rows.map((row) =>
+          [row.dimension_1, row.dimension_2 ?? 'Total'].filter((value) => value != null).join(' '),
+        ),
+      ).toEqual(expected);
+    } finally {
+      connection.closeSync();
+      instance.closeSync();
+    }
+  });
+
   it('computes color scale bounds over every pivot cell of the whole result, without totals', async () => {
     const instance = await DuckDBInstance.create(':memory:');
     const connection = await instance.connect();

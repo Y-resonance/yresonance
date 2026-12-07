@@ -343,6 +343,74 @@ describe('widget queries', () => {
   });
 });
 
+describe('viewer table sort', () => {
+  async function seedTableOnShareLink() {
+    const workspace = await signInToNewWorkspace();
+    const source = await seedDataSource(workspace);
+    const dashboard = await createDashboard();
+    const widget = await addWidget(dashboard.id, {
+      type: 'table',
+      title: 'Revenue by region',
+      dataSourceId: source.id,
+      dateRangeFieldId: source.fieldIds.day,
+      dimensions: [{ fieldId: source.fieldIds.region }],
+      metrics: [
+        {
+          source: { kind: 'field', fieldId: source.fieldIds.revenue, aggregation: 'sum' },
+          dataType: 'currency',
+        },
+      ],
+      resultLimit: { mode: 'pagination', amount: 10 },
+    });
+    const link = (await callService({
+      action: 'shareDashboard',
+      dashboardId: dashboard.id,
+      operation: { kind: 'createLink' },
+    })) as { token: string };
+    signOut();
+    return {
+      source,
+      query: {
+        action: 'queryWidget',
+        dashboardId: dashboard.id,
+        widgetId: widget.id,
+        shareToken: link.token,
+      },
+    };
+  }
+
+  test('orders the rows in the query before paging and caches each sort apart', async () => {
+    const { query } = await seedTableOnShareLink();
+    queryEngine.returnRows([{ dimension_1: 'north', metric_1: 50 }]);
+    const sort = { target: { kind: 'metric', index: 0 }, direction: 'desc' };
+
+    await callService(query);
+    await callService({ ...query, sort });
+    await callService({ ...query, sort, page: 1 });
+    const sorted = (await callService({ ...query, sort })) as QueryResult;
+
+    const [unsortedSql, sortedSql, nextPageSql] = queryEngine.queryCalls.map((call) => call.sql);
+    expect(unsortedSql).toContain('ORDER BY 1 ASC LIMIT 11');
+    expect(sortedSql).toContain('ORDER BY 2 DESC, 1 ASC LIMIT 11');
+    expect(nextPageSql).toContain('ORDER BY 2 DESC, 1 ASC LIMIT 11 OFFSET 10');
+    expect(sorted.cache).toBe('hit');
+    expect(queryEngine.queryCalls).toHaveLength(3);
+  });
+
+  test('refuses a column the table does not show', async () => {
+    const { source, query } = await seedTableOnShareLink();
+    for (const target of [
+      { kind: 'metric', index: 1 },
+      { kind: 'dimension', fieldId: source.fieldIds.day },
+    ])
+      await expectApiError(callService({ ...query, sort: { target, direction: 'asc' } }), {
+        status: 400,
+        code: 'invalid_sort',
+      });
+    expect(queryEngine.queryCalls).toHaveLength(0);
+  });
+});
+
 describe('drill-down', () => {
   async function seedDrillableBar() {
     const workspace = await signInToNewWorkspace();

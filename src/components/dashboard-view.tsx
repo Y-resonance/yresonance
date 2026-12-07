@@ -34,7 +34,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { ChevronRight, ChevronsUpDown, ImageIcon, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronRight, ChevronsUpDown, ImageIcon, X } from 'lucide-react';
 import {
   drillPathSchema,
   type ComboMetric,
@@ -45,8 +45,16 @@ import {
   type DashboardWidget,
   type DateRange,
   type DrillPath,
+  type WidgetSort,
 } from '#/domain/schema';
 import { drillLevels } from '#/domain/drill-down';
+import {
+  isSortableColumn,
+  nextSavedSort,
+  nextViewerSort,
+  sameSortTarget,
+  sortColumnName,
+} from '#/domain/table-sort';
 import type { QueryResultColumn } from '#/domain/query-result';
 import { useApiQuery } from '#/api/query';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '#/components/ui/card';
@@ -120,6 +128,9 @@ function DashboardGrid({
   dateRange,
   onDateRangeChange,
   preview,
+  sorts,
+  onSortsChange,
+  onSaveSort,
 }: {
   dashboard: DashboardDocument;
   pageId?: string;
@@ -128,6 +139,11 @@ function DashboardGrid({
   onDateRangeChange?: (range: DateRange) => void;
   // Queries run from the shown definitions rather than the stored ones, as for an earlier version.
   preview?: boolean;
+  // Viewer table sorts by widget id, kept in the URL. Columns a table no longer shows are ignored.
+  sorts?: Record<string, WidgetSort>;
+  onSortsChange?: (sorts: Record<string, WidgetSort>) => void;
+  // Set for editors: a header click saves the table's default sort instead of a viewer sort.
+  onSaveSort?: (widget: DashboardWidget, sort: WidgetSort | undefined) => Promise<void>;
 }) {
   const defaultDateRange = dashboardDateControlRange(dashboard);
   const [controlState, setControlState] = useState<ControlState>(() => ({
@@ -199,6 +215,15 @@ function DashboardGrid({
         controlState={controlState}
         setControlState={setControlState}
         onDateRangeChange={onDateRangeChange}
+        viewerSort={sorts?.[widget.id]}
+        onViewerSort={
+          onSortsChange &&
+          ((sort) => {
+            const { [widget.id]: _replaced, ...others } = sorts ?? {};
+            onSortsChange(sort ? { ...others, [widget.id]: sort } : others);
+          })
+        }
+        onSaveSort={onSaveSort && ((sort) => onSaveSort(widget, sort))}
       />
     </div>
   );
@@ -367,6 +392,9 @@ function Widget({
   controlState,
   setControlState,
   onDateRangeChange,
+  viewerSort,
+  onViewerSort,
+  onSaveSort,
 }: {
   widget: DashboardWidget;
   dashboardId: string;
@@ -380,7 +408,7 @@ function Widget({
   controlState: ControlState;
   setControlState: (state: ControlState) => void;
   onDateRangeChange?: (range: DateRange) => void;
-}) {
+} & TableSorting) {
   // Every widget kind is a card, so the resolved background, border and colour mode land on it.
   const box = widgetBox(theme, widget.definition.appearance);
   if (widget.definition.type === 'image')
@@ -442,8 +470,18 @@ function Widget({
       shareToken={shareToken}
       preview={preview}
       controlState={controlState}
+      viewerSort={viewerSort}
+      onViewerSort={onViewerSort}
+      onSaveSort={onSaveSort}
     />
   );
+}
+
+// How a table's header clicks sort it. Viewers keep their own sort; editors save the default.
+interface TableSorting {
+  viewerSort?: WidgetSort;
+  onViewerSort?: (sort: WidgetSort | undefined) => void;
+  onSaveSort?: (sort: WidgetSort | undefined) => Promise<void>;
 }
 
 export function DashboardWidgetView({
@@ -452,12 +490,14 @@ export function DashboardWidgetView({
   preview = false,
   controlState,
   setControlState,
+  onSaveSort,
 }: {
   dashboard: DashboardDocument;
   widget: DashboardWidget;
   preview?: boolean;
   controlState: ControlState;
   setControlState: (state: ControlState) => void;
+  onSaveSort?: TableSorting['onSaveSort'];
 }) {
   return (
     <Widget
@@ -470,6 +510,7 @@ export function DashboardWidgetView({
       builder
       controlState={controlState}
       setControlState={setControlState}
+      onSaveSort={onSaveSort}
     />
   );
 }
@@ -853,6 +894,9 @@ function QueryCard({
   shareToken,
   preview,
   controlState,
+  viewerSort: requestedSort,
+  onViewerSort,
+  onSaveSort,
 }: {
   box: WidgetBox;
   theme: DashboardTheme | undefined;
@@ -861,8 +905,25 @@ function QueryCard({
   shareToken?: string;
   preview?: boolean;
   controlState: ControlState;
-}) {
+} & TableSorting) {
   const definition = widget.definition;
+  // A viewer sort on a column the editor has since removed falls back to the saved one.
+  const viewerSort =
+    definition.type === 'table' &&
+    requestedSort &&
+    isSortableColumn(definition, requestedSort.target)
+      ? requestedSort
+      : undefined;
+  const sortKey = stableStringify(viewerSort ?? null);
+  const [sortSave, setSortSave] = useState<{
+    status: 'saving' | 'saved' | 'failed';
+    message: string;
+  }>();
+  useEffect(() => {
+    if (!sortSave || sortSave.status === 'saving') return;
+    const timeout = setTimeout(() => setSortSave(undefined), 4_000);
+    return () => clearTimeout(timeout);
+  }, [sortSave]);
   // Compare query inputs by content, since saves and refreshes replace their objects. Restyling
   // the card never re-runs the query or resets paging and drill state.
   const definitionKey = stableStringify(withoutCardPresentation(definition));
@@ -879,7 +940,7 @@ function QueryCard({
   const [page, setPage] = useState(0);
   // Clicked values per drilled level. Kept across control changes, dropped when the widget changes.
   const [drillPath, setDrillPath] = useState<DrillStep[]>([]);
-  useEffect(() => setPage(0), [controlsKey, dashboardId, definitionKey, widget.id]);
+  useEffect(() => setPage(0), [controlsKey, dashboardId, definitionKey, sortKey, widget.id]);
   // Keeps the same array when nothing is drilled, so mounting does not trigger a second query.
   useEffect(
     () => setDrillPath((path) => (path.length ? [] : path)),
@@ -890,6 +951,7 @@ function QueryCard({
     widget,
     controlState,
     drillPath: drillPath.length ? drillPath.map((step) => step.value) : undefined,
+    sort: viewerSort,
     preview: preview ?? false,
     shareToken,
     page,
@@ -911,6 +973,7 @@ function QueryCard({
           widget,
           controlState,
           drillPath: drillPath.length ? drillPath.map((step) => step.value) : undefined,
+          sort: viewerSort,
           preview: preview ?? false,
           shareToken,
           page,
@@ -925,12 +988,13 @@ function QueryCard({
     },
   });
   // Keep the previous page or refresh usable on failure, but never reuse rows for
-  // a different filter, definition, or drill level.
+  // a different filter, definition, sort, or drill level.
   const resultContext = stableStringify([
     dashboardId,
     shareToken,
     definitionKey,
     controlsKey,
+    sortKey,
     drillPath,
     preview,
   ]);
@@ -960,6 +1024,52 @@ function QueryCard({
   const changeDrillPath = (next: DrillStep[]) => {
     setDrillPath(next);
   };
+  const shownSort = viewerSort ?? (definition.type === 'table' ? definition.sort?.[0] : undefined);
+  // Editors save the default every viewer sees; viewers only reorder their own view.
+  const sortBy =
+    definition.type !== 'table'
+      ? undefined
+      : onSaveSort
+        ? (target: WidgetSort['target']) => {
+            const next = nextSavedSort(shownSort, target);
+            trackTableSort(target, next, 'saved');
+            setSortSave({ status: 'saving', message: 'Saving default sort…' });
+            onSaveSort(next).then(
+              () =>
+                setSortSave({
+                  status: 'saved',
+                  message: next ? 'Saved as default sort' : 'Default sort removed',
+                }),
+              (caught: unknown) =>
+                setSortSave({
+                  status: 'failed',
+                  message: caught instanceof Error ? caught.message : 'The sort was not saved.',
+                }),
+            );
+          }
+        : onViewerSort
+          ? (target: WidgetSort['target']) => {
+              const next = nextViewerSort(definition, viewerSort, target);
+              trackTableSort(target, next, 'viewer');
+              onViewerSort(next);
+            }
+          : undefined;
+  function trackTableSort(
+    target: WidgetSort['target'],
+    next: WidgetSort | undefined,
+    scope: 'saved' | 'viewer',
+  ) {
+    browserAnalytics()?.capture('table_sorted', {
+      dashboard_id: dashboardId,
+      widget_id: widget.id,
+      column: sortColumnName(target),
+      column_kind: target.kind,
+      // `none` is dimension order for a saved sort and the editor's default for a viewer sort.
+      direction: next?.direction ?? 'none',
+      scope,
+      shared: Boolean(shareToken),
+    });
+  }
   return (
     <Card className="h-full min-h-0" {...box}>
       <CardHeader className="shrink-0">
@@ -968,6 +1078,17 @@ function QueryCard({
         </CardTitle>
         {drillPath.length ? <DrillBreadcrumb path={drillPath} onChange={changeDrillPath} /> : null}
         {error ? <CardDescription>{error}</CardDescription> : null}
+        {definition.type === 'table' ? (
+          <p
+            role="status"
+            className={cn(
+              'text-xs empty:hidden',
+              sortSave?.status === 'failed' ? 'text-destructive' : 'text-muted-foreground',
+            )}
+          >
+            {sortSave?.message}
+          </p>
+        ) : null}
       </CardHeader>
       <CardContent className="flex min-h-0 flex-1 flex-col overflow-auto">
         {!rows || !columns ? (
@@ -995,6 +1116,8 @@ function QueryCard({
               hasMore={hasMore}
               setPage={setPage}
               onDrill={canDrill ? (step) => changeDrillPath([...drillPath, step]) : undefined}
+              sort={shownSort}
+              onSort={sortBy}
             />
             {error ? (
               <Button variant="outline" size="sm" onClick={() => void resultQuery.refetch()}>
@@ -1011,6 +1134,46 @@ function QueryCard({
 interface DrillStep {
   value: DrillPath[number];
   label: string;
+}
+
+const ariaSort = { asc: 'ascending', desc: 'descending' } as const;
+
+// A table heading, with an arrow while the table is sorted by it. A button when it can be sorted.
+function SortHeading({
+  label,
+  direction,
+  alignEnd,
+  onSort,
+}: {
+  label: string;
+  direction?: WidgetSort['direction'];
+  alignEnd: boolean;
+  onSort?: () => void;
+}) {
+  const Arrow = direction === 'asc' ? ArrowUp : ArrowDown;
+  // Right-aligned headings keep their text over the numbers, so the arrow goes first.
+  const content = (
+    <>
+      {direction && alignEnd ? <Arrow aria-hidden className="size-3 shrink-0" /> : null}
+      <span className="min-w-0">{label}</span>
+      {direction && !alignEnd ? <Arrow aria-hidden className="size-3 shrink-0" /> : null}
+    </>
+  );
+  if (!onSort)
+    return direction ? (
+      <span className="inline-flex max-w-full items-center gap-1">{content}</span>
+    ) : (
+      label
+    );
+  return (
+    <button
+      type="button"
+      className="inline-flex max-w-full cursor-pointer items-center gap-1 rounded-sm text-left underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+      onClick={onSort}
+    >
+      {content}
+    </button>
+  );
 }
 
 function DrillBreadcrumb({
@@ -1055,6 +1218,8 @@ export function Result({
   hasMore,
   setPage,
   onDrill,
+  sort,
+  onSort,
 }: {
   definition: Extract<DashboardWidget['definition'], { title: string }>;
   // Supplies the theme's table defaults.
@@ -1070,6 +1235,10 @@ export function Result({
   setPage: (page: number) => void;
   /** Set while the chart has a deeper drill level; called with the clicked dimension value. */
   onDrill?: (step: DrillStep) => void;
+  /** The table's shown sort, marked on its header. */
+  sort?: WidgetSort;
+  /** Makes table headers clickable; called with the clicked column. */
+  onSort?: (target: WidgetSort['target']) => void;
 }) {
   const dimensionColumns = columns.filter((column) => column.kind === 'dimension');
   const metricColumns = columns.filter((column) => column.kind === 'metric');
@@ -1190,6 +1359,30 @@ export function Result({
       ...(bottom ? separator : {}),
       ...(dimensionWidth ? (fit ? { width: fitWidth } : { maxWidth: dimensionWidth }) : {}),
     });
+    // Header clicks sort by a row dimension or, outside pivots, a metric.
+    const sortTarget = (column: QueryResultColumn): WidgetSort['target'] | undefined => {
+      const dimension = rowColumns.indexOf(column);
+      if (dimension >= 0)
+        return { kind: 'dimension', fieldId: definition.dimensions[dimension]!.fieldId };
+      const metric = metricColumns.indexOf(column);
+      return metric >= 0 && !pivotSeries ? { kind: 'metric', index: metric } : undefined;
+    };
+    const sortHead = (column: QueryResultColumn) => {
+      const target = sortTarget(column);
+      const direction =
+        target && sort && sameSortTarget(sort.target, target) ? sort.direction : undefined;
+      return {
+        'aria-sort': direction && ariaSort[direction],
+        children: (
+          <SortHeading
+            label={column.label}
+            direction={direction}
+            alignEnd={column.kind === 'metric'}
+            onSort={target && onSort ? () => onSort(target) : undefined}
+          />
+        ),
+      };
+    };
     // Cut-off values keep their full text as a tooltip.
     const truncated = (column: QueryResultColumn, value: ReactNode) =>
       fit || (column.kind === 'dimension' && dimensionWidth) ? (
@@ -1216,9 +1409,8 @@ export function Result({
                   rowSpan={pivotSeries ? 2 : undefined}
                   className={cn(headClass, headTextClass)}
                   style={dimensionHeadStyle(true)}
-                >
-                  {column.label}
-                </TableHead>
+                  {...sortHead(column)}
+                />
               ))}
               {pivotSeries
                 ? pivotSeries.map((series) => (
@@ -1235,9 +1427,8 @@ export function Result({
                       key={column.key}
                       className={cn(headClass, headTextClass, 'text-right')}
                       style={separator}
-                    >
-                      {column.label}
-                    </TableHead>
+                      {...sortHead(column)}
+                    />
                   ))}
             </TableRow>
             {pivotSeries ? (

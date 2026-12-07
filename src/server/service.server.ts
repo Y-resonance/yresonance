@@ -159,6 +159,7 @@ async function dispatchRequest(request: ApiRequest): Promise<unknown> {
         request.page,
         request.refresh,
         request.drillPath,
+        request.sort,
       );
     case 'explainWidget':
       return explainWidget(request.dashboardId, request.widgetId, request.shareToken);

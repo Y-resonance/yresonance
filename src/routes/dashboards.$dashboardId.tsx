@@ -39,7 +39,8 @@ import {
   initialAgentModeState,
   selectAgentMode,
 } from '#/domain/agent-mode';
-import type { ControlState } from '#/domain/schema';
+import type { ControlState, DashboardWidget, WidgetSort } from '#/domain/schema';
+import { parseSortSearch, sortSearchValue } from '#/domain/table-sort';
 import { pageTitle, usePageTitle } from '#/lib/page-title';
 import { cn } from '#/lib/utils';
 import { useWebMcpTools } from '#/webmcp/use-webmcp-tools';
@@ -49,6 +50,8 @@ export const Route = createFileRoute('/dashboards/$dashboardId')({
   validateSearch: z.object({
     page: z.string().optional().catch(undefined),
     dateRange: z.string().optional().catch(undefined),
+    // Viewer table sorts, see parseSortSearch.
+    sort: z.string().optional().catch(undefined),
     // Editors can preview the dashboard the way a viewer sees it. It lives in the URL so a
     // reload keeps the preview and the state is shareable while checking a viewer report.
     preview: z.literal('viewer').optional().catch(undefined),
@@ -187,6 +190,36 @@ function DashboardContent() {
   const loadError = error ?? dashboardQuery.error?.message;
   // The sidebar lists the pages and offers their actions, so this route only reports to it.
   useTrackPageView(payload?.dashboard.id, activePage?.id);
+  const sorts = parseSortSearch(search.sort);
+  const changeSorts = (next: Record<string, WidgetSort>) =>
+    void navigate({
+      search: (current) => ({ ...current, sort: sortSearchValue(next) }),
+      replace: true,
+    });
+  // Editors outside the builder save the default sort too. The server refuses it while another
+  // session holds the widget, and records a version and an undo step as for any widget edit.
+  const saveSort = async (widget: DashboardWidget, sort: WidgetSort | undefined) => {
+    if (widget.definition.type !== 'table') return;
+    setSaveStatus('saving');
+    try {
+      await callApi({
+        action: 'updateWidget',
+        dashboardId,
+        widgetId: widget.id,
+        definition: { ...widget.definition, sort: sort ? [sort] : undefined },
+      });
+      setSaveStatus('saved');
+    } catch (caught) {
+      setSaveStatus('error');
+      throw caught;
+    }
+    // The table now shows the saved sort rather than one from the URL.
+    if (sorts[widget.id]) {
+      const { [widget.id]: _saved, ...others } = sorts;
+      changeSorts(others);
+    }
+    await refresh();
+  };
   useEffect(() => {
     setPageNavigationLocked(saveStatus === 'saving');
     return () => setPageNavigationLocked(false);
@@ -305,6 +338,9 @@ function DashboardContent() {
                   dashboard={displayedDashboard!}
                   pageId={activePage.id}
                   assets={payload.assets}
+                  sorts={sorts}
+                  onSortsChange={canEdit ? undefined : changeSorts}
+                  onSaveSort={canEdit ? saveSort : undefined}
                   dateRange={parseDateRangeSearch(search.dateRange)}
                   onDateRangeChange={(range) => {
                     const defaultRange = dashboardDateControlRange(payload.dashboard);
