@@ -17,7 +17,7 @@ import {
   type QuerySettingsProps,
 } from './shared';
 import { type LibraryMetricDraft } from '#/components/metric-formula-dialog';
-import { useState, useRef, useEffect, lazy, Suspense, type ReactNode } from 'react';
+import { useState, useRef, useEffect, lazy, Suspense } from 'react';
 import type { z } from 'zod';
 import { type DatasourceFieldRow } from '#/domain/datasource-fields';
 import { changeSource } from './datasource';
@@ -58,7 +58,22 @@ import {
 } from '#/domain/widget-editing';
 import { Switch } from '#/components/ui/switch';
 import { Tooltip, TooltipTrigger, TooltipContent } from '#/components/ui/tooltip';
-import { FieldRow, FieldNameInput, SubSettings, TrailingSlots, showsFieldNames } from './field-row';
+import {
+  FieldRow,
+  FieldNameInput,
+  PanelSetting,
+  SubSettings,
+  TrailingSlots,
+  showsFieldNames,
+} from './field-row';
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+} from '#/components/ui/select';
 import { FieldPicker, fieldChoices, axisLabel, formulaFieldId } from './field-picker';
 import { MetricSettings } from './metric-settings';
 import { AppearanceSettings, TableStyleSettings } from './appearance-settings';
@@ -465,16 +480,8 @@ function DimensionSettings({
                   : { ...definition, dimension: next, drillDimensions: undefined },
               );
             }}
-          >
-            {isDate(dimension.fieldId) ? (
-              <DateGranularitySetting
-                value={dimension.dateGranularity ?? 'auto'}
-                onChange={(dateGranularity) =>
-                  commit({ ...definition, dimension: { ...dimension, dateGranularity } })
-                }
-              />
-            ) : null}
-          </DimensionRow>
+            granularity={isDate(dimension.fieldId) ? 'auto' : undefined}
+          />
         </Field>
         {isDate(dimension.fieldId) || definition.type === 'combo' ? null : (
           <DrillDownSettings definition={definition} fields={fields} commit={commit} />
@@ -513,16 +520,8 @@ function DimensionSettings({
                   dimensions: definition.dimensions.filter((_, itemIndex) => itemIndex !== index),
                 });
               }}
-            >
-              {isDate(dimension.fieldId) ? (
-                <DateGranularitySetting
-                  value={dimension.dateGranularity ?? 'raw'}
-                  onChange={async (dateGranularity) =>
-                    replace(index, { ...dimension, dateGranularity })
-                  }
-                />
-              ) : null}
-            </DimensionRow>
+              granularity={isDate(dimension.fieldId) ? 'raw' : undefined}
+            />
           ))}
           <FieldPicker
             appearance="add"
@@ -549,7 +548,8 @@ function DimensionSettings({
 
 /**
  * One dimension of a chart. Its type prefix fills the fixed lead slot; a calculated field's fx
- * prefix opens its formula. The panel renames the column the chart shows.
+ * prefix opens its formula. The panel renames the column the chart shows and, for a date field,
+ * sets how its dates are grouped.
  */
 function DimensionRow({
   name,
@@ -564,7 +564,7 @@ function DimensionRow({
   onFieldChange,
   onRemove,
   onEditFormula,
-  children,
+  granularity,
 }: {
   /** How labels for screen readers refer to this row, e.g. "dimension 2". */
   name: string;
@@ -579,8 +579,10 @@ function DimensionRow({
   onFieldChange: (fieldId: string) => void;
   onRemove?: () => void;
   onEditFormula: (fieldId: string) => void;
-  children?: ReactNode;
+  /** Set for a date field: the grouping the query uses when the dimension stores none. */
+  granularity?: DateGranularity;
 }) {
+  const dateGranularity = granularity && (dimension.dateGranularity ?? granularity);
   const defaultName =
     choices.find((choice) => choice.id === dimension.fieldId)?.label ?? dimension.fieldId;
   const calculatedFieldId = formulaFieldId(fields, dimension.fieldId);
@@ -630,13 +632,12 @@ function DimensionRow({
               tone: 'dimension',
               open,
               onToggle,
-              customized: Boolean(dimension.userDefinedName),
+              customized: Boolean(dimension.userDefinedName || dateGranularity !== granularity),
             }
           : undefined
       }
       remove={onRemove ? { label: `Remove ${name}`, onRemove } : undefined}
     >
-      {children}
       {open ? (
         <FieldNameInput
           label={`Name for ${name}`}
@@ -645,6 +646,12 @@ function DimensionRow({
           chartType={chartType}
           role="dimension"
           onCommit={(userDefinedName) => onChange({ ...dimension, userDefinedName })}
+        />
+      ) : null}
+      {open && dateGranularity ? (
+        <DateGranularitySetting
+          value={dateGranularity}
+          onChange={(next) => onChange({ ...dimension, dateGranularity: next })}
         />
       ) : null}
     </FieldRow>
@@ -929,29 +936,47 @@ function TextStyleSettings<Style extends TextStyle>({
   );
 }
 
+const dateGranularityLabels: Record<DateGranularity, string> = {
+  auto: 'Automatic',
+  raw: 'Raw values',
+  day: 'Day',
+  week: 'Week',
+  month: 'Month',
+  quarter: 'Quarter',
+  year: 'Year',
+};
+
+// How a date dimension groups its rows. Raw values keep every distinct date.
 function DateGranularitySetting({
   value,
   onChange,
 }: {
   value: DateGranularity;
-  onChange: (value: DateGranularity) => Promise<void>;
+  onChange: (value: DateGranularity) => void;
 }) {
   return (
-    <NativeSelect
-      size="sm"
-      className="w-full"
-      aria-label="Date granularity"
-      value={value}
-      onChange={(event) => void onChange(event.target.value as DateGranularity)}
-    >
-      <NativeSelectOption value="auto">Automatic</NativeSelectOption>
-      <NativeSelectOption value="raw">Raw values</NativeSelectOption>
-      <NativeSelectOption value="day">Day</NativeSelectOption>
-      <NativeSelectOption value="week">Week</NativeSelectOption>
-      <NativeSelectOption value="month">Month</NativeSelectOption>
-      <NativeSelectOption value="quarter">Quarter</NativeSelectOption>
-      <NativeSelectOption value="year">Year</NativeSelectOption>
-    </NativeSelect>
+    <PanelSetting label="Group by">
+      <Select
+        items={dateGranularityLabels}
+        value={value}
+        onValueChange={(next) => {
+          if (next) onChange(next);
+        }}
+      >
+        <SelectTrigger size="sm" aria-label="Date granularity" className="flex-1">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectGroup>
+            {Object.entries(dateGranularityLabels).map(([item, label]) => (
+              <SelectItem key={item} value={item}>
+                {label}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        </SelectContent>
+      </Select>
+    </PanelSetting>
   );
 }
 
@@ -1344,13 +1369,15 @@ function OptionalDimensionSetting({
   onChange: (value: DimensionDefinition | undefined) => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
+  const row = useRef<HTMLDivElement>(null);
   const defaultName = fields.find((field) => field.id === value?.fieldId)?.label ?? '';
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex items-end gap-1">
+      <div ref={row} className="flex items-end gap-0.5">
         <div className="min-w-0 flex-1">
           <FieldPicker
             label={label}
+            anchor={row}
             value={value?.fieldId ?? ''}
             fields={[{ id: '', label: 'None' }, ...fields]}
             customName={

@@ -18,7 +18,7 @@ import {
 import { type SourceField } from './shared';
 import { Tooltip, TooltipTrigger, TooltipContent } from '#/components/ui/tooltip';
 import { Button } from '#/components/ui/button';
-import { useState } from 'react';
+import { useState, type RefObject } from 'react';
 import { Field, FieldLabel } from '#/components/ui/field';
 import { cn } from '#/lib/utils';
 import { Popover, PopoverTrigger, PopoverContent } from '#/components/ui/popover';
@@ -160,6 +160,8 @@ export interface FieldPickerProps {
   onCreate?: { label: string; action: () => void };
   /** Shown in italics with a marker instead of the field's own label. */
   customName?: { name: string; defaultName: string };
+  /** Positions and sizes the dropdown against this element instead of the trigger. */
+  anchor?: RefObject<HTMLElement | null>;
 }
 
 export function FieldPicker({
@@ -172,6 +174,7 @@ export function FieldPicker({
   prefix,
   onCreate,
   customName,
+  anchor,
 }: FieldPickerProps) {
   const [open, setOpen] = useState(false);
   const selected = fields.find((field) => field.id === value);
@@ -243,7 +246,7 @@ export function FieldPicker({
             </>
           )}
         </PopoverTrigger>
-        <PopoverContent className="w-(--anchor-width) p-0" align="start">
+        <PopoverContent className="w-(--anchor-width) p-0" align="start" anchor={anchor}>
           <Command label={label}>
             <CommandInput placeholder={`Search ${label.toLocaleLowerCase()}...`} />
             <CommandList>

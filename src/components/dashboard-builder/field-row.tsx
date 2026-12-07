@@ -1,4 +1,4 @@
-import { Children, type ReactNode } from 'react';
+import { Children, createContext, useContext, useRef, type ReactNode, type RefObject } from 'react';
 import { PaletteIcon, Trash2Icon } from 'lucide-react';
 import { browserAnalytics } from '#/analytics/browser';
 import { type WidgetDefinition } from '#/domain/schema';
@@ -19,6 +19,14 @@ const leadTones: Record<Tone, string> = {
   dimension: 'border-dimension/30',
   metric: 'border-metric/30',
 };
+
+// The whole row, so dropdowns opened from inside a pill span the full width of the sidebar.
+const RowAnchor = createContext<RefObject<HTMLDivElement | null> | undefined>(undefined);
+
+/** The element a dropdown inside a field row positions against. */
+export function useFieldRowAnchor() {
+  return useContext(RowAnchor);
+}
 
 /** Scorecards and gauges name their value in the card title, so their metric has no name to edit. */
 export function showsFieldNames(type: WidgetDefinition['type']) {
@@ -53,9 +61,10 @@ export function FieldRow({
   remove?: { label: string; onRemove: () => void };
   children?: ReactNode;
 }) {
+  const row = useRef<HTMLDivElement>(null);
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex items-center gap-1">
+      <div ref={row} className="flex items-center gap-0.5">
         <div
           className={cn(
             'flex h-8 min-w-0 flex-1 overflow-hidden rounded-full border',
@@ -69,9 +78,9 @@ export function FieldRow({
               leadClassName,
             )}
           >
-            {lead}
+            <RowAnchor.Provider value={row}>{lead}</RowAnchor.Provider>
           </div>
-          <FieldPicker appearance="embedded" tone={tone} {...picker} />
+          <FieldPicker appearance="embedded" tone={tone} anchor={row} {...picker} />
           {action ? <div className="flex shrink-0 items-center pr-1">{action}</div> : null}
         </div>
         {settings ? (
@@ -94,17 +103,17 @@ export function TrailingSlots({
   remove?: { label: string; onRemove: () => void };
 }) {
   return (
-    <div className="flex h-8 shrink-0 items-center gap-1">
-      {settings ? <SettingsToggle {...settings} /> : <span className="size-7" />}
-      {remove ? <RemoveButton {...remove} /> : <span className="size-7" />}
+    <div className="flex h-8 shrink-0 items-center">
+      {settings ? <SettingsToggle {...settings} /> : <span className="size-6" />}
+      {remove ? <RemoveButton {...remove} /> : <span className="size-6" />}
     </div>
   );
 }
 
 function RemoveButton({ label, onRemove }: { label: string; onRemove: () => void }) {
   return (
-    <Button variant="ghost" size="icon-sm" aria-label={label} onClick={onRemove}>
-      <Trash2Icon />
+    <Button variant="ghost" size="icon-xs" aria-label={label} onClick={onRemove}>
+      <Trash2Icon className="size-3.5" />
     </Button>
   );
 }
@@ -129,11 +138,11 @@ interface SettingsToggleProps {
   tone: Tone;
   open: boolean;
   onToggle: () => void;
-  /** Tinted while the field carries a custom name or formatting, so it stands out while closed. */
+  /** Tinted while the field carries a custom setting, so it stands out while closed. */
   customized: boolean;
 }
 
-// Opens a field's name and formatting panel.
+// Opens a field's panel: its name, date grouping or formatting.
 function SettingsToggle({ label, tone, open, onToggle, customized }: SettingsToggleProps) {
   return (
     <Tooltip>
@@ -141,7 +150,7 @@ function SettingsToggle({ label, tone, open, onToggle, customized }: SettingsTog
         render={
           <Button
             variant="ghost"
-            size="icon-sm"
+            size="icon-xs"
             aria-label={label}
             aria-expanded={open}
             data-customized={customized || undefined}
@@ -156,10 +165,20 @@ function SettingsToggle({ label, tone, open, onToggle, customized }: SettingsTog
           />
         }
       >
-        <PaletteIcon />
+        <PaletteIcon className="size-3.5" />
       </TooltipTrigger>
       <TooltipContent>Customize</TooltipContent>
     </Tooltip>
+  );
+}
+
+/** One labelled setting in a field's panel. Labels share a width so the controls line up. */
+export function PanelSetting({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <label className="flex items-center gap-2 text-sm">
+      <span className="w-16 shrink-0">{label}</span>
+      {children}
+    </label>
   );
 }
 
@@ -183,8 +202,7 @@ export function FieldNameInput({
   onCommit: (name: string | undefined) => void;
 }) {
   return (
-    <label className="flex items-center gap-2 text-sm">
-      Name
+    <PanelSetting label="Name">
       <Input
         key={name ?? ''}
         aria-label={label}
@@ -206,6 +224,6 @@ export function FieldNameInput({
           if (event.key === 'Enter') event.currentTarget.blur();
         }}
       />
-    </label>
+    </PanelSetting>
   );
 }

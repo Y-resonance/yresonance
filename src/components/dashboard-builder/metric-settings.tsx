@@ -36,7 +36,7 @@ import {
   EditFormulaButton,
   formulaFieldId,
 } from './field-picker';
-import { FieldRow, FieldNameInput, showsFieldNames } from './field-row';
+import { FieldRow, FieldNameInput, showsFieldNames, useFieldRowAnchor } from './field-row';
 
 export function MetricSettings({
   definition,
@@ -389,6 +389,7 @@ function AggregationSelect({
   value: Aggregation;
   onChange: (aggregation: Aggregation) => void;
 }) {
+  const anchor = useFieldRowAnchor();
   return (
     <Select
       value={value}
@@ -414,7 +415,12 @@ function AggregationSelect({
           }}
         </SelectValue>
       </SelectTrigger>
-      <SelectContent className="min-w-40" align="start" alignItemWithTrigger={false}>
+      <SelectContent
+        className="min-w-40"
+        align="start"
+        alignItemWithTrigger={false}
+        anchor={anchor}
+      >
         <SelectGroup>
           {aggregations.map((item) => {
             const Icon = aggregationIcons[item];
