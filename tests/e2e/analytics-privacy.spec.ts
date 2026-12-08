@@ -68,17 +68,21 @@ test('browser telemetry keeps share credentials and report names private', async
     .poll(() => captures.some(({ body }) => body.includes('api_request_failed')))
     .toBe(true);
   await page.waitForFunction(() =>
-    ['exception-autocapture.js', 'web-vitals-with-attribution.js'].every((asset) =>
-      performance.getEntriesByType('resource').some(({ name }) => name.includes(asset)),
-    ),
+    performance
+      .getEntriesByType('resource')
+      .some(({ name }) => name.includes('web-vitals-with-attribution.js')),
   );
-  await page.evaluate(() => {
-    setTimeout(() => {
-      throw new Error('Synthetic tracking failure');
-    }, 0);
-  });
+  // Throw until a $exception arrives. Depending on the posthog-js version, the error handlers are
+  // bundled or lazy-loaded, so there is no single script to wait for before the first throw.
   await expect
-    .poll(() => captures.some(({ body }) => body.includes('"event":"$exception"')))
+    .poll(async () => {
+      await page.evaluate(() => {
+        setTimeout(() => {
+          throw new Error('Synthetic tracking failure');
+        }, 0);
+      });
+      return captures.some(({ body }) => body.includes('"event":"$exception"'));
+    })
     .toBe(true);
   await page.keyboard.press('Tab');
   await expect
