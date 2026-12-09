@@ -2,10 +2,11 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended"],
   "assignees": ["patriksimms"],
+  "schedule": ["before 4pm on monday"],
+  "rebaseWhen": "conflicted",
   "lockFileMaintenance": {
     "enabled": true,
-    "automerge": true,
-    "schedule": ["before 4pm on monday"]
+    "automerge": true
   },
   "packageRules": [
     {
@@ -25,8 +26,14 @@
       "groupName": "Cloudflare"
     },
     {
-      "description": "Automerge patch updates",
+      "description": "One weekly PR for all minor updates",
+      "matchUpdateTypes": ["minor"],
+      "groupName": "minor dependencies"
+    },
+    {
+      "description": "One weekly PR for all patch updates, merged automatically",
       "matchUpdateTypes": ["patch"],
+      "groupName": "patch dependencies",
       "automerge": true
     }
   ]
