@@ -142,7 +142,7 @@
   },
   "devDependencies": {
     "@clerk/testing": "^2.2.31",
-    "@cloudflare/vite-plugin": "1.72.1",
+    "@cloudflare/vite-plugin": "2.0.3",
     "@cloudflare/vitest-plugin": "^1.4.12",
     "@duckdb/node-api": "^1.5.5-r.4",
     "@playwright/test": "^1.58.2",
