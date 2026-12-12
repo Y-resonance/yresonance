@@ -143,6 +143,7 @@ async function manageResources(workerName: string) {
       kvNamespaceId: kv.id,
       resourceName,
       clickhouseDatabase: previewClickhouseDatabase(branch),
+      containerName: `${workerName}_${previewSlug(branch)}_QueryEngineContainer`,
     });
     await Bun.write(branchResourcesPath, JSON.stringify(resources, null, 2));
     console.log(`Prepared isolated resources for ${previewName}: ${resourceName}`);
