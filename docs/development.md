@@ -256,6 +256,6 @@ Cloudflare may continue serving public build assets directly; those requests can
 `Retry-After: 60` and `Cache-Control: no-store`.
 
 Set the secret to `1` to enable maintenance; delete it or set it to `0` or `false` to reopen.
-Changes require production authorization. Configure it with `wrangler secret put MAINTENANCE_MODE`
-and `wrangler secret delete MAINTENANCE_MODE` against the intended Worker. Secrets persist across
+Changes require production authorization. Configure it with `bunx wrangler secret put MAINTENANCE_MODE --name <worker>`
+and `bunx wrangler secret delete MAINTENANCE_MODE --name <worker>`. Secrets persist across
 normal deployments. Wait for existing requests and container work to finish before exporting data.

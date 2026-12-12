@@ -1,0 +1,139 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { bindings, defineConfig, defineContainer, exports } from 'cf/config';
+import { accountId, branchResourcesPath, branchResourcesSchema, workerName } from './resources.ts';
+import * as entrypoint from './server.ts' with { type: 'cf-worker' };
+
+// Resources of the hosted service. One config, three targets:
+// - production: `vite build`
+// - the shared preview Worker: `vite build --mode preview`
+// - branch Previews: builds with CLOUDFLARE_PREVIEW_BUILD=true, bound to the isolated resources
+//   that `cloud/scripts/preview-resources.ts prepare` provisions (see cloud/resources.ts).
+// Local dev overrides vars and containers in cloud/vite.config.ts.
+
+type Target = {
+  name: string;
+  appEnv: string;
+  clickhouseDatabase: string;
+  queryCacheName: string;
+  bucket: string;
+  hyperdrive: { id: string; dev?: { connectionString: string } };
+  kvNamespaceId: string;
+  analyticsDataset: string;
+  maxContainers: number;
+  domains?: string[];
+  previewUrls?: boolean;
+};
+
+const production: Target = {
+  name: workerName,
+  appEnv: 'production',
+  clickhouseDatabase: 'yresonance_production',
+  queryCacheName: 'yresonance-query-cache',
+  bucket: 'yresonance-data',
+  hyperdrive: {
+    id: 'ccc3b5bc67314be5b8ee5ddc6a6486bd',
+    dev: { connectionString: 'postgres://yresonance:yresonance@localhost:5432/yresonance' },
+  },
+  kvNamespaceId: '54b4bb2fee024effa8e3bc5f995aea17',
+  analyticsDataset: 'yresonance_product',
+  maxContainers: 5,
+  domains: ['yresonance.com'],
+  previewUrls: true,
+};
+
+// Deliberate shared deployments with `bun run deploy:preview`.
+const sharedPreview: Target = {
+  name: 'yresonance-preview',
+  appEnv: 'preview',
+  clickhouseDatabase: 'yresonance_preview_shared',
+  queryCacheName: 'yresonance-query-cache-preview',
+  bucket: 'yresonance-data-preview',
+  hyperdrive: { id: 'da428f6707c2447db29ced6da0a723b4' },
+  kvNamespaceId: '47783b0d496e4257bb1fe168cfbf28f6',
+  analyticsDataset: 'yresonance_product_preview',
+  maxContainers: 2,
+  previewUrls: true,
+};
+
+// A branch Preview belongs to the production Worker and must never bind production storage.
+function branchPreview(): Target {
+  if (!existsSync(branchResourcesPath))
+    throw new Error(
+      'Branch Preview builds need isolated resources. Run `bun run build:branch-preview`.',
+    );
+  const resources = branchResourcesSchema.parse(
+    JSON.parse(readFileSync(branchResourcesPath, 'utf8')),
+  );
+  return {
+    name: workerName,
+    appEnv: 'preview',
+    clickhouseDatabase: resources.clickhouseDatabase,
+    queryCacheName: resources.resourceName,
+    bucket: resources.resourceName,
+    hyperdrive: { id: resources.hyperdriveId },
+    kvNamespaceId: resources.kvNamespaceId,
+    analyticsDataset: 'yresonance_product_preview',
+    maxContainers: 2,
+  };
+}
+
+function config(target: Target) {
+  // Wrangler named the container application after the Worker and class. A different name
+  // would create a new application instead of updating the running one.
+  const queryEngine = defineContainer({
+    name: `${target.name}-QueryEngineContainer`,
+    image: { dockerfile: './Dockerfile' },
+    maxInstances: target.maxContainers,
+    instanceType: 'basic',
+    constraints: { regions: ['WEUR'] },
+  });
+  return {
+    accountId,
+    worker: {
+      name: target.name,
+      entrypoint,
+      compatibilityDate: '2026-08-29',
+      compatibilityFlags: ['nodejs_compat', 'enable_request_signal'],
+      previewUrls: target.previewUrls,
+      domains: target.domains,
+      observability: {
+        enabled: true,
+        logs: { enabled: true, headSamplingRate: 1, invocationLogs: true },
+        traces: { enabled: true, headSamplingRate: 0.1 },
+      },
+      env: {
+        APP_ENV: bindings.text(target.appEnv),
+        POSTHOG_ENABLED: bindings.text('false'),
+        POSTHOG_PROJECT_TOKEN: bindings.text(''),
+        POSTHOG_HOST: bindings.text('https://eu.i.posthog.com'),
+        CLICKHOUSE_DATABASE: bindings.text(target.clickhouseDatabase),
+        QUERY_CACHE_NAME: bindings.text(target.queryCacheName),
+        CLOUDFLARE_ACCOUNT_ID: bindings.text(accountId),
+        R2_BUCKET_NAME: bindings.text(target.bucket),
+        DATA_SOURCE_BASE_URL: bindings.text(`r2://${target.bucket}`),
+        QUERY_DATA_SOURCE_BASE_URL: bindings.text(`r2://${target.bucket}`),
+        CLERK_SECRET_KEY: bindings.secret(),
+        INTERNAL_R2_SIGNING_SECRET: bindings.secret(),
+        UPLOAD_SIGNING_SECRET: bindings.secret(),
+        RESET_ADMIN_TOKEN: bindings.secret(),
+        HYPERDRIVE: bindings.hyperdrive(target.hyperdrive),
+        QUERY_CACHE: bindings.kv({ id: target.kvNamespaceId }),
+        DATA: bindings.r2({ name: target.bucket }),
+        PRODUCT_ANALYTICS: bindings.analyticsEngineDataset({ name: target.analyticsDataset }),
+        // Resizes dashboard images. See docs/preview-environments.md for the shared quota.
+        IMAGES: bindings.images(),
+      },
+      // Replaces Wrangler's `new_sqlite_classes` migration; the namespace and its data stay.
+      // The Worker reaches it as `exports.QueryEngineContainer` from `cloudflare:workers`.
+      exports: {
+        QueryEngineContainer: exports.durableObject({ storage: 'sqlite', container: queryEngine }),
+      },
+    },
+    containers: [queryEngine],
+  };
+}
+
+export default defineConfig((ctx) => {
+  if (ctx.isPreview) return config(branchPreview());
+  return config(ctx.mode === 'preview' ? sharedPreview : production);
+});

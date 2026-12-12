@@ -2,7 +2,7 @@ import { appendFile } from 'node:fs/promises';
 import { previewResourceName, previewClickhouseDatabase, previewSlug } from './preview-config';
 import { managePreviewPostgres } from './postgres-preview';
 import { managePreviewClickhouse } from './clickhouse-preview';
-import { readPreviewTemplate } from './preview-template';
+import { accountId, branchResourcesPath, branchResourcesSchema, workerName } from '../resources';
 import { z } from 'zod';
 
 const action = z.enum(['prepare', 'cleanup', 'cleanup-legacy', 'diagnose']).parse(process.argv[2]);
@@ -16,8 +16,6 @@ if (legacy)
     .regex(/^[1-9]\d*$/)
     .parse(branch);
 const previewName = legacy ? `pr-${branch}` : branch;
-const configPath = 'cloud/.wrangler-branch.json';
-const { rawConfig, workerName, accountId, template } = readPreviewTemplate();
 if (!legacy) previewResourceName(workerName, branch);
 const token = z.string().min(1).parse(process.env.CLOUDFLARE_API_TOKEN);
 const hyperdriveToken = process.env.CLOUDFLARE_HYPERDRIVE_API_TOKEN || token;
@@ -62,7 +60,11 @@ async function list<T>(path: string, schema: z.ZodType<T>) {
 }
 
 async function run(command: string[]) {
-  const child = Bun.spawn(command, { stdout: 'inherit', stderr: 'inherit' });
+  const child = Bun.spawn(command, {
+    stdout: 'inherit',
+    stderr: 'inherit',
+    env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: accountId },
+  });
   if ((await child.exited) !== 0) throw new Error(`Command failed: ${command[0]}`);
 }
 
@@ -136,34 +138,13 @@ async function manageResources(workerName: string) {
     if (!buckets.buckets.some((bucket) => bucket.name === resourceName)) {
       await api('/r2/buckets', 'POST', { name: resourceName, locationHint: 'weur' });
     }
-    const bindings = {
-      vars: {
-        ...template.vars,
-        CLICKHOUSE_DATABASE: previewClickhouseDatabase(branch),
-        QUERY_CACHE_NAME: resourceName,
-        R2_BUCKET_NAME: resourceName,
-        DATA_SOURCE_BASE_URL: `r2://${resourceName}`,
-        QUERY_DATA_SOURCE_BASE_URL: `r2://${resourceName}`,
-      },
-      hyperdrive: [{ binding: 'HYPERDRIVE', id: hyperdriveId! }],
-      kv_namespaces: [{ binding: 'QUERY_CACHE', id: kv.id }],
-      r2_buckets: [{ binding: 'DATA', bucket_name: resourceName }],
-      analytics_engine_datasets: template.analytics_engine_datasets,
-      images: template.images,
-      containers: template.containers,
-      durable_objects: template.durable_objects,
-    };
-    await Bun.write(
-      configPath,
-      JSON.stringify(
-        {
-          ...rawConfig,
-          previews: bindings,
-        },
-        null,
-        2,
-      ),
-    );
+    const resources = branchResourcesSchema.parse({
+      hyperdriveId,
+      kvNamespaceId: kv.id,
+      resourceName,
+      clickhouseDatabase: previewClickhouseDatabase(branch),
+    });
+    await Bun.write(branchResourcesPath, JSON.stringify(resources, null, 2));
     console.log(`Prepared isolated resources for ${previewName}: ${resourceName}`);
   } else {
     // Attempt every cleanup even if one service fails. Rerunning discovers resources by their
@@ -188,27 +169,18 @@ async function manageResources(workerName: string) {
     await cleanup(async () => {
       const slug = preview?.slug ?? (legacy ? null : await unclaimedPreviewSlug(workerName));
       if (!slug) return;
-      const child = Bun.spawn(
-        ['bunx', 'wrangler', 'containers', 'list', '--config', 'cloud/wrangler.jsonc', '--json'],
-        { stdout: 'pipe', stderr: 'inherit' },
-      );
+      const child = Bun.spawn(['bunx', 'wrangler', 'containers', 'list', '--json'], {
+        stdout: 'pipe',
+        stderr: 'inherit',
+        env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: accountId },
+      });
       const output = await new Response(child.stdout).text();
       if ((await child.exited) !== 0) throw new Error('Could not list container apps');
       const apps = z
         .array(z.object({ id: z.string(), name: z.string() }))
         .parse(JSON.parse(output));
       for (const app of apps.filter((item) => item.name.startsWith(`${workerName}_${slug}_`))) {
-        await cleanup(() =>
-          run([
-            'bunx',
-            'wrangler',
-            'containers',
-            'delete',
-            app.id,
-            '--config',
-            'cloud/wrangler.jsonc',
-          ]),
-        );
+        await cleanup(() => run(['bunx', 'wrangler', 'containers', 'delete', app.id]));
       }
     });
     if (database) await cleanup(() => api(`/d1/database/${database.uuid}`, 'DELETE'));

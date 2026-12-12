@@ -11,10 +11,8 @@ if (branch.startsWith('renovate/')) {
   console.info('yresonance.branch_preview_skipped', { step, branch, reason: 'renovate' });
 } else if (step === 'build') {
   await $`bun run cloud/scripts/preview-resources.ts prepare`;
-  await $`bun run build`.env({
-    ...process.env,
-    YRESONANCE_PREVIEW_CONFIG: 'cloud/.wrangler-branch.json',
-  });
+  // Evaluates cloud/cloudflare.config.ts for a Preview, binding the resources prepared above.
+  await $`bun run build`.env({ ...process.env, CLOUDFLARE_PREVIEW_BUILD: 'true' });
 } else {
-  await $`wrangler preview --config dist/server/wrangler.json`;
+  await $`cf previews deploy --prebuilt`;
 }
