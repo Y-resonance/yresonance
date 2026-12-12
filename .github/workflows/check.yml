@@ -27,7 +27,7 @@ jobs:
           bun-version: 1.4.5
       - uses: actions/setup-node@v7
         with:
-          node-version: 26.14.0
+          node-version: 26.15.0
       - run: bun install --frozen-lockfile
       - run: bun run generate-routes
       - name: Check generated routes
@@ -70,7 +70,7 @@ jobs:
           bun-version: 1.4.5
       - uses: actions/setup-node@v7
         with:
-          node-version: 26.14.0
+          node-version: 26.15.0
       - run: bun install --frozen-lockfile
       - run: bun run test:integration
 
@@ -98,7 +98,7 @@ jobs:
           bun-version: 1.4.5
       - uses: actions/setup-node@v7
         with:
-          node-version: 26.14.0
+          node-version: 26.15.0
       - run: bun install --frozen-lockfile
       # Packs the package, then installs, builds, migrates and runs it as a self-hoster would.
       - run: bun run test:package
@@ -137,7 +137,7 @@ jobs:
           bun-version: 1.4.5
       - uses: actions/setup-node@v7
         with:
-          node-version: 26.14.0
+          node-version: 26.15.0
       - run: bun install --frozen-lockfile
       - run: bun run db:migrate:check
       - run: bunx playwright install --with-deps --only-shell chromium
@@ -181,7 +181,7 @@ jobs:
           bun-version: 1.4.5
       - uses: actions/setup-node@v7
         with:
-          node-version: 26.14.0
+          node-version: 26.15.0
       - run: bun install --frozen-lockfile
       - run: bun run db:migrate:check
       - run: bunx playwright install --with-deps --only-shell chromium
@@ -227,7 +227,7 @@ jobs:
           bun-version: 1.4.5
       - uses: actions/setup-node@v7
         with:
-          node-version: 26.14.0
+          node-version: 26.15.0
       - name: Collect the Clerk development instance configuration
         env:
           VITE_CLERK_PUBLISHABLE_KEY: ${{ vars.VITE_CLERK_PUBLISHABLE_KEY }}
@@ -297,7 +297,7 @@ jobs:
           bun-version: 1.4.5
       - uses: actions/setup-node@v7
         with:
-          node-version: 26.14.0
+          node-version: 26.15.0
       - run: bun install --frozen-lockfile
       - run: bun run test:clickhouse
 
@@ -324,7 +324,7 @@ jobs:
           bun-version: 1.4.5
       - uses: actions/setup-node@v7
         with:
-          node-version: 26.14.0
+          node-version: 26.15.0
       - name: Check production build configuration
         run: |
           test -n "$VITE_CLERK_PUBLISHABLE_KEY"
