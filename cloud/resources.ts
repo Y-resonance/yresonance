@@ -13,4 +13,7 @@ export const branchResourcesSchema = z.object({
   kvNamespaceId: z.string().min(1),
   resourceName: z.string().min(1),
   clickhouseDatabase: z.string().min(1),
+  // Each Preview needs its own container application. This keeps Wrangler's naming, which
+  // `preview-resources.ts cleanup` matches by its `<worker>_<slug>_` prefix.
+  containerName: z.string().min(1),
 });

@@ -79,8 +79,7 @@ function branchPreview(): Target {
     hyperdrive: { id: resources.hyperdriveId },
     kvNamespaceId: resources.kvNamespaceId,
     analyticsDataset: 'yresonance_product_preview',
-    // Previews get their own application per branch; Cloudflare names it.
-    containerName: 'yresonance-queryenginecontainer',
+    containerName: resources.containerName,
     maxContainers: 2,
   };
 }

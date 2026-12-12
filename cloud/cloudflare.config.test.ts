@@ -54,6 +54,7 @@ describe('hosted Cloudflare config', () => {
         kvNamespaceId: 'branch-kv',
         resourceName: 'yresonance-branch-0123456789abcdef',
         clickhouseDatabase: 'yresonance_preview_0123456789abcdef',
+        containerName: 'yresonance_feature-report_QueryEngineContainer',
       }),
     );
 
@@ -69,7 +70,12 @@ describe('hosted Cloudflare config', () => {
       CLICKHOUSE_DATABASE: { value: 'yresonance_preview_0123456789abcdef' },
       PRODUCT_ANALYTICS: { name: 'yresonance_product_preview' },
     });
-    expect(containers).toEqual([expect.objectContaining({ maxInstances: 2 })]);
+    expect(containers).toEqual([
+      expect.objectContaining({
+        name: 'yresonance_feature-report_QueryEngineContainer',
+        maxInstances: 2,
+      }),
+    ]);
   });
 
   it('refuses a branch Preview build without prepared resources', async () => {
