@@ -250,6 +250,13 @@ the names Wrangler gave them, `yresonance-queryenginecontainer` and
 different name fails the deploy with `DURABLE_OBJECT_ALREADY_HAS_APPLICATION`. Each branch Preview gets its
 own application, `yresonance_<slug>_QueryEngineContainer`, which the preparation step records and
 cleanup deletes by that prefix.
+
+`cf` 1.1.0 attaches a Preview's container to the production Durable Object namespace
+([cloudflare/workers-sdk#16127](https://github.com/cloudflare/workers-sdk/issues/16127)), which
+fails every branch Preview with `DURABLE_OBJECT_ALREADY_HAS_APPLICATION`. `patches/cf@1.1.0.patch`
+passes the Preview's id and Worker name into that lookup. Renovate leaves `cf` updates for review:
+remove the patch once a release fixes the issue.
+
 Production permits five `basic` instances; preview permits two. Cloudflare Builds needs container
 builds enabled so the Vite build can build the checked-in `Dockerfile`.
 
