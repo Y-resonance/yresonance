@@ -10,12 +10,14 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as DocsRouteImport } from './routes/docs'
 import { Route as HealthRouteImport } from './routes/health'
 import { Route as ImprintRouteImport } from './routes/imprint'
 import { Route as MetricsRouteImport } from './routes/metrics'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ReadyRouteImport } from './routes/ready'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as ApiSearchRouteImport } from './routes/api.search'
 import { Route as ApiYresonanceRouteImport } from './routes/api.yresonance'
 import { Route as DashboardsDashboardIdRouteImport } from './routes/dashboards.$dashboardId'
 import { Route as DatasourcesIndexRouteImport } from './routes/datasources.index'
@@ -34,6 +36,11 @@ import { Route as ApiDashboardsDashboardIdAssetsAssetIdRouteImport } from './rou
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DocsRoute = DocsRouteImport.update({
+  id: '/docs',
+  path: '/docs',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HealthRoute = HealthRouteImport.update({
@@ -64,6 +71,11 @@ const ReadyRoute = ReadyRouteImport.update({
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
   path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSearchRoute = ApiSearchRouteImport.update({
+  id: '/api/search',
+  path: '/api/search',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiYresonanceRoute = ApiYresonanceRouteImport.update({
@@ -143,12 +155,14 @@ const ApiDashboardsDashboardIdAssetsAssetIdRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/docs': typeof DocsRoute
   '/health': typeof HealthRoute
   '/imprint': typeof ImprintRoute
   '/metrics': typeof MetricsRoute
   '/privacy': typeof PrivacyRoute
   '/ready': typeof ReadyRoute
   '/terms': typeof TermsRoute
+  '/api/search': typeof ApiSearchRoute
   '/api/yresonance': typeof ApiYresonanceRoute
   '/dashboards/$dashboardId': typeof DashboardsDashboardIdRoute
   '/datasources/$datasourceId': typeof DatasourcesDatasourceIdRoute
@@ -166,12 +180,14 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/docs': typeof DocsRoute
   '/health': typeof HealthRoute
   '/imprint': typeof ImprintRoute
   '/metrics': typeof MetricsRoute
   '/privacy': typeof PrivacyRoute
   '/ready': typeof ReadyRoute
   '/terms': typeof TermsRoute
+  '/api/search': typeof ApiSearchRoute
   '/api/yresonance': typeof ApiYresonanceRoute
   '/dashboards/$dashboardId': typeof DashboardsDashboardIdRoute
   '/datasources/$datasourceId': typeof DatasourcesDatasourceIdRoute
@@ -190,12 +206,14 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/docs': typeof DocsRoute
   '/health': typeof HealthRoute
   '/imprint': typeof ImprintRoute
   '/metrics': typeof MetricsRoute
   '/privacy': typeof PrivacyRoute
   '/ready': typeof ReadyRoute
   '/terms': typeof TermsRoute
+  '/api/search': typeof ApiSearchRoute
   '/api/yresonance': typeof ApiYresonanceRoute
   '/dashboards/$dashboardId': typeof DashboardsDashboardIdRoute
   '/datasources/$datasourceId': typeof DatasourcesDatasourceIdRoute
@@ -215,12 +233,14 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/docs'
     | '/health'
     | '/imprint'
     | '/metrics'
     | '/privacy'
     | '/ready'
     | '/terms'
+    | '/api/search'
     | '/api/yresonance'
     | '/dashboards/$dashboardId'
     | '/datasources/$datasourceId'
@@ -238,12 +258,14 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/docs'
     | '/health'
     | '/imprint'
     | '/metrics'
     | '/privacy'
     | '/ready'
     | '/terms'
+    | '/api/search'
     | '/api/yresonance'
     | '/dashboards/$dashboardId'
     | '/datasources/$datasourceId'
@@ -261,12 +283,14 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/docs'
     | '/health'
     | '/imprint'
     | '/metrics'
     | '/privacy'
     | '/ready'
     | '/terms'
+    | '/api/search'
     | '/api/yresonance'
     | '/dashboards/$dashboardId'
     | '/datasources/$datasourceId'
@@ -285,12 +309,14 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  DocsRoute: typeof DocsRoute
   HealthRoute: typeof HealthRoute
   ImprintRoute: typeof ImprintRoute
   MetricsRoute: typeof MetricsRoute
   PrivacyRoute: typeof PrivacyRoute
   ReadyRoute: typeof ReadyRoute
   TermsRoute: typeof TermsRoute
+  ApiSearchRoute: typeof ApiSearchRoute
   ApiYresonanceRoute: typeof ApiYresonanceRoute
   DashboardsDashboardIdRoute: typeof DashboardsDashboardIdRoute
   DatasourcesDatasourceIdRoute: typeof DatasourcesDatasourceIdRoute
@@ -313,6 +339,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/docs': {
+      id: '/docs'
+      path: '/docs'
+      fullPath: '/docs'
+      preLoaderRoute: typeof DocsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/health': {
@@ -355,6 +388,13 @@ declare module '@tanstack/react-router' {
       path: '/terms'
       fullPath: '/terms'
       preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/search': {
+      id: '/api/search'
+      path: '/api/search'
+      fullPath: '/api/search'
+      preLoaderRoute: typeof ApiSearchRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/yresonance': {
@@ -475,12 +515,14 @@ const ApiDashboardsDashboardIdAssetsRouteWithChildren =
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  DocsRoute: DocsRoute,
   HealthRoute: HealthRoute,
   ImprintRoute: ImprintRoute,
   MetricsRoute: MetricsRoute,
   PrivacyRoute: PrivacyRoute,
   ReadyRoute: ReadyRoute,
   TermsRoute: TermsRoute,
+  ApiSearchRoute: ApiSearchRoute,
   ApiYresonanceRoute: ApiYresonanceRoute,
   DashboardsDashboardIdRoute: DashboardsDashboardIdRoute,
   DatasourcesDatasourceIdRoute: DatasourcesDatasourceIdRoute,

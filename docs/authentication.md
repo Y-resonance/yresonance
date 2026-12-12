@@ -95,8 +95,9 @@ Users, passwords and roles are managed in the provider, not in yresonance.
   session can stay, and the next visit to a protected page may sign the user in again without a
   prompt.
 - Signed-out page visits are redirected to the login and return to the requested page.
-  Unlisted share links (`/share/...`), the legal pages, health checks and API routes stay
-  reachable; the API answers `401` on its own.
+  Unlisted share links (`/share/...`), the legal pages, health checks and documentation (`/docs`)
+  stay reachable. API routes handle authentication themselves. Documentation search (`/api/search`)
+  is public and indexes only the bundled guide.
 - A failed sign-in logs one JSON line with `event: "yresonance.auth_login"` and
   `result: "error"`. When the provider's ID token fails a check, such as a wrong issuer or
   audience, it names the `claim`, the `received` value and, when the check has one, the

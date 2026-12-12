@@ -1,5 +1,11 @@
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
-import { DatabaseIcon, LayoutDashboardIcon, Settings2Icon, PlusIcon } from 'lucide-react';
+import {
+  BookOpenIcon,
+  DatabaseIcon,
+  LayoutDashboardIcon,
+  Settings2Icon,
+  PlusIcon,
+} from 'lucide-react';
 import { useApiQuery } from '#/api/query';
 import {
   PageActionItems,
@@ -16,6 +22,7 @@ import {
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarGroupLabel,
   SidebarHeader,
@@ -105,6 +112,16 @@ export function AppSidebar() {
         </SidebarGroup>
         <DashboardPagesNav onNavigate={closeMobile} />
       </SidebarContent>
+      <SidebarFooter>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton tooltip="Help" render={<Link to="/docs" onClick={closeMobile} />}>
+              <BookOpenIcon />
+              <span>Help</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
       <SidebarRail />
     </Sidebar>
   );
