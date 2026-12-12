@@ -32,7 +32,7 @@ describe('hosted Cloudflare config', () => {
     expect(worker.domains).toEqual(['yresonance.com']);
     expect(containers).toEqual([
       expect.objectContaining({
-        name: 'yresonance-QueryEngineContainer',
+        name: 'yresonance-queryenginecontainer',
         maxInstances: 5,
         constraints: { regions: ['WEUR'] },
       }),
@@ -41,7 +41,7 @@ describe('hosted Cloudflare config', () => {
       QueryEngineContainer: {
         type: 'durable-object',
         storage: 'sqlite',
-        container: 'yresonance-QueryEngineContainer',
+        container: 'yresonance-queryenginecontainer',
       },
     });
   });
@@ -54,6 +54,7 @@ describe('hosted Cloudflare config', () => {
         kvNamespaceId: 'branch-kv',
         resourceName: 'yresonance-branch-0123456789abcdef',
         clickhouseDatabase: 'yresonance_preview_0123456789abcdef',
+        containerName: 'yresonance_feature-report_QueryEngineContainer',
       }),
     );
 
@@ -69,7 +70,12 @@ describe('hosted Cloudflare config', () => {
       CLICKHOUSE_DATABASE: { value: 'yresonance_preview_0123456789abcdef' },
       PRODUCT_ANALYTICS: { name: 'yresonance_product_preview' },
     });
-    expect(containers).toEqual([expect.objectContaining({ maxInstances: 2 })]);
+    expect(containers).toEqual([
+      expect.objectContaining({
+        name: 'yresonance_feature-report_QueryEngineContainer',
+        maxInstances: 2,
+      }),
+    ]);
   });
 
   it('refuses a branch Preview build without prepared resources', async () => {
@@ -79,9 +85,12 @@ describe('hosted Cloudflare config', () => {
   });
 
   it('deploys the shared preview Worker with --mode preview', async () => {
-    const { worker } = await load({ isPreview: false, mode: 'preview' });
+    const { worker, containers } = await load({ isPreview: false, mode: 'preview' });
 
     expect(worker.name).toBe('yresonance-preview');
+    expect(containers).toEqual([
+      expect.objectContaining({ name: 'yresonance-preview-queryenginecontainer-preview' }),
+    ]);
     expect(worker.domains).toBeUndefined();
     expect(worker.env).toMatchObject({
       HYPERDRIVE: { id: 'da428f6707c2447db29ced6da0a723b4' },

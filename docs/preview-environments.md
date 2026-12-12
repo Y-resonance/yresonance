@@ -244,8 +244,12 @@ for the benchmark command, results, and deployment limitations.
 The deployment provisions `QueryEngineContainer` as a SQLite-backed Durable Object namespace,
 declared in `exports` (it replaced Wrangler's legacy `migrations`; a Worker deployed with `exports`
 cannot return to `migrations`). The Worker reaches it as `exports.QueryEngineContainer` from
-`cloudflare:workers`, so each branch Preview uses its own namespace. The container application keeps
-Wrangler's name, `<worker>-QueryEngineContainer`; renaming it would create a new application.
+`cloudflare:workers`, so each branch Preview uses its own namespace. The container applications keep
+the names Wrangler gave them, `yresonance-queryenginecontainer` and
+`yresonance-preview-queryenginecontainer-preview`. A namespace holds one application, so a
+different name fails the deploy with `DURABLE_OBJECT_ALREADY_HAS_APPLICATION`. Each branch Preview gets its
+own application, `yresonance_<slug>_QueryEngineContainer`, which the preparation step records and
+cleanup deletes by that prefix.
 Production permits five `basic` instances; preview permits two. Cloudflare Builds needs container
 builds enabled so the Vite build can build the checked-in `Dockerfile`.
 
