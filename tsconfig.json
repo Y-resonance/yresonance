@@ -15,6 +15,7 @@
     "scripts/benchmark-query-startup.ts",
     "scripts/benchmark-uncached-queries.ts",
     "vite.config.ts",
+    "cloudflare.config.ts",
     "vitest.config.ts",
     "vitest.integration.config.ts",
     "vitest.postgres.config.ts",
@@ -39,7 +40,7 @@
     "skipLibCheck": true,
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": [
-      "./worker-configuration.d.ts",
+      "./.cloudflare/types/index.d.ts",
       "node",
       "vite/client",
       "@cloudflare/vitest-plugin/types"

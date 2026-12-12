@@ -1,10 +1,17 @@
 # Preview environments and deployment
 
 The hosted deployment's composition is `cloud/yresonance.config.ts`; its resource configuration
-is `cloud/wrangler.jsonc` and operational commands live in `cloud/scripts/`. Run the existing Bun
-commands from the repository root. The Vite entry and Wrangler type-generation scripts explicitly
-select this configuration. Local `.env.local` remains at the root for `bun run dev`; Wrangler-specific
-`.dev.vars` files belong next to `cloud/wrangler.jsonc`.
+is `cloud/cloudflare.config.ts` and operational commands live in `cloud/scripts/`. Run the existing
+Bun commands from the repository root. The root `cloudflare.config.ts` re-exports the hosted config
+because the Cloudflare Vite plugin and the `cf` CLI only read it from the project root. Loading it
+needs Node 22.18 or newer; Bun cannot load it, so scripts that resolve the Vite config run on Node.
+Local `.env.local` remains at the root for `bun run dev`.
+
+The config evaluates to one of three targets: production (`vite build`), the shared preview Worker
+(`vite build --mode preview`), and branch Previews (`CLOUDFLARE_PREVIEW_BUILD=true`). `vite build`
+writes Build Output to `.cloudflare/output/`, including the query container image, so builds need
+Docker. `cf deploy --prebuilt` and `cf previews deploy --prebuilt` upload it. Worker types are
+generated into `.cloudflare/types/` by `bun run cf-typegen`, `bun run typecheck` and the dev server.
 
 ## Preview isolation
 
@@ -15,8 +22,8 @@ container app. Postgres, Hyperdrive, KV, and R2 require distinct resources, so
 Names include a hash of the exact branch name, preserving data across pushes and
 avoiding collisions between branches such as `feature/report` and `feature-report`.
 
-The helper writes `cloud/.wrangler-branch.json` with branch bindings under `previews`,
-with a Hyperdrive binding to the branch database. It applies the Postgres baseline over a direct
+The helper records the branch's Hyperdrive, KV namespace, bucket and ClickHouse database in
+`cloud/.preview-branch.json`; the branch Preview build binds them and fails without that file. It applies the Postgres baseline over a direct
 connection before building. Production bindings and routes stay at the
 top level. Branch resources request Western Europe; containers retain `WEUR`.
 Analytics use the non-production `yresonance_product_preview` dataset. ClickHouse uses one
@@ -72,7 +79,7 @@ Before the first build, configure:
   `POSTGRES_PREVIEW_SHARED_URL`, grant the same runtime role table and sequence access (the
   grants in `cloud/scripts/postgres-preview.ts`), and create its own Hyperdrive with caching
   disabled, five origin connections and port 6432 (PgBouncer). Its ID is recorded in
-  `cloud/wrangler.jsonc` under `env.preview`; update that binding when recreating it.
+  `cloud/cloudflare.config.ts` as the shared preview target; update it when recreating it.
 
 Runtime-password rotation requires changing the Postgres role and every preview Hyperdrive
 credential together. The helper does not reset an existing role's password on every build.
@@ -85,8 +92,9 @@ cross-branch isolation verification remain mandatory before production cutover.
 
 Configure Cloudflare Workers Builds with `bun run build:branch-preview` as the preview build
 command and `bun run deploy:branch-preview` as the deploy command. Preparation requires
-`WORKERS_CI_BRANCH` from Cloudflare and rejects `main` or detached `HEAD`; plain `wrangler preview`
-against the checked-in template does not provision isolated storage. Both commands skip
+`WORKERS_CI_BRANCH` from Cloudflare and rejects `main` or detached `HEAD`; a branch Preview build
+without that preparation fails instead of binding shared storage. The build machine needs Node 22.18
+or newer and Docker for the container image. Both commands skip
 `renovate/*` branches, which would otherwise fill the Postgres preview slots; GitHub Actions
 still checks dependency updates.
 
@@ -117,10 +125,10 @@ Configure these Previews Base secrets with the Clerk
 **development** instance and non-production signing keys:
 
 ```sh
-bunx wrangler preview --config cloud/wrangler.jsonc base-config secret put CLERK_SECRET_KEY
-bunx wrangler preview --config cloud/wrangler.jsonc base-config secret put INTERNAL_R2_SIGNING_SECRET
-bunx wrangler preview --config cloud/wrangler.jsonc base-config secret put UPLOAD_SIGNING_SECRET
-bunx wrangler preview --config cloud/wrangler.jsonc base-config secret put RESET_ADMIN_TOKEN
+bunx wrangler preview base-config secret put --worker-name yresonance CLERK_SECRET_KEY
+bunx wrangler preview base-config secret put --worker-name yresonance INTERNAL_R2_SIGNING_SECRET
+bunx wrangler preview base-config secret put --worker-name yresonance UPLOAD_SIGNING_SECRET
+bunx wrangler preview base-config secret put --worker-name yresonance RESET_ADMIN_TOKEN
 ```
 
 These commands change live preview configuration and require separate approval.
@@ -147,7 +155,7 @@ still works after cleanup.
 Cloudflare can retain container apps after Preview deletion, and can delete the Preview with its
 branch before cleanup runs. Cleanup then matches container apps by the slug derived from the
 branch name, and skips them when another live Preview uses the same slug. For manual recovery,
-inspect `bunx wrangler containers list --config cloud/wrangler.jsonc` and delete only verified
+inspect `CLOUDFLARE_ACCOUNT_ID=<account> bunx wrangler containers list` and delete only verified
 leftovers matched to the Preview slug. Never delete by the parent Worker prefix.
 
 Branches without PRs need explicit cleanup after their builds stop:
@@ -194,9 +202,8 @@ Deployments run one at a time and skip commits that are no longer the head of `m
 
 Query containers are constrained to Western Europe (`WEUR`) in production and previews.
 
-The `IMAGES` binding resizes dashboard images. It is declared at the top level, in `env.preview`,
-and in the `previews` template that `cloud/scripts/preview-resources.ts` copies, because bindings are not
-inherited. The account's 5,000 free unique transformations per month are shared by production and
+The `IMAGES` binding resizes dashboard images. Every target in `cloud/cloudflare.config.ts`
+declares it. The account's 5,000 free unique transformations per month are shared by production and
 every preview; past that, the free plan fails transformations with 9422 and the Worker serves the
 original image.
 
@@ -234,9 +241,13 @@ and uses Bun's distroless base. Native libraries and the preinstalled, signed `h
 remain available without runtime downloads. See [container startup measurements](./container-startup.md)
 for the benchmark command, results, and deployment limitations.
 
-The deployment provisions `QueryEngineContainer` as a SQLite-backed Durable Object namespace.
+The deployment provisions `QueryEngineContainer` as a SQLite-backed Durable Object namespace,
+declared in `exports` (it replaced Wrangler's legacy `migrations`; a Worker deployed with `exports`
+cannot return to `migrations`). The Worker reaches it as `exports.QueryEngineContainer` from
+`cloudflare:workers`, so each branch Preview uses its own namespace. The container application keeps
+Wrangler's name, `<worker>-QueryEngineContainer`; renaming it would create a new application.
 Production permits five `basic` instances; preview permits two. Cloudflare Builds needs container
-builds enabled so Wrangler can build and push the checked-in `Dockerfile`.
+builds enabled so the Vite build can build the checked-in `Dockerfile`.
 
 To recreate the infrastructure in another Cloudflare account, enable R2 once in the dashboard and create the private buckets with:
 

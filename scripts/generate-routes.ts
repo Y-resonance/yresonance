@@ -1,4 +1,5 @@
-// Writes src/routeTree.gen.ts without bundling the app.
+// Writes src/routeTree.gen.ts without bundling the app. Runs on Node: the Cloudflare plugin
+// cannot load cloudflare.config.ts on Bun.
 //
 // TanStack Start generates the route tree from a Vite plugin whose `configResolved` hook runs the
 // generator. Resolving the project's Vite config therefore produces the exact same file a

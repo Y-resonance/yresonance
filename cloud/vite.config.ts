@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
-import { cloudflare } from '@cloudflare/vite-plugin';
+import { cloudflare, type CloudflareConfig } from '@cloudflare/vite-plugin';
+import { bindings } from 'cf/config';
 import posthog from '@posthog/rollup-plugin';
 import { defineConfig } from 'vite';
 import { fileDataPlugin } from '../dev/file-data-plugin.ts';
@@ -24,6 +25,101 @@ function resolveDevPort(value: string | undefined) {
   return port;
 }
 
+const textValue = (config: CloudflareConfig, name: string) => {
+  const binding = config.worker.env?.[name];
+  return binding?.type === 'text' ? binding.value : undefined;
+};
+
+// Builds take PostHog settings from the CI environment, falling back to cloud/cloudflare.config.ts.
+function withPostHog(config: CloudflareConfig): CloudflareConfig {
+  return {
+    ...config,
+    worker: {
+      ...config.worker,
+      env: {
+        ...config.worker.env,
+        POSTHOG_ENABLED: bindings.text(
+          process.env.POSTHOG_ENABLED ?? textValue(config, 'POSTHOG_ENABLED') ?? 'false',
+        ),
+        POSTHOG_PROJECT_TOKEN: bindings.text(
+          process.env.POSTHOG_PROJECT_TOKEN ?? textValue(config, 'POSTHOG_PROJECT_TOKEN') ?? '',
+        ),
+        POSTHOG_HOST: bindings.text(
+          process.env.POSTHOG_HOST ?? textValue(config, 'POSTHOG_HOST') ?? '',
+        ),
+      },
+    },
+  };
+}
+
+// Dev replaces every deployed variable, so production values never reach a local server.
+// Secrets and resource bindings stay; local signing secrets are set here as plain variables.
+function withDevVars(config: CloudflareConfig): CloudflareConfig {
+  const resourceBindings = Object.entries(config.worker.env ?? {}).filter(
+    ([, binding]) => binding.type !== 'text',
+  );
+  const vars: Record<string, string | undefined> = {
+    APP_ENV: 'development',
+    POSTHOG_ENABLED: process.env.POSTHOG_ENABLED ?? 'false',
+    POSTHOG_PROJECT_TOKEN:
+      process.env.POSTHOG_PROJECT_TOKEN ?? textValue(config, 'POSTHOG_PROJECT_TOKEN'),
+    POSTHOG_HOST: process.env.POSTHOG_HOST ?? textValue(config, 'POSTHOG_HOST'),
+    QUERY_CACHE_NAME: 'yresonance-query-cache-development',
+    DATA_SOURCE_BASE_URL: enableDevContainers ? 'r2://yresonance-data' : devDataBaseUrl,
+    QUERY_DATA_SOURCE_BASE_URL: enableDevContainers ? 'r2://yresonance-data' : devDataBaseUrl,
+    INTERNAL_R2_SIGNING_SECRET:
+      process.env.INTERNAL_R2_SIGNING_SECRET ?? 'yresonance-local-internal-r2-only',
+    UPLOAD_SIGNING_SECRET: process.env.UPLOAD_SIGNING_SECRET ?? 'yresonance-local-upload-only',
+    ...Object.fromEntries(
+      [
+        'GOOGLE_OAUTH_CLIENT_ID',
+        'GOOGLE_OAUTH_CLIENT_SECRET',
+        'GOOGLE_OAUTH_REDIRECT_URI',
+        'GOOGLE_OAUTH_HOSTED_DOMAIN',
+        'OIDC_ISSUER_URL',
+        'OIDC_CLIENT_ID',
+        'OIDC_CLIENT_SECRET',
+        'OIDC_SESSION_SECRET',
+        'RESET_ADMIN_TOKEN',
+      ].map((name) => [name, process.env[name]]),
+    ),
+  };
+  return {
+    ...config,
+    worker: {
+      ...config.worker,
+      env: {
+        ...Object.fromEntries(resourceBindings),
+        ...Object.fromEntries(
+          Object.entries(vars).flatMap(([name, value]) =>
+            value === undefined ? [] : [[name, bindings.text(value)]],
+          ),
+        ),
+      },
+    },
+  };
+}
+
+// Cloudflare images are amd64. DuckDB's native binding crashes when Docker emulates that
+// architecture on Apple Silicon, so local queries run in Vite instead. Linux CI opts in to the
+// real container and local R2 bindings with YRESONANCE_ENABLE_CONTAINERS=1.
+function withoutContainers(config: CloudflareConfig): CloudflareConfig {
+  return {
+    ...config,
+    containers: [],
+    worker: {
+      ...config.worker,
+      exports: Object.fromEntries(
+        Object.entries(config.worker.exports ?? {}).map(([name, entry]) => {
+          if (!('container' in entry)) return [name, entry];
+          const { container: _container, ...withoutContainer } = entry;
+          return [name, withoutContainer];
+        }),
+      ),
+    },
+  };
+}
+
 export default defineConfig(({ command, mode }) => ({
   build: {
     minify: 'oxc',
@@ -46,71 +142,19 @@ export default defineConfig(({ command, mode }) => ({
   server: {
     port: devPort,
     strictPort: true,
-    // Miniflare writes its D1/KV/trace SQLite state here on every start; not app source.
-    watch: { ignored: ['**/.wrangler/**'] },
+    // Miniflare writes local state, and the Cloudflare plugin writes types and Build Output, here.
+    watch: { ignored: ['**/.cloudflare/**', '**/.wrangler/**'] },
   },
   plugins: [
     fileDataPlugin(),
     queryEnginePlugin(),
     cloudflare({
-      configPath: process.env.YRESONANCE_PREVIEW_CONFIG ?? 'cloud/wrangler.jsonc',
       viteEnvironment: { name: 'ssr' },
-      config: (config) => ({
-        vars: {
-          ...config.vars,
-          POSTHOG_ENABLED: process.env.POSTHOG_ENABLED ?? config.vars?.POSTHOG_ENABLED ?? 'false',
-          POSTHOG_PROJECT_TOKEN:
-            process.env.POSTHOG_PROJECT_TOKEN ?? config.vars?.POSTHOG_PROJECT_TOKEN ?? '',
-          POSTHOG_HOST: process.env.POSTHOG_HOST ?? config.vars?.POSTHOG_HOST,
-        },
-        dev: {
-          ...config.dev,
-          // Cloudflare images are amd64. DuckDB's native binding crashes when Docker emulates
-          // that architecture on Apple Silicon, so local queries run in Vite instead. Linux CI
-          // opts in to the real container and local R2 bindings.
-          enable_containers: command !== 'serve' || enableDevContainers,
-        },
-        ...(command === 'serve'
-          ? {
-              vars: {
-                APP_ENV: 'development',
-                POSTHOG_ENABLED: process.env.POSTHOG_ENABLED ?? 'false',
-                POSTHOG_PROJECT_TOKEN:
-                  process.env.POSTHOG_PROJECT_TOKEN ?? config.vars?.POSTHOG_PROJECT_TOKEN,
-                POSTHOG_HOST: process.env.POSTHOG_HOST ?? config.vars?.POSTHOG_HOST,
-                QUERY_CACHE_NAME: 'yresonance-query-cache-development',
-                ...(enableDevContainers
-                  ? {
-                      DATA_SOURCE_BASE_URL: 'r2://yresonance-data',
-                      QUERY_DATA_SOURCE_BASE_URL: 'r2://yresonance-data',
-                    }
-                  : {
-                      DATA_SOURCE_BASE_URL: devDataBaseUrl,
-                      QUERY_DATA_SOURCE_BASE_URL: devDataBaseUrl,
-                    }),
-                INTERNAL_R2_SIGNING_SECRET:
-                  process.env.INTERNAL_R2_SIGNING_SECRET ?? 'yresonance-local-internal-r2-only',
-                UPLOAD_SIGNING_SECRET:
-                  process.env.UPLOAD_SIGNING_SECRET ?? 'yresonance-local-upload-only',
-                ...Object.fromEntries(
-                  [
-                    'GOOGLE_OAUTH_CLIENT_ID',
-                    'GOOGLE_OAUTH_CLIENT_SECRET',
-                    'GOOGLE_OAUTH_REDIRECT_URI',
-                    'GOOGLE_OAUTH_HOSTED_DOMAIN',
-                    'OIDC_ISSUER_URL',
-                    'OIDC_CLIENT_ID',
-                    'OIDC_CLIENT_SECRET',
-                    'OIDC_SESSION_SECRET',
-                  ].flatMap((name) => (process.env[name] ? [[name, process.env[name]]] : [])),
-                ),
-                ...(process.env.RESET_ADMIN_TOKEN
-                  ? { RESET_ADMIN_TOKEN: process.env.RESET_ADMIN_TOKEN }
-                  : {}),
-              },
-            }
-          : {}),
-      }),
+      config: (config) => {
+        if (command !== 'serve') return withPostHog(config);
+        const dev = withDevVars(config);
+        return enableDevContainers ? dev : withoutContainers(dev);
+      },
     }),
     // The same app build a self-hoster runs, here with the hosted service's config file. The
     // full-stack browser suite swaps in the self-hosting auth adapter; never in a build.

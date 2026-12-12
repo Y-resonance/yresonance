@@ -141,8 +141,8 @@ writes. Cache listing exists for environment reset inventory. The database confi
 supplies a connection string and whether to pool, see above. Image errors propagate unchanged so
 the original-image and quota fallbacks still apply.
 
-The `cloud/` directory owns the composition and operations of our hosted service: its Wrangler
-resources, preview provisioning and cleanup, environment-reset CLI, and legacy D1 cutover tools.
+The `cloud/` directory owns the composition and operations of our hosted service: its Cloudflare
+resources (`cloud/cloudflare.config.ts`), preview provisioning and cleanup, environment-reset CLI, and legacy D1 cutover tools.
 Reusable adapters and the application stay in `src/`; database migrations and local development
 utilities stay shared. GitHub workflows remain in `.github/workflows` and call `cloud/scripts`.
 This is a deployment boundary within the same MIT-licensed repository, with no enterprise feature
