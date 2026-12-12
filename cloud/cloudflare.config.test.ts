@@ -32,7 +32,7 @@ describe('hosted Cloudflare config', () => {
     expect(worker.domains).toEqual(['yresonance.com']);
     expect(containers).toEqual([
       expect.objectContaining({
-        name: 'yresonance-QueryEngineContainer',
+        name: 'yresonance-queryenginecontainer',
         maxInstances: 5,
         constraints: { regions: ['WEUR'] },
       }),
@@ -41,7 +41,7 @@ describe('hosted Cloudflare config', () => {
       QueryEngineContainer: {
         type: 'durable-object',
         storage: 'sqlite',
-        container: 'yresonance-QueryEngineContainer',
+        container: 'yresonance-queryenginecontainer',
       },
     });
   });
@@ -79,9 +79,12 @@ describe('hosted Cloudflare config', () => {
   });
 
   it('deploys the shared preview Worker with --mode preview', async () => {
-    const { worker } = await load({ isPreview: false, mode: 'preview' });
+    const { worker, containers } = await load({ isPreview: false, mode: 'preview' });
 
     expect(worker.name).toBe('yresonance-preview');
+    expect(containers).toEqual([
+      expect.objectContaining({ name: 'yresonance-preview-queryenginecontainer-preview' }),
+    ]);
     expect(worker.domains).toBeUndefined();
     expect(worker.env).toMatchObject({
       HYPERDRIVE: { id: 'da428f6707c2447db29ced6da0a723b4' },

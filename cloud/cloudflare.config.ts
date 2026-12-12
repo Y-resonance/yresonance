@@ -19,6 +19,9 @@ type Target = {
   hyperdrive: { id: string; dev?: { connectionString: string } };
   kvNamespaceId: string;
   analyticsDataset: string;
+  // The existing container application. Each Durable Object namespace holds exactly one, and a
+  // different name makes the deploy try to create a second one, which Cloudflare rejects.
+  containerName: string;
   maxContainers: number;
   domains?: string[];
   previewUrls?: boolean;
@@ -36,6 +39,7 @@ const production: Target = {
   },
   kvNamespaceId: '54b4bb2fee024effa8e3bc5f995aea17',
   analyticsDataset: 'yresonance_product',
+  containerName: 'yresonance-queryenginecontainer',
   maxContainers: 5,
   domains: ['yresonance.com'],
   previewUrls: true,
@@ -51,6 +55,8 @@ const sharedPreview: Target = {
   hyperdrive: { id: 'da428f6707c2447db29ced6da0a723b4' },
   kvNamespaceId: '47783b0d496e4257bb1fe168cfbf28f6',
   analyticsDataset: 'yresonance_product_preview',
+  // Wrangler appended the environment name.
+  containerName: 'yresonance-preview-queryenginecontainer-preview',
   maxContainers: 2,
   previewUrls: true,
 };
@@ -73,15 +79,15 @@ function branchPreview(): Target {
     hyperdrive: { id: resources.hyperdriveId },
     kvNamespaceId: resources.kvNamespaceId,
     analyticsDataset: 'yresonance_product_preview',
+    // Previews get their own application per branch; Cloudflare names it.
+    containerName: 'yresonance-queryenginecontainer',
     maxContainers: 2,
   };
 }
 
 function config(target: Target) {
-  // Wrangler named the container application after the Worker and class. A different name
-  // would create a new application instead of updating the running one.
   const queryEngine = defineContainer({
-    name: `${target.name}-QueryEngineContainer`,
+    name: target.containerName,
     image: { dockerfile: './Dockerfile' },
     maxInstances: target.maxContainers,
     instanceType: 'basic',
