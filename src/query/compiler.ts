@@ -8,6 +8,7 @@ import type {
 } from '#/domain/schema';
 import { expressionMetricName } from '#/domain/query-result';
 import { resolveDateRange } from '#/domain/dates';
+import { filterConditionValues, isIncompleteFilterCondition } from '#/domain/widget-editing';
 import { resolveDateGranularity } from '#/domain/date-granularity';
 import type {
   CalculatedFieldRecord,
@@ -380,7 +381,9 @@ function compileFilter(
   context: QueryContext,
   parameters: unknown[],
 ) {
-  const conditions = filter.conditions.map((condition) => {
+  // A condition still waiting for its value is left out rather than compared against nothing.
+  const complete = filter.conditions.filter((condition) => !isIncompleteFilterCondition(condition));
+  const conditions = complete.map((condition) => {
     const field = comparisonField(condition.fieldId, context);
     if (condition.operator === 'isEmpty')
       return `(${field} IS NULL OR ${context.dialect === 'clickhouse' ? `toString(${field})` : context.dialect === 'bigquery' ? `CAST(${field} AS STRING)` : field} = '')`;
@@ -404,8 +407,7 @@ function compileFilter(
         return `${condition.operator === 'notContains' ? 'NOT ' : ''}(LOWER(CAST(${field} AS STRING)) LIKE LOWER(?))`;
       return `${field} ${condition.operator === 'notContains' ? 'NOT ' : ''}ILIKE ?`;
     }
-    const values = Array.isArray(condition.value) ? condition.value : [condition.value];
-    if (!values.length) return condition.operator === 'in' ? 'FALSE' : 'TRUE';
+    const values = filterConditionValues(condition);
     parameters.push(...values);
     return `${field} ${condition.operator === 'notIn' ? 'NOT ' : ''}IN (${values.map(() => comparisonParameter(condition.fieldId, context)).join(', ')})`;
   });

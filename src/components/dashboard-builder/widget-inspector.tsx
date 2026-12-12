@@ -55,6 +55,7 @@ import {
   patchFilterCondition,
   filterInputValue,
   filterValueFromInput,
+  isIncompleteFilterCondition,
 } from '#/domain/widget-editing';
 import { Switch } from '#/components/ui/switch';
 import { Tooltip, TooltipTrigger, TooltipContent } from '#/components/ui/tooltip';
@@ -1052,6 +1053,9 @@ function FilterSettings({ definition, fields, commit }: QuerySettingsProps) {
                 })
               }
             />
+          ) : null}
+          {isIncompleteFilterCondition(condition) ? (
+            <FieldDescription>Not applied until it has a value.</FieldDescription>
           ) : null}
           <Button
             variant="ghost"

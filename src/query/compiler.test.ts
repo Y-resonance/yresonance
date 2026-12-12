@@ -833,6 +833,41 @@ it('casts BigQuery string selections to source types without losing integer or d
   ]);
 });
 
+it('leaves out filter conditions that are still waiting for a value', () => {
+  const query = compileWidgetQuery({
+    dashboard,
+    definition: {
+      type: 'scorecard',
+      title: 'Cost',
+      dataSourceId: 'source',
+      dateRangeFieldId: 'date',
+      metric: {
+        source: { kind: 'field', fieldId: 'cost', aggregation: 'sum' },
+        dataType: 'currency',
+      },
+      filter: {
+        connector: 'or',
+        conditions: [
+          { fieldId: 'cost', operator: 'equals', value: '' },
+          { fieldId: 'campaign', operator: 'in', value: [] },
+          { fieldId: 'platform', operator: 'notContains', value: '  ' },
+          { fieldId: 'campaign', operator: 'equals', value: 'Brand' },
+        ],
+      },
+    },
+    dataSource,
+    fields,
+    calculatedFields: [],
+    libraryMetrics: [],
+    controlState: {},
+    bucketName: '',
+    sourceSql: '`customer-project.reporting.sales`',
+    dialect: 'bigquery',
+  });
+  expect(query.sql).toContain('AND (`Campaign` = ?)');
+  expect(query.parameters.slice(2)).toEqual(['Brand']);
+});
+
 it('compares BigQuery date fields at day precision with typed date parameters', () => {
   const query = compileWidgetQuery({
     dashboard,
