@@ -30,7 +30,9 @@ dev-data/*
 # Keep installed agent skills local.
 /.agents/skills/
 /skills-lock.json
-/cloud/.wrangler-branch.json
+# Generated Worker types, Build Output and local state.
+/.cloudflare/
+/cloud/.preview-branch.json
 .wrangler-preview-migrations.json
 .generated/
 
