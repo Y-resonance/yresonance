@@ -8,7 +8,7 @@ const heading = 'font-medium text-foreground';
 const repositoryLinks = [
   { label: 'Source code', href: githubUrl },
   { label: 'Issues', href: `${githubUrl}/issues` },
-  { label: 'Documentation', href: `${githubUrl}/blob/main/docs/index.md` },
+  { label: 'Developer docs', href: `${githubUrl}/blob/main/docs/index.md` },
   { label: 'MIT license', href: `${githubUrl}/blob/main/LICENSE` },
 ];
 
@@ -29,6 +29,11 @@ export function SiteFooter() {
           <nav aria-label="Product">
             <p className={heading}>Product</p>
             <ul className="mt-3 flex flex-col gap-2">
+              <li>
+                <Link className={link} to="/docs">
+                  Documentation
+                </Link>
+              </li>
               <li>
                 <Link className={link} to="/" hash="agent-tools">
                   Agent tools

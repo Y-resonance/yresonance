@@ -33,16 +33,23 @@ export function AppShell({
   ) : (
     <div className="min-h-screen bg-background">
       <header className="border-b bg-background">
-        <div className="mx-auto flex h-14 w-full max-w-7xl items-center gap-3 px-4 sm:gap-5 sm:px-6">
+        <div className="mx-auto flex h-14 w-full max-w-7xl items-center gap-2 px-2 sm:gap-5 sm:px-6">
           <Link className="min-w-0 truncate font-semibold tracking-tight" to="/">
             {appName}
           </Link>
           {isLoaded ? (
             <div className="ml-auto flex items-center gap-1 sm:gap-2">
+              <Link to="/docs" className="text-sm font-medium hover:underline sm:mr-2">
+                Docs
+              </Link>
               <GitHubStarButton className="hidden sm:inline-flex" />
               <ThemeToggle />
               <SignInAction>
-                <Button className="hidden min-[360px]:inline-flex" variant="ghost" size="sm">
+                <Button
+                  className="hidden px-2 min-[360px]:inline-flex sm:px-3"
+                  variant="ghost"
+                  size="sm"
+                >
                   Sign in
                 </Button>
               </SignInAction>

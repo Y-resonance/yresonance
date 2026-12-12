@@ -1,0 +1,12 @@
+@import 'tailwindcss' source(none);
+@import 'fumadocs-ui/css/neutral.css';
+@import 'fumadocs-ui/css/preset.css';
+
+@source '../routes/docs.tsx';
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --color-fd-primary: var(--primary);
+  --color-fd-background: var(--background);
+  --color-fd-foreground: var(--foreground);
+}

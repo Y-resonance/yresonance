@@ -22,9 +22,9 @@ const SESSION_COOKIE_SECONDS = 30 * 24 * 60 * 60;
 // Browsers cap one cookie near 4096 bytes including its name and attributes.
 const COOKIE_CHUNK = 3500;
 const REFRESH_LEEWAY_MS = 30_000;
-// Reachable while signed out: share links, health probes, legal pages and every API route,
+// Reachable while signed out: share links, health probes, docs, legal pages and every API route,
 // which authenticate on their own.
-const publicPaths = /^\/(share|api|auth|_serverFn)\/|^\/(health|ready|imprint|privacy|terms)$/;
+const publicPaths = /^\/(share|api|auth|_serverFn)\/|^\/(health|ready|docs|imprint|privacy|terms)$/;
 
 const sessionSchema = z.object({
   userId: z.string(),
