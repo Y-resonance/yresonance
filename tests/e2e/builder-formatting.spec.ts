@@ -259,3 +259,32 @@ test('a narrow fit table shares half its width between its name columns', async 
   for (const cell of cells) expect(cell).toEqual({ value: expect.any(Number), inside: true });
   expect(Math.min(...cells.map((cell) => cell.value))).toBeGreaterThan(0);
 });
+
+test('restoring Auto joins the combo axis whose source now shows percentages', async ({ page }) => {
+  const state = await mockYresonanceApi(page, { role: 'editor' });
+  const widget = state.dashboard.pages[0].widgets.find((item) => item.id === 'w_campaigns')!;
+  const rate = { kind: 'field', fieldId: 'calc_vtr', aggregation: 'average' } as const;
+  widget.definition = {
+    type: 'combo',
+    title: 'Rates',
+    dataSourceId,
+    dateRangeFieldId: 'f_date',
+    dimension: { fieldId: 'f_campaign' },
+    metrics: [
+      { source: rate, dataType: 'currency', mark: 'line', axis: 'left' },
+      {
+        source: { kind: 'field', fieldId: 'f_impressions', aggregation: 'sum' },
+        dataType: 'number',
+        mark: 'bar',
+        axis: 'right',
+      },
+      { source: rate, dataType: 'number', overrideDataType: true, mark: 'line', axis: 'right' },
+    ],
+  };
+  await page.goto('/dashboards/dash_demo');
+  await page.getByRole('button', { name: 'Edit Rates' }).click();
+  const settings = page.getByRole('complementary');
+  await settings.getByRole('button', { name: 'Customize metric 3' }).click();
+  await settings.getByLabel('Format for metric 3').selectOption('auto');
+  await expect(settings.getByLabel('Axis for metric 3')).toHaveValue('left');
+});

@@ -86,14 +86,25 @@ export function MetricSettings({
         ? definition.metrics
         : [];
   if (!metrics.length) return null;
+  // Auto formats can change at the source between edits. Axis validation uses the stored types.
+  function currentFormat(metric: ComboMetric): ComboMetric {
+    if (metric.source.kind === 'expression' || usesMetricFormatOverride(metric)) return metric;
+    const { source: ref } = metric;
+    const automatic =
+      ref.kind === 'field'
+        ? metricFor(ref.fieldId, ref.aggregation)
+        : metricFor(ref.libraryMetricId);
+    return { ...metric, dataType: automatic.dataType, overrideDataType: false };
+  }
   function update(index: number, nextMetric: WidgetMetric) {
     if ('metric' in definition) return commit({ ...definition, metric: nextMetric });
-    if (definition.type === 'combo')
+    if (definition.type === 'combo') {
+      const current = definition.metrics.map(currentFormat);
       return commit({
         ...definition,
-        metrics: definition.metrics.map((item, itemIndex) => {
+        metrics: current.map((item, itemIndex) => {
           if (itemIndex !== index) return item;
-          const others = definition.metrics.filter((_, otherIndex) => otherIndex !== index);
+          const others = current.filter((_, otherIndex) => otherIndex !== index);
           // A new field can change the unit, so the metric moves to an axis that still fits it.
           return {
             mark: item.mark,
@@ -102,6 +113,7 @@ export function MetricSettings({
           };
         }),
       });
+    }
     if ('metrics' in definition)
       return commit({
         ...definition,
@@ -113,17 +125,19 @@ export function MetricSettings({
   }
   function addMetric(next: WidgetMetric, libraryMetric?: LibraryMetricDraft) {
     if ('metric' in definition) return commit({ ...definition, metric: next }, libraryMetric);
-    if (definition.type === 'combo')
+    if (definition.type === 'combo') {
+      const current = definition.metrics.map(currentFormat);
       return commit(
         {
           ...definition,
           metrics: [
-            ...definition.metrics,
-            { ...next, mark: 'line', axis: comboAxisFor(definition.metrics, next.dataType) },
+            ...current,
+            { ...next, mark: 'line', axis: comboAxisFor(current, next.dataType) },
           ],
         },
         libraryMetric,
       );
+    }
     if ('metrics' in definition)
       return commit({ ...definition, metrics: [...definition.metrics, next] }, libraryMetric);
     return Promise.resolve(false);

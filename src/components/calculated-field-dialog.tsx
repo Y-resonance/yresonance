@@ -87,7 +87,7 @@ export function CalculatedFieldDialog({
     setSaving(false);
     setSaveError(undefined);
     setPreviewValues(undefined);
-    typeWasChanged.current = false;
+    typeWasChanged.current = Boolean(field);
     roleWasChanged.current = false;
     preserveLoadedDefaults.current = Boolean(field);
     allowClose.current = false;
@@ -111,7 +111,7 @@ export function CalculatedFieldDialog({
   const compatibleTypes = useMemo(
     () =>
       native
-        ? (['count', 'currency', 'ratio', 'text', 'id', 'date'] as SemanticType[])
+        ? (['count', 'currency', 'ratio', 'duration', 'text', 'id', 'date'] as SemanticType[])
         : localValidation.valid
           ? semanticTypesForFormulaType(localValidation.type)
           : [],
@@ -473,7 +473,7 @@ function validateLocally(
 }
 
 function semanticTypesForFormulaType(type: FormulaType): SemanticType[] {
-  if (type === 'number') return ['count', 'currency', 'ratio'];
+  if (type === 'number') return ['count', 'currency', 'ratio', 'duration'];
   if (type === 'text') return ['text', 'id'];
   if (type === 'date') return ['date'];
   return [];
