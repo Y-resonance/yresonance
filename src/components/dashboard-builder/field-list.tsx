@@ -25,25 +25,31 @@ export function FieldList({
     onReorder(order);
   }
 
-  function destination(event: PointerEvent<HTMLDivElement>) {
+  function destination(event: PointerEvent<HTMLDivElement>, from: number) {
     const list = event.currentTarget;
     const { left, right, top, bottom } = list.getBoundingClientRect();
     const { clientX: x, clientY: y } = event;
     if (x < left || x > right || y < top || y > bottom) return -1;
-    return Array.from(list.children).findIndex((row) => y <= row.getBoundingClientRect().bottom);
+    // The marker sits in the gap before an upward target or after a downward one.
+    for (const [index, row] of Array.from(list.children).entries()) {
+      const bounds = row.getBoundingClientRect();
+      if (index < from && y <= bounds.bottom) return index;
+      if (index > from && y < bounds.top) return index - 1;
+    }
+    return children.length - 1;
   }
 
   return (
     <div
-      className="flex flex-col gap-1.5"
+      className="-my-1 flex flex-col gap-1.5 py-1"
       onPointerMove={(event) => {
         if (!drag || !event.isPrimary) return;
-        const to = destination(event);
+        const to = destination(event, drag.from);
         if (to !== drag.to) setDrag({ from: drag.from, to });
       }}
       onPointerUp={(event) => {
         if (!event.isPrimary) return;
-        if (drag) move(drag.from, destination(event));
+        if (drag) move(drag.from, destination(event, drag.from));
         setDrag(undefined);
       }}
       onLostPointerCapture={() => setDrag(undefined)}

@@ -269,7 +269,12 @@ test('reordering fields keeps the saved sort on the same metric', async ({ page 
   await page.getByRole('button', { name: 'Edit Campaigns' }).click();
   const settings = page.getByRole('complementary');
   const grip = (name: string) => settings.getByRole('button', { name: 'Reorder ' + name });
-  await grip('metric 2').dragTo(grip('metric 1'));
+  // Release on the insertion line just above the first row.
+  await grip('metric 2').hover();
+  const target = (await grip('metric 1').boundingBox())!;
+  await page.mouse.down();
+  await page.mouse.move(target.x + 8, target.y - 3);
+  await page.mouse.up();
   await expect.poll(saved).toMatchObject({
     metrics: [table.metrics[1], table.metrics[0]],
     sort: [{ target: { kind: 'metric', index: 1 }, direction: 'desc' }],
