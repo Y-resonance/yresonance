@@ -247,3 +247,47 @@ test('a narrow fit table shares half its width between its name columns', async 
   for (const cell of cells) expect(cell).toEqual({ value: expect.any(Number), inside: true });
   expect(Math.min(...cells.map((cell) => cell.value))).toBeGreaterThan(0);
 });
+
+test('reordering fields keeps the saved sort on the same metric', async ({ page }) => {
+  const state = await mockYresonanceApi(page, { role: 'editor' });
+  const saved = () => {
+    const widget = state.dashboard.pages[0].widgets.find((item) => item.id === 'w_campaigns');
+    if (widget?.definition.type !== 'table') throw new Error('The demo table is missing.');
+    return widget.definition;
+  };
+  const table = saved();
+  table.dimensions.push({ fieldId: 'f_platform' });
+  table.metrics.push({
+    source: { kind: 'field', fieldId: 'f_impressions', aggregation: 'sum' },
+    dataType: 'number',
+  });
+  table.sort = [{ target: { kind: 'metric', index: 0 }, direction: 'desc' }];
+  table.metrics[0]!.colorScale = { style: 'heatmap', color: 'positive' };
+
+  await page.goto('/dashboards/dash_demo');
+  await expect(page.getByRole('status', { name: 'Changes saved' })).toBeVisible();
+  await page.getByRole('button', { name: 'Edit Campaigns' }).click();
+  const settings = page.getByRole('complementary');
+  const grip = (name: string) => settings.getByRole('button', { name: 'Reorder ' + name });
+  await grip('metric 2').dragTo(grip('metric 1'));
+  await expect.poll(saved).toMatchObject({
+    metrics: [table.metrics[1], table.metrics[0]],
+    sort: [{ target: { kind: 'metric', index: 1 }, direction: 'desc' }],
+  });
+  await grip('dimension 1').dragTo(grip('dimension 2'));
+  await expect
+    .poll(saved)
+    .toMatchObject({ dimensions: [{ fieldId: 'f_platform' }, { fieldId: 'f_campaign' }] });
+
+  // Dropping outside the metric list cancels the gesture.
+  await grip('metric 2').dragTo(grip('dimension 1'));
+  await grip('dimension 2').press('ArrowUp');
+  await expect
+    .poll(saved)
+    .toMatchObject({ dimensions: table.dimensions, metrics: [table.metrics[1], table.metrics[0]] });
+  await page.reload();
+  await page.getByRole('button', { name: 'Edit Campaigns' }).click();
+  await expect(
+    settings.getByRole('button', { name: /^(Impressions|Media cost)$/ }).first(),
+  ).toHaveText('Impressions');
+});

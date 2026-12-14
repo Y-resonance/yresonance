@@ -1,3 +1,4 @@
+import { FieldList } from './field-list';
 import { type SourceDescription, aggregations } from './shared';
 import {
   type WidgetDefinition,
@@ -117,6 +118,24 @@ export function MetricSettings({
       return commit({ ...definition, metrics: [...definition.metrics, next] }, libraryMetric);
     return Promise.resolve(false);
   }
+  function reorderMetrics(order: number[]) {
+    if (!('metrics' in definition)) return;
+    setOpenIndex(undefined);
+    if (definition.type === 'combo') {
+      void commit({ ...definition, metrics: order.map((i) => definition.metrics[i]!) });
+      return;
+    }
+    const metrics = order.map((i) => definition.metrics[i]!);
+    if (definition.type === 'table') {
+      // Saved metric sorts refer to positions, so they must follow their columns.
+      const sort = definition.sort?.map((rule) =>
+        rule.target.kind === 'metric' && rule.target.index < order.length
+          ? { ...rule, target: { ...rule.target, index: order.indexOf(rule.target.index) } }
+          : rule,
+      );
+      void commit({ ...definition, metrics, sort });
+    } else void commit({ ...definition, metrics });
+  }
   function removeMetric(index: number) {
     // Indexes shift after a removal, so an open panel would jump to another metric.
     setOpenIndex(undefined);
@@ -148,7 +167,7 @@ export function MetricSettings({
     <>
       <Field>
         <FieldLabel>{axisLabel('metric', definition.type, metrics.length > 1)}</FieldLabel>
-        <div className="flex flex-col gap-1.5">
+        <FieldList label="metric" onReorder={reorderMetrics}>
           {metrics.map((metric, index) => {
             const value =
               metric.source.kind === 'field'
@@ -298,18 +317,18 @@ export function MetricSettings({
               </FieldRow>
             );
           })}
-          {'metrics' in definition ? (
-            <FieldPicker
-              appearance="add"
-              label="Add metric"
-              tone="metric"
-              value=""
-              fields={choices}
-              onCreate={{ label: 'Add custom metric', action: () => setFormulaOpen(true) }}
-              onChange={(id) => void addMetric(metricFor(id))}
-            />
-          ) : null}
-        </div>
+        </FieldList>
+        {'metrics' in definition ? (
+          <FieldPicker
+            appearance="add"
+            label="Add metric"
+            tone="metric"
+            value=""
+            fields={choices}
+            onCreate={{ label: 'Add custom metric', action: () => setFormulaOpen(true) }}
+            onChange={(id) => void addMetric(metricFor(id))}
+          />
+        ) : null}
       </Field>
       <MetricFormulaDialog
         open={formulaOpen || editedIndex !== undefined}

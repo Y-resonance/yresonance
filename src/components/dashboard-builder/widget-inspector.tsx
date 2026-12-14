@@ -1,3 +1,4 @@
+import { FieldList } from './field-list';
 import { useApi, useApiQuery } from '#/api/query';
 import {
   type DashboardDocument,
@@ -501,7 +502,13 @@ function DimensionSettings({
     return (
       <Field>
         <FieldLabel>{axisLabel('dimension', definition.type, true)}</FieldLabel>
-        <div className="flex flex-col gap-1.5">
+        <FieldList
+          label="dimension"
+          onReorder={(order) => {
+            setOpenIndex(undefined);
+            void commit({ ...definition, dimensions: order.map((i) => definition.dimensions[i]!) });
+          }}
+        >
           {definition.dimensions.map((dimension, index) => (
             <DimensionRow
               {...rowProps(index)}
@@ -524,23 +531,23 @@ function DimensionSettings({
               granularity={isDate(dimension.fieldId) ? 'raw' : undefined}
             />
           ))}
-          <FieldPicker
-            appearance="add"
-            label="Add dimension"
-            tone="dimension"
-            value=""
-            fields={choices}
-            onChange={(fieldId) =>
-              void commit({
-                ...definition,
-                dimensions: [
-                  ...definition.dimensions,
-                  dimensionForField({ fieldId }, fieldId, fields, 'raw'),
-                ],
-              })
-            }
-          />
-        </div>
+        </FieldList>
+        <FieldPicker
+          appearance="add"
+          label="Add dimension"
+          tone="dimension"
+          value=""
+          fields={choices}
+          onChange={(fieldId) =>
+            void commit({
+              ...definition,
+              dimensions: [
+                ...definition.dimensions,
+                dimensionForField({ fieldId }, fieldId, fields, 'raw'),
+              ],
+            })
+          }
+        />
       </Field>
     );
   }
