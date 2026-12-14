@@ -29,7 +29,7 @@ import {
   TableRow,
 } from '#/components/ui/table';
 
-/** Sorting plus a single search box is all either datasource table needs. */
+/** Shared sorting and optional search for overview tables. */
 export const dataTableFeatures = tableFeatures({
   rowSortingFeature,
   sortedRowModel: createSortedRowModel(),
@@ -117,52 +117,7 @@ export function DataTable<TData extends RowData>({
       )}
       <div className="hidden sm:block">
         <Table>
-          <TableHeader>
-            {table.getHeaderGroups().map((group) => (
-              <TableRow key={group.id}>
-                {group.headers.map((header) => {
-                  const sorted = header.column.getIsSorted();
-                  const label = <table.FlexRender header={header} />;
-                  const definition = header.column.columnDef.header;
-                  const name = typeof definition === 'string' ? definition : header.column.id;
-                  return (
-                    <TableHead
-                      key={header.id}
-                      aria-sort={
-                        !header.column.getCanSort()
-                          ? undefined
-                          : sorted === 'asc'
-                            ? 'ascending'
-                            : sorted === 'desc'
-                              ? 'descending'
-                              : 'none'
-                      }
-                    >
-                      {header.isPlaceholder ? null : header.column.getCanSort() ? (
-                        <button
-                          type="button"
-                          className="-mx-1 flex items-center gap-1 rounded-sm px-1 py-0.5 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
-                          aria-label={`Sort by ${name}`}
-                          onClick={header.column.getToggleSortingHandler()}
-                        >
-                          {label}
-                          {sorted === 'asc' ? (
-                            <ChevronUpIcon className="size-3.5" />
-                          ) : sorted === 'desc' ? (
-                            <ChevronDownIcon className="size-3.5" />
-                          ) : (
-                            <ChevronsUpDownIcon className="size-3.5 text-muted-foreground" />
-                          )}
-                        </button>
-                      ) : (
-                        label
-                      )}
-                    </TableHead>
-                  );
-                })}
-              </TableRow>
-            ))}
-          </TableHeader>
+          <DataTableHeader table={table} />
           <TableBody>
             {rows.length === 0 ? (
               <TableRow>
@@ -185,6 +140,61 @@ export function DataTable<TData extends RowData>({
         </Table>
       </div>
     </div>
+  );
+}
+
+export function DataTableHeader<TData extends RowData>({
+  table,
+}: {
+  table: ReactTable<DataTableFeatures, TData>;
+}) {
+  return (
+    <TableHeader>
+      {table.getHeaderGroups().map((group) => (
+        <TableRow key={group.id}>
+          {group.headers.map((header) => {
+            const sorted = header.column.getIsSorted();
+            const label = <table.FlexRender header={header} />;
+            const definition = header.column.columnDef.header;
+            const name = typeof definition === 'string' ? definition : header.column.id;
+            return (
+              <TableHead
+                key={header.id}
+                aria-sort={
+                  !header.column.getCanSort()
+                    ? undefined
+                    : sorted === 'asc'
+                      ? 'ascending'
+                      : sorted === 'desc'
+                        ? 'descending'
+                        : 'none'
+                }
+              >
+                {header.isPlaceholder ? null : header.column.getCanSort() ? (
+                  <button
+                    type="button"
+                    className="-mx-1 flex items-center gap-1 rounded-sm px-1 py-0.5 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                    aria-label={`Sort by ${name}`}
+                    onClick={header.column.getToggleSortingHandler()}
+                  >
+                    {label}
+                    {sorted === 'asc' ? (
+                      <ChevronUpIcon className="size-3.5" />
+                    ) : sorted === 'desc' ? (
+                      <ChevronDownIcon className="size-3.5" />
+                    ) : (
+                      <ChevronsUpDownIcon className="size-3.5 text-muted-foreground" />
+                    )}
+                  </button>
+                ) : (
+                  label
+                )}
+              </TableHead>
+            );
+          })}
+        </TableRow>
+      ))}
+    </TableHeader>
   );
 }
 
