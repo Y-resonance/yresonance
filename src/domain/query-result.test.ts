@@ -115,6 +115,7 @@ describe('query result columns', () => {
         metrics: [
           // Picked while the field was still a count, then the field became a USD currency.
           metric('spend_usd', 'sum', 'number'),
+          { ...metric('spend_usd', 'sum', 'number'), dataType: 'percent', overrideDataType: true },
           // Counting rows of a currency field is not money.
           metric('spend_usd', 'count', 'currency'),
           {
@@ -129,6 +130,7 @@ describe('query result columns', () => {
 
     expect(columns.slice(1).map(({ dataType, currency }) => ({ dataType, currency }))).toEqual([
       { dataType: 'currency', currency: 'USD' },
+      { dataType: 'percent', currency: undefined },
       { dataType: 'number', currency: undefined },
       { dataType: 'currency', currency: undefined },
     ]);

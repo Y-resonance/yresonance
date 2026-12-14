@@ -6,7 +6,12 @@ import {
   type Aggregation,
 } from '#/domain/schema';
 import { comboAxisFor } from '#/domain/widget-editing';
-import { expressionMetricName, metricDataType } from '#/domain/query-result';
+import { MetricFormatSelect } from '#/components/metric-format-select';
+import {
+  expressionMetricName,
+  metricDataType,
+  usesMetricFormatOverride,
+} from '#/domain/query-result';
 import { type LibraryMetricDraft, MetricFormulaDialog } from '#/components/metric-formula-dialog';
 import { useState } from 'react';
 import { Field, FieldLabel } from '#/components/ui/field';
@@ -36,7 +41,13 @@ import {
   EditFormulaButton,
   formulaFieldId,
 } from './field-picker';
-import { FieldRow, FieldNameInput, showsFieldNames, useFieldRowAnchor } from './field-row';
+import {
+  FieldRow,
+  PanelSetting,
+  FieldNameInput,
+  showsFieldNames,
+  useFieldRowAnchor,
+} from './field-row';
 
 export function MetricSettings({
   definition,
@@ -127,7 +138,7 @@ export function MetricSettings({
       return commit({ ...definition, metrics: definition.metrics.filter(keep) });
     return Promise.resolve(false);
   }
-  function metricFor(id: string): WidgetMetric {
+  function metricFor(id: string, aggregation?: Aggregation): WidgetMetric {
     const library = source?.libraryMetrics.find((item) => item.id === id);
     const field = fields.find((item) => item.id === id);
     return {
@@ -136,11 +147,12 @@ export function MetricSettings({
         : {
             kind: 'field',
             fieldId: id,
-            aggregation: field?.defaultAggregation ?? 'sum',
+            aggregation: aggregation ?? field?.defaultAggregation ?? 'sum',
           },
+      overrideDataType: false,
       dataType: metricDataType(
         field?.semanticType ?? library?.semanticType ?? 'count',
-        library ? undefined : (field?.defaultAggregation ?? 'sum'),
+        library ? undefined : (aggregation ?? field?.defaultAggregation ?? 'sum'),
       ),
     };
   }
@@ -179,6 +191,14 @@ export function MetricSettings({
                 ? metric.userDefinedName
                 : undefined;
             const open = openIndex === index;
+            const expression = metric.source.kind === 'expression';
+            const overridden = !expression && usesMetricFormatOverride(metric);
+            const automatic = expression
+              ? undefined
+              : metricFor(
+                  value,
+                  metric.source.kind === 'field' ? metric.source.aggregation : undefined,
+                ).dataType;
             const calculatedFieldId = formulaFieldId(fields, value);
             return (
               <FieldRow
@@ -193,6 +213,7 @@ export function MetricSettings({
                       onChange={(aggregation) =>
                         void update(index, {
                           ...metric,
+                          ...(!overridden && metricFor(value, aggregation)),
                           source: { kind: 'field', fieldId: value, aggregation },
                         })
                       }
@@ -238,19 +259,15 @@ export function MetricSettings({
                     />
                   ) : undefined
                 }
-                settings={
-                  named
-                    ? {
-                        label: `Customize metric ${index + 1}`,
-                        tone: 'metric',
-                        open,
-                        onToggle: () => setOpenIndex(open ? undefined : index),
-                        customized: Boolean(
-                          customName || (definition.type === 'table' && formatted(metric)),
-                        ),
-                      }
-                    : undefined
-                }
+                settings={{
+                  label: `Customize metric ${index + 1}`,
+                  tone: 'metric',
+                  open,
+                  onToggle: () => setOpenIndex(open ? undefined : index),
+                  customized: Boolean(
+                    overridden || customName || (definition.type === 'table' && formatted(metric)),
+                  ),
+                }}
                 remove={
                   'metrics' in definition && definition.metrics.length > 1
                     ? {
@@ -285,6 +302,22 @@ export function MetricSettings({
                       void update(index, { ...metric, userDefinedName })
                     }
                   />
+                ) : null}
+                {open ? (
+                  <PanelSetting label="Format">
+                    <MetricFormatSelect
+                      label={`Format for metric ${index + 1}`}
+                      value={expression || overridden ? metric.dataType : 'auto'}
+                      automatic={automatic}
+                      onChange={(dataType, auto) =>
+                        void update(index, {
+                          ...metric,
+                          dataType,
+                          overrideDataType: expression ? undefined : !auto,
+                        })
+                      }
+                    />
+                  </PanelSetting>
                 ) : null}
                 {open && definition.type === 'table' ? (
                   <ConditionalFormatSettings

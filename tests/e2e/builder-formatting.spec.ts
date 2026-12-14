@@ -116,7 +116,19 @@ test('a chart renames its columns, keeps the names across field swaps and resets
   await page.getByRole('button', { name: 'Close widget settings' }).click();
   await page.getByRole('button', { name: 'Edit Media spend' }).click();
   await expect(settings.getByRole('heading', { name: 'Media spend' })).toBeVisible();
-  await expect(settings.getByRole('button', { name: 'Customize metric 1' })).toHaveCount(0);
+  await settings.getByRole('button', { name: 'Customize metric 1' }).click();
+  await expect(settings.getByLabel('Name for metric 1')).toHaveCount(0);
+  const format = settings.getByLabel('Format for metric 1');
+  const scorecardMetric = () => {
+    const widget = state.dashboard.pages[0].widgets.find((item) => item.id === 'w_spend');
+    return widget?.definition.type === 'scorecard' ? widget.definition.metric : undefined;
+  };
+  await format.selectOption('percent');
+  await expect.poll(scorecardMetric).toMatchObject({ dataType: 'percent', overrideDataType: true });
+  await format.selectOption('auto');
+  await expect
+    .poll(scorecardMetric)
+    .toMatchObject({ dataType: 'currency', overrideDataType: false });
 });
 
 test('a compact report table keeps its decimals and fits its width and content', async ({

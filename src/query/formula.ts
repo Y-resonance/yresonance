@@ -201,7 +201,12 @@ export function formulaIdentifiers(source: string, formulaDialect?: SqlDialect |
 }
 
 export function formulaTypeForSemanticType(semanticType: string): FormulaType {
-  if (semanticType === 'currency' || semanticType === 'count' || semanticType === 'ratio')
+  if (
+    semanticType === 'currency' ||
+    semanticType === 'count' ||
+    semanticType === 'ratio' ||
+    semanticType === 'duration'
+  )
     return 'number';
   if (semanticType === 'date') return 'date';
   if (semanticType === 'text' || semanticType === 'id') return 'text';

@@ -48,9 +48,12 @@ test('a custom metric is written and re-opened in the aggregate formula editor',
   await page.getByRole('option', { name: 'Add custom metric' }).click();
 
   await expect(page.getByRole('heading', { name: 'Add custom metric' })).toBeVisible();
-  await page.getByLabel('Name', { exact: true }).fill('Cost per view');
+  const format = page.getByLabel('Format', { exact: true });
+  await expect(format).toHaveValue('number');
+  await format.selectOption('percent');
+  await page.getByLabel('Name', { exact: true }).fill('View rate');
   await page.locator('.cm-content').click();
-  await page.keyboard.type('sum(media_cost) / sum(impressions)');
+  await page.keyboard.type('sum(impressions) / 100000');
   await page.getByText('Save to workspace library').click();
 
   const save = page.getByRole('button', { name: 'Add metric' });
@@ -62,18 +65,20 @@ test('a custom metric is written and re-opened in the aggregate formula editor',
       const widget = state.dashboard.pages[0].widgets.find((item) => item.id === 'w_campaigns');
       return widget?.definition.type === 'table' ? widget.definition.metrics.at(-1)?.source : null;
     })
-    .toMatchObject({ kind: 'expression', expression: 'sum(media_cost) / sum(impressions)' });
+    .toMatchObject({ kind: 'expression', expression: 'sum(impressions) / 100000' });
   expect(state.source.libraryMetrics).toContainEqual(
     expect.objectContaining({
-      name: 'Cost per view',
-      expression: 'sum(media_cost) / sum(impressions)',
+      name: 'View rate',
+      semanticType: 'ratio',
+      expression: 'sum(impressions) / 100000',
     }),
   );
 
   // The saved expression comes back into the same editor instead of a bare textarea.
   await settings.getByRole('button', { name: 'Edit formula for metric 2' }).click();
   await expect(page.getByRole('heading', { name: 'Edit custom metric' })).toBeVisible();
-  await expect(page.locator('.cm-content')).toContainText('sum(media_cost) / sum(impressions)');
+  await expect(format).toHaveValue('percent');
+  await expect(page.locator('.cm-content')).toContainText('sum(impressions) / 100000');
 });
 
 test('formula text stays readable across dark and light theme changes', async ({ page }) => {

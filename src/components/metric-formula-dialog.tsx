@@ -1,3 +1,4 @@
+import { MetricFormatSelect } from './metric-format-select';
 import { FormulaModeSelect } from './formula-mode';
 import { datasourceDialect, type SqlDialect } from '#/query/dialect';
 import { useDebouncedValue } from '#/lib/use-debounced-value';
@@ -28,10 +29,17 @@ import { Input } from '#/components/ui/input';
 import type { DatasourceDescription } from '#/domain/datasource-fields';
 import type { WidgetMetric } from '#/domain/schema';
 
+const semanticTypes = {
+  number: 'count',
+  percent: 'ratio',
+  currency: 'currency',
+  duration: 'duration',
+} as const;
+
 export interface LibraryMetricDraft {
   name: string;
   expression: string;
-  semanticType: 'count';
+  semanticType: (typeof semanticTypes)[keyof typeof semanticTypes];
   formulaDialect?: SqlDialect;
 }
 
@@ -56,6 +64,7 @@ export function MetricFormulaDialog({
   onSave: (metric: WidgetMetric, libraryMetric?: LibraryMetricDraft) => Promise<boolean>;
 }) {
   const editing = metric?.source.kind === 'expression' ? metric.source : undefined;
+  const [dataType, setDataType] = useState<WidgetMetric['dataType']>('number');
   const [name, setName] = useState('');
   const [expression, setExpression] = useState('');
   const [native, setNative] = useState(false);
@@ -69,6 +78,7 @@ export function MetricFormulaDialog({
 
   useEffect(() => {
     if (!open) return;
+    setDataType(metric?.dataType ?? 'number');
     setName(metric?.userDefinedName ?? expressionMetricName);
     setExpression(metric?.source.kind === 'expression' ? metric.source.expression : '');
     setNative(Boolean(metric?.source.kind === 'expression' && metric.source.formulaDialect));
@@ -129,15 +139,17 @@ export function MetricFormulaDialog({
     try {
       const saved = await onSave(
         {
-          dataType: 'number' as const,
           ...metric,
+          dataType,
           // A new formula metric does not store the default name, so it never follows the column
           // to another field. A name the metric already had stays, even when it is the default.
           userDefinedName:
             name === expressionMetricName && !metric?.userDefinedName ? undefined : name,
           source: { kind: 'expression', expression, formulaDialect },
         },
-        saveLibrary ? { name, expression, semanticType: 'count', formulaDialect } : undefined,
+        saveLibrary
+          ? { name, expression, semanticType: semanticTypes[dataType], formulaDialect }
+          : undefined,
       );
       if (!saved) {
         setDialogError('The metric could not be saved.');
@@ -179,15 +191,21 @@ export function MetricFormulaDialog({
                   <AlertDescription>{dialogError}</AlertDescription>
                 </Alert>
               ) : null}
-              <Field>
-                <FieldLabel htmlFor="metric-formula-name">Name</FieldLabel>
-                <Input
-                  id="metric-formula-name"
-                  value={name}
-                  required
-                  onChange={(event) => setName(event.target.value)}
-                />
-              </Field>
+              <div className="grid gap-4 sm:grid-cols-[1fr_15rem]">
+                <Field>
+                  <FieldLabel htmlFor="metric-formula-name">Name</FieldLabel>
+                  <Input
+                    id="metric-formula-name"
+                    value={name}
+                    required
+                    onChange={(event) => setName(event.target.value)}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel>Format</FieldLabel>
+                  <MetricFormatSelect label="Format" value={dataType} onChange={setDataType} />
+                </Field>
+              </div>
               <FormulaModeSelect dialect={dialect} native={native} onChange={setNative} />
               <Field>
                 <FieldLabel>Aggregate formula</FieldLabel>
