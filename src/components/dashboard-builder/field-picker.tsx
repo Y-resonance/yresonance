@@ -29,7 +29,6 @@ import {
   CommandEmpty,
   CommandGroup,
   CommandItem,
-  CommandSeparator,
 } from '#/components/ui/command';
 
 const aggregationLabels: Record<Aggregation, string> = {
@@ -149,6 +148,9 @@ export function axisLabel(
   return label;
 }
 
+export const addFieldClassName =
+  'h-7 w-full justify-start rounded-full border-dashed font-normal text-muted-foreground';
+
 export interface FieldPickerProps {
   label: string;
   value: string;
@@ -157,7 +159,6 @@ export interface FieldPickerProps {
   appearance?: 'default' | 'assignment' | 'embedded' | 'add';
   tone?: 'dimension' | 'metric';
   prefix?: string;
-  onCreate?: { label: string; action: () => void };
   /** Shown in italics with a marker instead of the field's own label. */
   customName?: { name: string; defaultName: string };
   /** Positions and sizes the dropdown against this element instead of the trigger. */
@@ -172,7 +173,6 @@ export function FieldPicker({
   appearance = 'default',
   tone,
   prefix,
-  onCreate,
   customName,
   anchor,
 }: FieldPickerProps) {
@@ -191,7 +191,7 @@ export function FieldPicker({
               className={cn(
                 'w-full font-normal',
                 appearance === 'default' && 'justify-between',
-                appearance === 'assignment' && 'h-8 justify-start overflow-hidden rounded-full p-0',
+                appearance === 'assignment' && 'h-7 justify-start overflow-hidden rounded-full p-0',
                 appearance === 'assignment' &&
                   tone === 'dimension' &&
                   'border border-dimension/40 bg-dimension/10 hover:bg-dimension/15',
@@ -202,8 +202,7 @@ export function FieldPicker({
                   'h-full min-w-0 justify-start rounded-none bg-transparent px-2',
                 appearance === 'embedded' &&
                   (tone === 'dimension' ? 'hover:bg-dimension/10' : 'hover:bg-metric/10'),
-                appearance === 'add' &&
-                  'h-8 justify-start rounded-full border-dashed text-muted-foreground',
+                appearance === 'add' && addFieldClassName,
               )}
             />
           }
@@ -260,7 +259,7 @@ export function FieldPicker({
                         key={field.id || 'empty'}
                         value={`${field.label} ${field.id}`}
                         className={cn(
-                          tone && 'my-1 rounded-full border',
+                          tone && 'my-1 h-7 rounded-full border py-0',
                           tone === 'dimension' &&
                             'border-dimension/30 bg-dimension/10 data-selected:bg-dimension/20',
                           tone === 'metric' &&
@@ -282,23 +281,6 @@ export function FieldPicker({
                     ))}
                 </CommandGroup>
               ))}
-              {onCreate ? (
-                <>
-                  <CommandSeparator />
-                  <CommandGroup>
-                    <CommandItem
-                      value={onCreate.label}
-                      onSelect={() => {
-                        setOpen(false);
-                        onCreate.action();
-                      }}
-                    >
-                      <PlusIcon />
-                      {onCreate.label}
-                    </CommandItem>
-                  </CommandGroup>
-                </>
-              ) : null}
             </CommandList>
           </Command>
         </PopoverContent>
