@@ -68,7 +68,7 @@ export function FieldRow({
         <div
           data-field-pill
           className={cn(
-            'flex h-8 min-w-0 flex-1 overflow-hidden rounded-full border',
+            'flex h-7 min-w-0 flex-1 overflow-hidden rounded-full border',
             pillTones[tone],
           )}
         >
@@ -104,7 +104,7 @@ export function TrailingSlots({
   remove?: { label: string; onRemove: () => void };
 }) {
   return (
-    <div className="flex h-8 shrink-0 items-center">
+    <div className="flex h-7 shrink-0 items-center">
       {settings ? <SettingsToggle {...settings} /> : <span className="size-6" />}
       {remove ? <RemoveButton {...remove} /> : <span className="size-6" />}
     </div>

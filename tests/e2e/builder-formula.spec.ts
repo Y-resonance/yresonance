@@ -47,8 +47,10 @@ test('a custom metric is written and re-opened in the aggregate formula editor',
 
   await page.getByRole('button', { name: 'Edit Campaigns' }).click();
   const settings = page.getByRole('complementary');
-  await settings.getByRole('button', { name: 'Media cost' }).click();
-  await page.getByRole('option', { name: 'Add custom metric' }).click();
+  await settings.getByRole('button', { name: 'Add metric' }).click();
+  await page.getByPlaceholder('Search add metric...').fill('View rate');
+  await expect(page.getByText('No matching field.')).toBeVisible();
+  await page.getByRole('button', { name: 'Add custom metric' }).click();
 
   await expect(page.getByRole('heading', { name: 'Add custom metric' })).toBeVisible();
   const format = page.getByLabel('Format', { exact: true });
@@ -150,10 +152,10 @@ test('native metric validation errors prevent saving and recover after editing',
     } else await route.fallback();
   });
   await page.goto('/dashboards/dash_demo');
-  await page.getByRole('button', { name: 'Edit Campaigns' }).click();
+  await page.getByRole('button', { name: 'Edit Media spend' }).click();
   const settings = page.getByRole('complementary');
   await settings.getByRole('button', { name: 'Media cost', exact: true }).click();
-  await page.getByRole('option', { name: 'Add custom metric' }).click();
+  await page.getByRole('button', { name: 'Add custom metric' }).click();
   await page.getByLabel('Formula language').selectOption('native');
   await page.getByLabel('Format', { exact: true }).selectOption('percent');
   const formula = page.locator('.cm-content');
@@ -174,7 +176,7 @@ test('native metric validation errors prevent saving and recover after editing',
       formulaDialect: 'duckdb',
       semanticType: 'ratio',
     });
-  await settings.getByRole('button', { name: 'Edit formula for metric 2' }).click();
+  await settings.getByRole('button', { name: 'Edit formula for metric 1' }).click();
   await expect(page.getByLabel('Formula language')).toHaveValue('native');
   await expect(page.getByLabel('Format', { exact: true })).toHaveValue('percent');
   await expect(formula).toHaveText('sum({{media_cost}})');
