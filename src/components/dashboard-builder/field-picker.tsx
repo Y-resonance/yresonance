@@ -296,7 +296,9 @@ export function FieldPicker({
                 onCreate.action();
               }}
             >
-              <PlusIcon data-icon="inline-start" />
+              <span aria-hidden="true" data-icon="inline-start" className="w-4 font-semibold">
+                ƒx
+              </span>
               {onCreate.label}
             </Button>
           ) : null}
