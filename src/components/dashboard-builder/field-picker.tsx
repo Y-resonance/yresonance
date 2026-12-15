@@ -252,7 +252,7 @@ export function FieldPicker({
         >
           <Command label={label}>
             <CommandInput placeholder={`Search ${label.toLocaleLowerCase()}...`} />
-            <CommandList>
+            <CommandList className={onCreate ? 'metric-scroll-shadows' : undefined}>
               <CommandEmpty>No matching field.</CommandEmpty>
               {groups.map((group) => (
                 <CommandGroup key={group || 'fields'} heading={group || undefined}>
