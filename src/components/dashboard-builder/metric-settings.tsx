@@ -27,7 +27,6 @@ import { Switch } from '#/components/ui/switch';
 import { ToggleGroup, ToggleGroupItem } from '#/components/ui/toggle-group';
 import { type QuerySettingsProps } from './shared';
 import {
-  addFieldClassName,
   fieldChoices,
   axisLabel,
   aggregationIcons,
@@ -217,6 +216,7 @@ export function MetricSettings({
                   value,
                   fields: metricChoices,
                   customName: customName ? { name: customName, defaultName } : undefined,
+                  onCreate: { label: 'Add custom metric', action: () => setFormulaOpen(true) },
                   onChange: (id) => {
                     if (id === value) return;
                     // The custom name belongs to the chart's column, so it survives a new field,
@@ -305,23 +305,10 @@ export function MetricSettings({
               tone="metric"
               value=""
               fields={choices}
+              onCreate={{ label: 'Add custom metric', action: () => setFormulaOpen(true) }}
               onChange={(id) => void addMetric(metricFor(id))}
             />
           ) : null}
-          <Button
-            variant="outline"
-            className={addFieldClassName}
-            onClick={() => setFormulaOpen(true)}
-          >
-            <span
-              aria-hidden="true"
-              data-icon="inline-start"
-              className="w-4 font-mono text-xs font-semibold"
-            >
-              fx
-            </span>
-            {'metrics' in definition ? 'Add custom metric' : 'Set custom metric'}
-          </Button>
         </div>
       </Field>
       <MetricFormulaDialog

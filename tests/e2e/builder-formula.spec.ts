@@ -44,7 +44,10 @@ test('a custom metric is written and re-opened in the aggregate formula editor',
 
   await page.getByRole('button', { name: 'Edit Campaigns' }).click();
   const settings = page.getByRole('complementary');
-  await settings.getByRole('button', { name: 'Add custom metric' }).click();
+  await settings.getByRole('button', { name: 'Add metric' }).click();
+  await page.getByPlaceholder('Search add metric...').fill('Cost per view');
+  await expect(page.getByText('No matching field.')).toBeVisible();
+  await page.getByRole('button', { name: 'Add custom metric' }).click();
 
   await expect(page.getByRole('heading', { name: 'Add custom metric' })).toBeVisible();
   await page.getByLabel('Name', { exact: true }).fill('Cost per view');
@@ -143,7 +146,8 @@ test('native metric validation errors prevent saving and recover after editing',
   await page.goto('/dashboards/dash_demo');
   await page.getByRole('button', { name: 'Edit Media spend' }).click();
   const settings = page.getByRole('complementary');
-  await settings.getByRole('button', { name: 'Set custom metric' }).click();
+  await settings.getByRole('button', { name: 'Media cost', exact: true }).click();
+  await page.getByRole('button', { name: 'Add custom metric' }).click();
   await page.getByLabel('Formula language').selectOption('native');
   const formula = page.locator('.cm-content');
   await formula.fill('unknown_function(sum({{media_cost}}))');

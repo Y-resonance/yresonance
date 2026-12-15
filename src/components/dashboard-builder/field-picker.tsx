@@ -148,9 +148,6 @@ export function axisLabel(
   return label;
 }
 
-export const addFieldClassName =
-  'h-7 w-full justify-start rounded-full border-dashed font-normal text-muted-foreground';
-
 export interface FieldPickerProps {
   label: string;
   value: string;
@@ -159,6 +156,7 @@ export interface FieldPickerProps {
   appearance?: 'default' | 'assignment' | 'embedded' | 'add';
   tone?: 'dimension' | 'metric';
   prefix?: string;
+  onCreate?: { label: string; action: () => void };
   /** Shown in italics with a marker instead of the field's own label. */
   customName?: { name: string; defaultName: string };
   /** Positions and sizes the dropdown against this element instead of the trigger. */
@@ -173,6 +171,7 @@ export function FieldPicker({
   appearance = 'default',
   tone,
   prefix,
+  onCreate,
   customName,
   anchor,
 }: FieldPickerProps) {
@@ -202,7 +201,8 @@ export function FieldPicker({
                   'h-full min-w-0 justify-start rounded-none bg-transparent px-2',
                 appearance === 'embedded' &&
                   (tone === 'dimension' ? 'hover:bg-dimension/10' : 'hover:bg-metric/10'),
-                appearance === 'add' && addFieldClassName,
+                appearance === 'add' &&
+                  'h-7 justify-start rounded-full border-dashed text-muted-foreground',
               )}
             />
           }
@@ -245,7 +245,11 @@ export function FieldPicker({
             </>
           )}
         </PopoverTrigger>
-        <PopoverContent className="w-(--anchor-width) p-0" align="start" anchor={anchor}>
+        <PopoverContent
+          className="max-h-(--available-height) w-(--anchor-width) gap-0 p-0 data-[side=bottom]:flex-col-reverse"
+          align="start"
+          anchor={anchor}
+        >
           <Command label={label}>
             <CommandInput placeholder={`Search ${label.toLocaleLowerCase()}...`} />
             <CommandList>
@@ -283,6 +287,19 @@ export function FieldPicker({
               ))}
             </CommandList>
           </Command>
+          {onCreate ? (
+            <Button
+              variant="ghost"
+              className="h-9 justify-start text-primary"
+              onClick={() => {
+                setOpen(false);
+                onCreate.action();
+              }}
+            >
+              <PlusIcon data-icon="inline-start" />
+              {onCreate.label}
+            </Button>
+          ) : null}
         </PopoverContent>
       </Popover>
     </Field>
