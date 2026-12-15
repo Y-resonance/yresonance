@@ -7,7 +7,12 @@ import {
   type Aggregation,
 } from '#/domain/schema';
 import { comboAxisFor } from '#/domain/widget-editing';
-import { expressionMetricName, metricDataType } from '#/domain/query-result';
+import { MetricFormatSelect } from '#/components/metric-format-select';
+import {
+  expressionMetricName,
+  metricDataType,
+  usesMetricFormatOverride,
+} from '#/domain/query-result';
 import { type LibraryMetricDraft, MetricFormulaDialog } from '#/components/metric-formula-dialog';
 import { useState } from 'react';
 import { Field, FieldLabel } from '#/components/ui/field';
@@ -37,7 +42,13 @@ import {
   EditFormulaButton,
   formulaFieldId,
 } from './field-picker';
-import { FieldRow, FieldNameInput, showsFieldNames, useFieldRowAnchor } from './field-row';
+import {
+  FieldRow,
+  PanelSetting,
+  FieldNameInput,
+  showsFieldNames,
+  useFieldRowAnchor,
+} from './field-row';
 
 export function MetricSettings({
   definition,
@@ -76,22 +87,39 @@ export function MetricSettings({
         ? definition.metrics
         : [];
   if (!metrics.length) return null;
+  // Auto formats can change at the source between edits. Axis validation uses the stored types.
+  function currentFormat(metric: ComboMetric): ComboMetric {
+    if (metric.source.kind === 'expression' || usesMetricFormatOverride(metric)) return metric;
+    const { source: ref } = metric;
+    const automatic =
+      ref.kind === 'field'
+        ? metricFor(ref.fieldId, ref.aggregation)
+        : metricFor(ref.libraryMetricId);
+    return { ...metric, dataType: automatic.dataType, overrideDataType: false };
+  }
+  function alignComboAxes(previous: ComboMetric[], current: ComboMetric[]) {
+    // With two units each needs its own axis. Anchor an unchanged metric so a source
+    // change moves the affected series. Three or more units still fail validation.
+    if (new Set(current.map((metric) => metric.dataType)).size !== 2) return current;
+    const anchor =
+      current.find((metric, i) => metric.dataType === previous[i]?.dataType) ?? current[0]!;
+    const other = anchor.axis === 'left' ? 'right' : 'left';
+    return current.map((metric): ComboMetric => ({
+      ...metric,
+      axis: metric.dataType === anchor.dataType ? anchor.axis : other,
+    }));
+  }
   function update(index: number, nextMetric: WidgetMetric) {
     if ('metric' in definition) return commit({ ...definition, metric: nextMetric });
-    if (definition.type === 'combo')
+    if (definition.type === 'combo') {
+      const edited = definition.metrics.map((item, i) =>
+        i === index ? { ...nextMetric, mark: item.mark, axis: item.axis } : item,
+      );
       return commit({
         ...definition,
-        metrics: definition.metrics.map((item, itemIndex) => {
-          if (itemIndex !== index) return item;
-          const others = definition.metrics.filter((_, otherIndex) => otherIndex !== index);
-          // A new field can change the unit, so the metric moves to an axis that still fits it.
-          return {
-            mark: item.mark,
-            ...nextMetric,
-            axis: comboAxisFor(others, nextMetric.dataType, item.axis),
-          };
-        }),
+        metrics: alignComboAxes(definition.metrics, edited.map(currentFormat)),
       });
+    }
     if ('metrics' in definition)
       return commit({
         ...definition,
@@ -103,17 +131,19 @@ export function MetricSettings({
   }
   function addMetric(next: WidgetMetric, libraryMetric?: LibraryMetricDraft) {
     if ('metric' in definition) return commit({ ...definition, metric: next }, libraryMetric);
-    if (definition.type === 'combo')
+    if (definition.type === 'combo') {
+      const current = definition.metrics.map(currentFormat);
       return commit(
         {
           ...definition,
-          metrics: [
-            ...definition.metrics,
-            { ...next, mark: 'line', axis: comboAxisFor(definition.metrics, next.dataType) },
-          ],
+          metrics: alignComboAxes(definition.metrics, [
+            ...current,
+            { ...next, mark: 'line', axis: comboAxisFor(current, next.dataType) },
+          ]),
         },
         libraryMetric,
       );
+    }
     if ('metrics' in definition)
       return commit({ ...definition, metrics: [...definition.metrics, next] }, libraryMetric);
     return Promise.resolve(false);
@@ -146,7 +176,7 @@ export function MetricSettings({
       return commit({ ...definition, metrics: definition.metrics.filter(keep) });
     return Promise.resolve(false);
   }
-  function metricFor(id: string): WidgetMetric {
+  function metricFor(id: string, aggregation?: Aggregation): WidgetMetric {
     const library = source?.libraryMetrics.find((item) => item.id === id);
     const field = fields.find((item) => item.id === id);
     return {
@@ -155,11 +185,12 @@ export function MetricSettings({
         : {
             kind: 'field',
             fieldId: id,
-            aggregation: field?.defaultAggregation ?? 'sum',
+            aggregation: aggregation ?? field?.defaultAggregation ?? 'sum',
           },
+      overrideDataType: false,
       dataType: metricDataType(
         field?.semanticType ?? library?.semanticType ?? 'count',
-        library ? undefined : (field?.defaultAggregation ?? 'sum'),
+        library ? undefined : (aggregation ?? field?.defaultAggregation ?? 'sum'),
       ),
     };
   }
@@ -198,6 +229,14 @@ export function MetricSettings({
                 ? metric.userDefinedName
                 : undefined;
             const open = openIndex === index;
+            const expression = metric.source.kind === 'expression';
+            const overridden = !expression && usesMetricFormatOverride(metric);
+            const automatic = expression
+              ? undefined
+              : metricFor(
+                  value,
+                  metric.source.kind === 'field' ? metric.source.aggregation : undefined,
+                ).dataType;
             const calculatedFieldId = formulaFieldId(fields, value);
             return (
               <FieldRow
@@ -212,6 +251,7 @@ export function MetricSettings({
                       onChange={(aggregation) =>
                         void update(index, {
                           ...metric,
+                          ...(!overridden && metricFor(value, aggregation)),
                           source: { kind: 'field', fieldId: value, aggregation },
                         })
                       }
@@ -257,19 +297,15 @@ export function MetricSettings({
                     />
                   ) : undefined
                 }
-                settings={
-                  named
-                    ? {
-                        label: `Customize metric ${index + 1}`,
-                        tone: 'metric',
-                        open,
-                        onToggle: () => setOpenIndex(open ? undefined : index),
-                        customized: Boolean(
-                          customName || (definition.type === 'table' && formatted(metric)),
-                        ),
-                      }
-                    : undefined
-                }
+                settings={{
+                  label: `Customize metric ${index + 1}`,
+                  tone: 'metric',
+                  open,
+                  onToggle: () => setOpenIndex(open ? undefined : index),
+                  customized: Boolean(
+                    overridden || customName || (definition.type === 'table' && formatted(metric)),
+                  ),
+                }}
                 remove={
                   'metrics' in definition && definition.metrics.length > 1
                     ? {
@@ -304,6 +340,22 @@ export function MetricSettings({
                       void update(index, { ...metric, userDefinedName })
                     }
                   />
+                ) : null}
+                {open ? (
+                  <PanelSetting label="Format">
+                    <MetricFormatSelect
+                      label={`Format for metric ${index + 1}`}
+                      value={expression || overridden ? metric.dataType : 'auto'}
+                      automatic={automatic}
+                      onChange={(dataType, auto) =>
+                        void update(index, {
+                          ...metric,
+                          dataType,
+                          overrideDataType: expression ? undefined : !auto,
+                        })
+                      }
+                    />
+                  </PanelSetting>
                 ) : null}
                 {open && definition.type === 'table' ? (
                   <ConditionalFormatSettings

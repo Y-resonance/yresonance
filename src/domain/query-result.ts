@@ -106,16 +106,19 @@ export function metricDataType(
   aggregation?: Aggregation,
 ): WidgetMetric['dataType'] {
   if (aggregation === 'count' || aggregation === 'countDistinct') return 'number';
-  if (semanticType === 'currency') return 'currency';
+  if (semanticType === 'currency' || semanticType === 'duration') return semanticType;
   if (semanticType === 'ratio') return 'percent';
   return 'number';
 }
 
-// Widgets store a dataType, but for field and library metrics the datasource is the source of
-// truth, so changing a field type there reformats every widget without re-picking the metric.
-// Expressions have no field to read from, and no field type means duration, so both keep theirs.
+// Older dashboards could only specify duration directly on the widget.
+export function usesMetricFormatOverride(metric: WidgetMetric) {
+  return metric.overrideDataType ?? metric.dataType === 'duration';
+}
+
 function liveMetricDataType(metric: WidgetMetric, metadata: QueryResultMetadata) {
-  if (metric.source.kind === 'expression' || metric.dataType === 'duration') return metric.dataType;
+  if (metric.source.kind === 'expression' || usesMetricFormatOverride(metric))
+    return metric.dataType;
   if (metric.source.kind === 'field')
     return metricDataType(
       fieldById(metric.source.fieldId, metadata).semanticType,

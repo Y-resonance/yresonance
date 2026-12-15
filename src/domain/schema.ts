@@ -20,7 +20,15 @@ export const timezoneSchema = z
   );
 
 export const fieldRoleSchema = z.enum(['dimension', 'metric']);
-export const semanticTypeSchema = z.enum(['currency', 'count', 'ratio', 'text', 'date', 'id']);
+export const semanticTypeSchema = z.enum([
+  'currency',
+  'count',
+  'ratio',
+  'duration',
+  'text',
+  'date',
+  'id',
+]);
 // ISO 4217 code a currency field is shown in. Fields default to EUR.
 export const currencySchema = z.enum(['EUR', 'USD']);
 export const aggregationSchema = z.enum([
@@ -239,6 +247,10 @@ const metricSchema = z
     ]),
     userDefinedName: z.string().trim().min(1).optional(),
     dataType: z.enum(['number', 'percent', 'duration', 'currency']),
+    overrideDataType: z
+      .boolean()
+      .optional()
+      .describe('Use dataType instead of the current field or library format in this widget.'),
     displayFormat: z
       .object({
         radix: z.number().int().min(0).max(10).optional(),

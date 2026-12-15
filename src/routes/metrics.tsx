@@ -10,7 +10,7 @@ import {
   type FormulaValidation,
 } from '#/components/formula-editor';
 import { datasourceDialect } from '#/query/dialect';
-import type { DatasourceDescription } from '#/domain/datasource-fields';
+import { semanticTypeLabel, type DatasourceDescription } from '#/domain/datasource-fields';
 import type { ReactCodeMirrorRef } from '@uiw/react-codemirror';
 import { useRef } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
@@ -199,9 +199,9 @@ function MetricsContent() {
                       setForm({ ...form, semanticType: event.target.value as SemanticType })
                     }
                   >
-                    {['currency', 'count', 'ratio'].map((item) => (
+                    {(['currency', 'count', 'ratio'] as const).map((item) => (
                       <NativeSelectOption key={item} value={item}>
-                        {item}
+                        {semanticTypeLabel(item, 'option')}
                       </NativeSelectOption>
                     ))}
                   </NativeSelect>
@@ -277,7 +277,7 @@ function MetricsContent() {
                   <TableRow key={metric.id}>
                     <TableCell className="font-medium">{metric.name}</TableCell>
                     <TableCell>{metric.canonicalName}</TableCell>
-                    <TableCell>{metric.semanticType}</TableCell>
+                    <TableCell>{semanticTypeLabel(metric.semanticType)}</TableCell>
                     <TableCell className="font-mono text-xs">{metric.expression}</TableCell>
                     <TableCell>{metric.description}</TableCell>
                   </TableRow>

@@ -23,6 +23,9 @@ test('a calculated field reads as fx and opens the formula editor from the inspe
   await settings.getByRole('button', { name: 'Edit formula for metric 1' }).click();
   await expect(page.getByRole('heading', { name: 'Edit VTR' })).toBeVisible();
   await expect(page.locator('.cm-content')).toContainText('impressions / 100');
+  await expect(page.getByLabel('Type', { exact: true }).locator('option:checked')).toHaveText(
+    'Percent (0.125 → 12.5%)',
+  );
 
   const saved = page.waitForRequest(
     (request) => request.postDataJSON()?.action === 'upsertCalculatedField',
@@ -45,14 +48,17 @@ test('a custom metric is written and re-opened in the aggregate formula editor',
   await page.getByRole('button', { name: 'Edit Campaigns' }).click();
   const settings = page.getByRole('complementary');
   await settings.getByRole('button', { name: 'Add metric' }).click();
-  await page.getByPlaceholder('Search add metric...').fill('Cost per view');
+  await page.getByPlaceholder('Search add metric...').fill('View rate');
   await expect(page.getByText('No matching field.')).toBeVisible();
   await page.getByRole('button', { name: 'Add custom metric' }).click();
 
   await expect(page.getByRole('heading', { name: 'Add custom metric' })).toBeVisible();
-  await page.getByLabel('Name', { exact: true }).fill('Cost per view');
+  const format = page.getByLabel('Format', { exact: true });
+  await expect(format).toHaveValue('number');
+  await format.selectOption('percent');
+  await page.getByLabel('Name', { exact: true }).fill('View rate');
   await page.locator('.cm-content').click();
-  await page.keyboard.type('sum(media_cost) / sum(impressions)');
+  await page.keyboard.type('sum(impressions) / 100000');
   await page.getByText('Save to workspace library').click();
 
   const save = page.getByRole('button', { name: 'Add metric' });
@@ -64,18 +70,20 @@ test('a custom metric is written and re-opened in the aggregate formula editor',
       const widget = state.dashboard.pages[0].widgets.find((item) => item.id === 'w_campaigns');
       return widget?.definition.type === 'table' ? widget.definition.metrics.at(-1)?.source : null;
     })
-    .toMatchObject({ kind: 'expression', expression: 'sum(media_cost) / sum(impressions)' });
+    .toMatchObject({ kind: 'expression', expression: 'sum(impressions) / 100000' });
   expect(state.source.libraryMetrics).toContainEqual(
     expect.objectContaining({
-      name: 'Cost per view',
-      expression: 'sum(media_cost) / sum(impressions)',
+      name: 'View rate',
+      semanticType: 'ratio',
+      expression: 'sum(impressions) / 100000',
     }),
   );
 
   // The saved expression comes back into the same editor instead of a bare textarea.
   await settings.getByRole('button', { name: 'Edit formula for metric 2' }).click();
   await expect(page.getByRole('heading', { name: 'Edit custom metric' })).toBeVisible();
-  await expect(page.locator('.cm-content')).toContainText('sum(media_cost) / sum(impressions)');
+  await expect(format).toHaveValue('percent');
+  await expect(page.locator('.cm-content')).toContainText('sum(impressions) / 100000');
 });
 
 test('formula text stays readable across dark and light theme changes', async ({ page }) => {
@@ -149,6 +157,7 @@ test('native metric validation errors prevent saving and recover after editing',
   await settings.getByRole('button', { name: 'Media cost', exact: true }).click();
   await page.getByRole('button', { name: 'Add custom metric' }).click();
   await page.getByLabel('Formula language').selectOption('native');
+  await page.getByLabel('Format', { exact: true }).selectOption('percent');
   const formula = page.locator('.cm-content');
   await formula.fill('unknown_function(sum({{media_cost}}))');
   await expect(page.getByText('Unknown SQL function.')).toBeVisible();
@@ -162,8 +171,13 @@ test('native metric validation errors prevent saving and recover after editing',
   await page.getByRole('button', { name: 'Add metric', exact: true }).click();
   await expect
     .poll(() => state.source.libraryMetrics.at(-1))
-    .toMatchObject({ expression: 'sum({{media_cost}})', formulaDialect: 'duckdb' });
+    .toMatchObject({
+      expression: 'sum({{media_cost}})',
+      formulaDialect: 'duckdb',
+      semanticType: 'ratio',
+    });
   await settings.getByRole('button', { name: 'Edit formula for metric 1' }).click();
   await expect(page.getByLabel('Formula language')).toHaveValue('native');
+  await expect(page.getByLabel('Format', { exact: true })).toHaveValue('percent');
   await expect(formula).toHaveText('sum({{media_cost}})');
 });

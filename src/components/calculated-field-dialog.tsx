@@ -25,7 +25,11 @@ import { Field, FieldLabel } from '#/components/ui/field';
 import { Input } from '#/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '#/components/ui/native-select';
 import { Textarea } from '#/components/ui/textarea';
-import type { DatasourceDescription, DatasourceFieldRow } from '#/domain/datasource-fields';
+import {
+  semanticTypeLabel,
+  type DatasourceDescription,
+  type DatasourceFieldRow,
+} from '#/domain/datasource-fields';
 import {
   aggregationSchema,
   fieldRoleSchema,
@@ -87,7 +91,7 @@ export function CalculatedFieldDialog({
     setSaving(false);
     setSaveError(undefined);
     setPreviewValues(undefined);
-    typeWasChanged.current = false;
+    typeWasChanged.current = Boolean(field);
     roleWasChanged.current = false;
     preserveLoadedDefaults.current = Boolean(field);
     allowClose.current = false;
@@ -111,7 +115,7 @@ export function CalculatedFieldDialog({
   const compatibleTypes = useMemo(
     () =>
       native
-        ? (['count', 'currency', 'ratio', 'text', 'id', 'date'] as SemanticType[])
+        ? (['count', 'currency', 'ratio', 'duration', 'text', 'id', 'date'] as SemanticType[])
         : localValidation.valid
           ? semanticTypesForFormulaType(localValidation.type)
           : [],
@@ -186,7 +190,7 @@ export function CalculatedFieldDialog({
     : !compatibleTypes.length
       ? `Formulas returning ${localValidation.type} cannot be saved as calculated fields.`
       : !compatibleTypes.includes(semanticType)
-        ? `${semanticType} is not compatible with a ${localValidation.type} formula.`
+        ? `${semanticTypeLabel(semanticType)} is not compatible with a ${localValidation.type} formula.`
         : remoteValidation && !remoteValidation.valid
           ? remoteValidation.error.message
           : undefined;
@@ -350,7 +354,7 @@ export function CalculatedFieldDialog({
                   >
                     {(compatibleTypes.length ? compatibleTypes : [semanticType]).map((item) => (
                       <NativeSelectOption key={item} value={item}>
-                        {item}
+                        {semanticTypeLabel(item, 'option')}
                       </NativeSelectOption>
                     ))}
                   </NativeSelect>
@@ -473,7 +477,7 @@ function validateLocally(
 }
 
 function semanticTypesForFormulaType(type: FormulaType): SemanticType[] {
-  if (type === 'number') return ['count', 'currency', 'ratio'];
+  if (type === 'number') return ['count', 'currency', 'ratio', 'duration'];
   if (type === 'text') return ['text', 'id'];
   if (type === 'date') return ['date'];
   return [];

@@ -46,6 +46,7 @@ export async function defaultDefinition(
       fieldId: field.id,
       aggregation: field.defaultAggregation ?? 'sum',
     },
+    overrideDataType: false,
     dataType: metricDataType(field.semanticType, field.defaultAggregation ?? 'sum'),
   });
   const metric = metricFor(metricField);

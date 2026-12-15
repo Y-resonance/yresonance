@@ -30,6 +30,7 @@ import {
 import {
   datasourceFieldOriginLabels,
   datasourceFieldRows,
+  semanticTypeLabel,
   type DatasourceDescription,
   type DatasourceFieldRow,
 } from '#/domain/datasource-fields';
@@ -78,7 +79,10 @@ function fieldColumns(onEdit?: (row: DatasourceFieldRow) => void) {
         </Badge>
       ),
     }),
-    helper.accessor('semanticType', { header: 'Type' }),
+    helper.accessor((row) => semanticTypeLabel(row.semanticType), {
+      id: 'semanticType',
+      header: 'Type',
+    }),
     helper.accessor('description', {
       header: 'Description',
       cell: (context) => <span className="text-muted-foreground">{context.getValue() || '—'}</span>,
@@ -163,7 +167,7 @@ export function DatasourceFieldTable({
             </div>
             <div className="flex items-center justify-between gap-3">
               <p className="text-xs text-muted-foreground">
-                {datasourceFieldOriginLabels[row.origin]} · {row.semanticType}
+                {datasourceFieldOriginLabels[row.origin]} · {semanticTypeLabel(row.semanticType)}
                 {row.description ? ` · ${row.description}` : ''}
               </p>
               {onEdit && row.editable ? (
@@ -335,7 +339,10 @@ function RawFieldDialog({
               <OptionSelect
                 id="field-semantic-type"
                 value={semanticType}
-                options={semanticTypeSchema.options.map((item) => ({ value: item, label: item }))}
+                options={semanticTypeSchema.options.map((item) => ({
+                  value: item,
+                  label: semanticTypeLabel(item, 'option'),
+                }))}
                 onChange={(next) => next && setSemanticType(next)}
               />
             </Field>
