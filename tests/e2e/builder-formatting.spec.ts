@@ -268,10 +268,18 @@ test('reordering fields keeps the saved sort on the same metric', async ({ page 
   await expect(page.getByRole('status', { name: 'Changes saved' })).toBeVisible();
   await page.getByRole('button', { name: 'Edit Campaigns' }).click();
   const settings = page.getByRole('complementary');
-  const grip = (name: string) => settings.getByRole('button', { name: 'Reorder ' + name });
+  const field = (name: string) => settings.getByRole('button', { name, exact: true });
+  const sum = settings.getByRole('combobox', { name: 'Aggregation for metric 2' });
+  await sum.click();
+  await expect(page.getByRole('option', { name: 'SUM', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await field('Impressions').click();
+  await expect(page.getByRole('option', { name: '123 Impressions' })).toBeVisible();
+  await page.keyboard.press('Escape');
+
   // Release on the insertion line just above the first row.
-  await grip('metric 2').hover();
-  const target = (await grip('metric 1').boundingBox())!;
+  await sum.hover();
+  const target = (await field('Media cost').boundingBox())!;
   await page.mouse.down();
   await page.mouse.move(target.x + 8, target.y - 3);
   await page.mouse.up();
@@ -279,14 +287,14 @@ test('reordering fields keeps the saved sort on the same metric', async ({ page 
     metrics: [table.metrics[1], table.metrics[0]],
     sort: [{ target: { kind: 'metric', index: 1 }, direction: 'desc' }],
   });
-  await grip('dimension 1').dragTo(grip('dimension 2'));
+  await field('Campaign').dragTo(field('Platform'));
   await expect
     .poll(saved)
     .toMatchObject({ dimensions: [{ fieldId: 'f_platform' }, { fieldId: 'f_campaign' }] });
 
   // Dropping outside the metric list cancels the gesture.
-  await grip('metric 2').dragTo(grip('dimension 1'));
-  await grip('dimension 2').press('ArrowUp');
+  await field('Media cost').dragTo(field('Platform'));
+  await field('Campaign').press('Alt+ArrowUp');
   await expect
     .poll(saved)
     .toMatchObject({ dimensions: table.dimensions, metrics: [table.metrics[1], table.metrics[0]] });
@@ -306,11 +314,11 @@ test('removing a dimension during a drag cancels the move', async ({ page }) => 
   await page.goto('/dashboards/dash_demo');
   await page.getByRole('button', { name: 'Edit Campaigns' }).click();
   const settings = page.getByRole('complementary');
-  const first = settings.getByRole('button', { name: 'Reorder dimension 1' });
-  await settings.getByRole('button', { name: 'Reorder dimension 2' }).hover();
+  const first = settings.getByRole('button', { name: 'Campaign', exact: true });
+  await first.hover();
   await page.mouse.down();
   await settings.getByRole('button', { name: 'Remove dimension 1' }).press('Enter');
-  await expect(settings.getByRole('button', { name: 'Reorder dimension 3' })).toHaveCount(0);
+  await expect(settings.getByRole('button', { name: 'Remove dimension 3' })).toHaveCount(0);
   await first.hover();
   await page.mouse.up();
   await expect(settings.getByRole('button', { name: /^(Campaign|Platform)$/ }).first()).toHaveText(

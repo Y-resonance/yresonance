@@ -1,5 +1,4 @@
 import { useRef, useState, type ReactElement, type PointerEvent } from 'react';
-import { GripVerticalIcon } from 'lucide-react';
 import { browserAnalytics } from '#/analytics/browser';
 import { cn } from '#/lib/utils';
 
@@ -12,7 +11,9 @@ export function FieldList({
   children: ReactElement[];
   onReorder: (order: number[]) => void;
 }) {
-  const handles = useRef<(HTMLButtonElement | null)[]>([]);
+  const listRef = useRef<HTMLDivElement>(null);
+  const press = useRef<{ id: number; x: number; y: number; from: number } | null>(null);
+  const suppressClick = useRef(false);
   const [drag, setDrag] = useState<{ from: number; to: number }>();
   if (children.length < 2) return children;
 
@@ -41,58 +42,97 @@ export function FieldList({
 
   return (
     <div
-      className="-my-1 flex flex-col gap-1.5 py-1"
+      ref={listRef}
+      className="-my-1 flex flex-col gap-1.5 py-1 [&_[data-field-pill]]:touch-none [&_[data-field-pill]]:select-none [&_[data-field-pill]]:cursor-grab [&_[data-field-pill]_button]:cursor-grab"
       onPointerMove={(event) => {
-        if (!drag || !event.isPrimary) return;
-        const to = destination(event, drag.from);
-        if (to !== drag.to) setDrag({ from: drag.from, to });
+        const start = press.current;
+        if (!start || start.id !== event.pointerId) return;
+        if (!drag && Math.hypot(event.clientX - start.x, event.clientY - start.y) < 5) return;
+        suppressClick.current = true;
+        const to = destination(event, start.from);
+        if (to !== drag?.to) setDrag({ from: start.from, to });
       }}
       onPointerUp={(event) => {
-        if (!event.isPrimary) return;
+        if (press.current?.id !== event.pointerId) return;
         if (drag) move(drag.from, destination(event, drag.from));
+        press.current = null;
         setDrag(undefined);
       }}
-      onLostPointerCapture={() => setDrag(undefined)}
+      onLostPointerCapture={() => {
+        press.current = null;
+        setDrag(undefined);
+      }}
+      onClickCapture={(event) => {
+        if (suppressClick.current && event.detail) {
+          event.stopPropagation();
+          event.preventDefault();
+        }
+        suppressClick.current = false;
+      }}
     >
       {children.map((row, index) => (
         <div
           key={index}
+          role="group"
+          aria-label={`${label} ${index + 1}`}
+          aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
           className={cn(
-            'group/row relative pl-4',
+            'relative',
             drag?.from === index && 'opacity-50',
             drag?.to === index &&
               drag.from !== index &&
               'after:absolute after:inset-x-0 after:h-0.5 after:bg-primary',
             drag && drag.from < index ? 'after:-bottom-1' : 'after:-top-1',
           )}
-        >
-          <button
-            ref={(button) => {
-              handles.current[index] = button;
-            }}
-            type="button"
-            aria-label={`Reorder ${label} ${index + 1}`}
-            title="Drag or use the up and down arrow keys to reorder"
-            className="absolute left-0 top-0 flex h-8 w-4 cursor-grab touch-none items-center text-muted-foreground active:cursor-grabbing pointer-fine:opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100"
-            onPointerDown={(event) => {
-              if (!event.isPrimary || event.button !== 0) return;
-              event.currentTarget.setPointerCapture(event.pointerId);
-              setDrag({ from: index, to: index });
-            }}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape' && drag) {
-                event.preventDefault();
-                setDrag(undefined);
-              }
-              if (drag || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
+          onPointerDownCapture={(event) => {
+            suppressClick.current = false;
+            if (!event.isPrimary || event.button !== 0 || !(event.target instanceof Element))
+              return;
+            const pill = event.target.closest('[data-field-pill]');
+            if (!pill) return;
+            // Keep the select closed on mouse-down. A short press still delivers its native click.
+            event.preventDefault();
+            event.stopPropagation();
+            const target = event.target.closest('button') ?? pill;
+            const button = pill.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]');
+            target.setPointerCapture(event.pointerId);
+            (target instanceof HTMLButtonElement ? target : button)?.focus({ preventScroll: true });
+            press.current = {
+              id: event.pointerId,
+              x: event.clientX,
+              y: event.clientY,
+              from: index,
+            };
+          }}
+          onKeyDownCapture={(event) => {
+            if (event.key === 'Escape' && press.current) {
               event.preventDefault();
-              const to = index + (event.key === 'ArrowUp' ? -1 : 1);
-              move(index, to);
-              handles.current[to]?.focus();
-            }}
-          >
-            <GripVerticalIcon className="size-3.5" />
-          </button>
+              suppressClick.current = true;
+              press.current = null;
+              setDrag(undefined);
+              return;
+            }
+            if (
+              press.current ||
+              !event.altKey ||
+              (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')
+            )
+              return;
+            if (!(event.target instanceof Element) || !event.target.closest('[data-field-pill]'))
+              return;
+            event.preventDefault();
+            event.stopPropagation();
+            const to = index + (event.key === 'ArrowUp' ? -1 : 1);
+            move(index, to);
+            requestAnimationFrame(() =>
+              listRef.current?.children[to]
+                ?.querySelector<HTMLButtonElement>(
+                  '[data-field-pill] button[aria-haspopup="dialog"]',
+                )
+                ?.focus(),
+            );
+          }}
+        >
           {row}
         </div>
       ))}
