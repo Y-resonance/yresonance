@@ -503,6 +503,7 @@ function DimensionSettings({
       <Field>
         <FieldLabel>{axisLabel('dimension', definition.type, true)}</FieldLabel>
         <FieldList
+          key={definition.dimensions.length}
           label="dimension"
           onReorder={(order) => {
             setOpenIndex(undefined);

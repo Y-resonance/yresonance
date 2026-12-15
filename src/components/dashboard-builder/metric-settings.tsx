@@ -167,7 +167,7 @@ export function MetricSettings({
     <>
       <Field>
         <FieldLabel>{axisLabel('metric', definition.type, metrics.length > 1)}</FieldLabel>
-        <FieldList label="metric" onReorder={reorderMetrics}>
+        <FieldList key={metrics.length} label="metric" onReorder={reorderMetrics}>
           {metrics.map((metric, index) => {
             const value =
               metric.source.kind === 'field'

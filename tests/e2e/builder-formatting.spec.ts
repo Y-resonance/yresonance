@@ -296,3 +296,24 @@ test('reordering fields keeps the saved sort on the same metric', async ({ page 
     settings.getByRole('button', { name: /^(Impressions|Media cost)$/ }).first(),
   ).toHaveText('Impressions');
 });
+
+test('removing a dimension during a drag cancels the move', async ({ page }) => {
+  const state = await mockYresonanceApi(page, { role: 'editor' });
+  const widget = state.dashboard.pages[0].widgets.find((item) => item.id === 'w_campaigns');
+  if (widget?.definition.type !== 'table') throw new Error('The demo table is missing.');
+  widget.definition.dimensions.unshift({ fieldId: 'f_date' });
+  widget.definition.dimensions.push({ fieldId: 'f_platform' });
+  await page.goto('/dashboards/dash_demo');
+  await page.getByRole('button', { name: 'Edit Campaigns' }).click();
+  const settings = page.getByRole('complementary');
+  const first = settings.getByRole('button', { name: 'Reorder dimension 1' });
+  await settings.getByRole('button', { name: 'Reorder dimension 2' }).hover();
+  await page.mouse.down();
+  await settings.getByRole('button', { name: 'Remove dimension 1' }).press('Enter');
+  await expect(settings.getByRole('button', { name: 'Reorder dimension 3' })).toHaveCount(0);
+  await first.hover();
+  await page.mouse.up();
+  await expect(settings.getByRole('button', { name: /^(Campaign|Platform)$/ }).first()).toHaveText(
+    'Campaign',
+  );
+});
