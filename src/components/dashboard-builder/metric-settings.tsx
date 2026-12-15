@@ -96,22 +96,27 @@ export function MetricSettings({
         : metricFor(ref.libraryMetricId);
     return { ...metric, dataType: automatic.dataType, overrideDataType: false };
   }
+  function alignComboAxes(previous: ComboMetric[], current: ComboMetric[]) {
+    // With two units each needs its own axis. Anchor an unchanged metric so a source
+    // change moves the affected series. Three or more units still fail validation.
+    if (new Set(current.map((metric) => metric.dataType)).size !== 2) return current;
+    const anchor =
+      current.find((metric, i) => metric.dataType === previous[i]?.dataType) ?? current[0]!;
+    const other = anchor.axis === 'left' ? 'right' : 'left';
+    return current.map((metric): ComboMetric => ({
+      ...metric,
+      axis: metric.dataType === anchor.dataType ? anchor.axis : other,
+    }));
+  }
   function update(index: number, nextMetric: WidgetMetric) {
     if ('metric' in definition) return commit({ ...definition, metric: nextMetric });
     if (definition.type === 'combo') {
-      const current = definition.metrics.map(currentFormat);
+      const edited = definition.metrics.map((item, i) =>
+        i === index ? { ...nextMetric, mark: item.mark, axis: item.axis } : item,
+      );
       return commit({
         ...definition,
-        metrics: current.map((item, itemIndex) => {
-          if (itemIndex !== index) return item;
-          const others = current.filter((_, otherIndex) => otherIndex !== index);
-          // A new field can change the unit, so the metric moves to an axis that still fits it.
-          return {
-            mark: item.mark,
-            ...nextMetric,
-            axis: comboAxisFor(others, nextMetric.dataType, item.axis),
-          };
-        }),
+        metrics: alignComboAxes(definition.metrics, edited.map(currentFormat)),
       });
     }
     if ('metrics' in definition)
@@ -130,10 +135,10 @@ export function MetricSettings({
       return commit(
         {
           ...definition,
-          metrics: [
+          metrics: alignComboAxes(definition.metrics, [
             ...current,
             { ...next, mark: 'line', axis: comboAxisFor(current, next.dataType) },
-          ],
+          ]),
         },
         libraryMetric,
       );

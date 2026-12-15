@@ -152,6 +152,7 @@ test('native metric validation errors prevent saving and recover after editing',
   await settings.getByRole('button', { name: 'Media cost', exact: true }).click();
   await page.getByRole('option', { name: 'Add custom metric' }).click();
   await page.getByLabel('Formula language').selectOption('native');
+  await page.getByLabel('Format', { exact: true }).selectOption('percent');
   const formula = page.locator('.cm-content');
   await formula.fill('unknown_function(sum({{media_cost}}))');
   await expect(page.getByText('Unknown SQL function.')).toBeVisible();
@@ -165,8 +166,13 @@ test('native metric validation errors prevent saving and recover after editing',
   await page.getByRole('button', { name: 'Add metric', exact: true }).click();
   await expect
     .poll(() => state.source.libraryMetrics.at(-1))
-    .toMatchObject({ expression: 'sum({{media_cost}})', formulaDialect: 'duckdb' });
+    .toMatchObject({
+      expression: 'sum({{media_cost}})',
+      formulaDialect: 'duckdb',
+      semanticType: 'ratio',
+    });
   await settings.getByRole('button', { name: 'Edit formula for metric 2' }).click();
   await expect(page.getByLabel('Formula language')).toHaveValue('native');
+  await expect(page.getByLabel('Format', { exact: true })).toHaveValue('percent');
   await expect(formula).toHaveText('sum({{media_cost}})');
 });

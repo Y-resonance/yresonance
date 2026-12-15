@@ -288,3 +288,43 @@ test('restoring Auto joins the combo axis whose source now shows percentages', a
   await settings.getByLabel('Format for metric 3').selectOption('auto');
   await expect(settings.getByLabel('Axis for metric 3')).toHaveValue('left');
 });
+
+for (const action of ['rename', 'add']) {
+  test(`combo axes follow an inherited format change on ${action}`, async ({ page }) => {
+    const state = await mockYresonanceApi(page, { role: 'editor' });
+    const widget = state.dashboard.pages[0].widgets.find((item) => item.id === 'w_campaigns')!;
+    const rate = { kind: 'field', fieldId: 'calc_vtr', aggregation: 'average' } as const;
+    widget.definition = {
+      type: 'combo',
+      title: 'Rates',
+      dataSourceId,
+      dateRangeFieldId: 'f_date',
+      dimension: { fieldId: 'f_campaign' },
+      metrics: [
+        { source: rate, dataType: 'number', mark: 'line', axis: 'right' },
+        {
+          source: { kind: 'field', fieldId: 'f_impressions', aggregation: 'sum' },
+          dataType: 'number',
+          mark: 'bar',
+          axis: 'right',
+        },
+        { source: rate, dataType: 'percent', mark: 'line', axis: 'left' },
+      ],
+    };
+    await page.goto('/dashboards/dash_demo');
+    await page.getByRole('button', { name: 'Edit Rates' }).click();
+    const settings = page.getByRole('complementary');
+    if (action === 'rename') {
+      await settings.getByRole('button', { name: 'Customize metric 1' }).click();
+      const name = settings.getByLabel('Name for metric 1');
+      await name.fill('Rate');
+      await name.press('Enter');
+    } else {
+      await settings.getByRole('button', { name: 'Add metric' }).click();
+      await page.getByRole('option', { name: 'Impressions' }).click();
+      await expect(settings.getByLabel('Axis for metric 4')).toHaveValue('right');
+    }
+    await expect(settings.getByLabel('Axis for metric 1')).toHaveValue('left');
+    await expect(settings.getByLabel('Axis for metric 2')).toHaveValue('right');
+  });
+}
