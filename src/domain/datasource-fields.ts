@@ -67,6 +67,13 @@ export interface DatasourceFieldRow {
   cardinality?: number | null;
 }
 
+export const percentOptionLabel = 'Percent (0.125 → 12.5%)';
+
+export function semanticTypeLabel(type: SemanticType, context?: 'option') {
+  if (type !== 'ratio') return type;
+  return context === 'option' ? percentOptionLabel : 'Percent';
+}
+
 export const datasourceFieldOriginLabels: Record<DatasourceFieldOrigin, string> = {
   raw: 'Raw',
   calculated: 'Calculated',

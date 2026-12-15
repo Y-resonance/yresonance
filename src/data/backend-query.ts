@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { semanticTypeLabel } from '#/domain/datasource-fields';
 import type { SemanticType } from '#/domain/schema';
 import { formulaTypeForSemanticType } from '#/query/formula';
 import type { SqlDialect } from '#/query/dialect';
@@ -158,7 +159,9 @@ export function assertExpressionResultType(backendType: unknown, semanticType: S
           : 'unsupported';
   const expected = formulaTypeForSemanticType(semanticType);
   if (actual !== expected)
-    throw new Error(`Formula returns ${parsed.data}, but ${semanticType} requires ${expected}.`);
+    throw new Error(
+      `Formula returns ${parsed.data}, but ${semanticTypeLabel(semanticType)} requires ${expected}.`,
+    );
 }
 
 export function assertWidgetResultTypes(columns: z.infer<typeof expressionColumnsSchema>) {

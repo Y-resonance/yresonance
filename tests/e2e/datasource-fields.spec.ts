@@ -26,6 +26,9 @@ test('a phone browses datasources and edits a field without scrolling sideways',
   await page.getByLabel('Search fields').fill('media cost');
   await expect(fieldCard('Campaign')).toBeHidden();
   await expect(fieldCard('Media cost')).toBeVisible();
+  await page.getByLabel('Search fields').fill('percent');
+  await expect(fieldCard('VTR')).toContainText('Percent');
+  await expect(fieldCard('Media cost')).toBeHidden();
   await page.getByLabel('Search fields').fill('');
 
   // Sorting stays reachable without column headers to click.

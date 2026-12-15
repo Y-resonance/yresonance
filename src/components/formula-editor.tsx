@@ -17,7 +17,11 @@ import {
 import { useMemo, useState, useSyncExternalStore, type RefObject } from 'react';
 import { Input } from '#/components/ui/input';
 import { Tooltip, TooltipContent, TooltipTrigger } from '#/components/ui/tooltip';
-import type { DatasourceDescription, DatasourceFieldRow } from '#/domain/datasource-fields';
+import {
+  semanticTypeLabel,
+  type DatasourceDescription,
+  type DatasourceFieldRow,
+} from '#/domain/datasource-fields';
 import { validateAggregateFormula } from '#/query/compiler';
 import {
   aggregateFormulaFunctions,
@@ -120,7 +124,7 @@ export function FormulaFieldList({
                 </span>
               </TooltipTrigger>
               <TooltipContent side="right" className="max-w-72">
-                <p>{item.semanticType}</p>
+                <p>{semanticTypeLabel(item.semanticType)}</p>
                 {item.sampleValues?.length ? (
                   <p className="mt-1 text-xs">
                     Samples: {item.sampleValues.slice(0, 4).map(displayValue).join(', ')}
@@ -344,7 +348,7 @@ function completionSource(
     ...formulaEditorFields(datasource, excludedFieldId).map((field) => ({
       label: field.canonicalName,
       displayLabel: field.label,
-      detail: field.semanticType,
+      detail: semanticTypeLabel(field.semanticType),
       type: 'variable' as const,
       boost: 100,
       apply: formulaDialect ? `{{${field.canonicalName}}}` : formulaIdentifier(field.canonicalName),

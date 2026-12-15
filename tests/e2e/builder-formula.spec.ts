@@ -23,6 +23,9 @@ test('a calculated field reads as fx and opens the formula editor from the inspe
   await settings.getByRole('button', { name: 'Edit formula for metric 1' }).click();
   await expect(page.getByRole('heading', { name: 'Edit VTR' })).toBeVisible();
   await expect(page.locator('.cm-content')).toContainText('impressions / 100');
+  await expect(page.getByLabel('Type', { exact: true }).locator('option:checked')).toHaveText(
+    'Percent (0.125 → 12.5%)',
+  );
 
   const saved = page.waitForRequest(
     (request) => request.postDataJSON()?.action === 'upsertCalculatedField',

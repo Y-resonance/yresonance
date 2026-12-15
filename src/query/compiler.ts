@@ -6,6 +6,7 @@ import type {
   SemanticType,
   WidgetDefinition,
 } from '#/domain/schema';
+import { semanticTypeLabel } from '#/domain/datasource-fields';
 import { expressionMetricName } from '#/domain/query-result';
 import { resolveDateRange } from '#/domain/dates';
 import { filterConditionValues, isIncompleteFilterCondition } from '#/domain/widget-editing';
@@ -348,9 +349,9 @@ export function validateAggregateFormula(
     dialect: context.dialect,
   });
   const expected = semanticType ? formulaTypeForSemanticType(semanticType) : undefined;
-  if (expected && compiled.type !== expected && compiled.type !== 'null')
+  if (semanticType && compiled.type !== expected && compiled.type !== 'null')
     throw new Error(
-      `Formula returns ${compiled.type}, but ${semanticType} metrics require ${expected}.`,
+      `Formula returns ${compiled.type}, but ${semanticTypeLabel(semanticType)} metrics require ${expected}.`,
     );
   return compiled;
 }
@@ -369,9 +370,9 @@ export function validateRowFormula(
     dialect: context.dialect,
   });
   const expected = semanticType ? formulaTypeForSemanticType(semanticType) : undefined;
-  if (expected && compiled.type !== expected && compiled.type !== 'null')
+  if (semanticType && compiled.type !== expected && compiled.type !== 'null')
     throw new Error(
-      `Formula returns ${compiled.type}, but ${semanticType} fields require ${expected}.`,
+      `Formula returns ${compiled.type}, but ${semanticTypeLabel(semanticType)} fields require ${expected}.`,
     );
   return compiled;
 }

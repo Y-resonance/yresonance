@@ -1,4 +1,5 @@
 import { NativeSelect, NativeSelectOption } from '#/components/ui/native-select';
+import { percentOptionLabel } from '#/domain/datasource-fields';
 import type { WidgetMetric } from '#/domain/schema';
 
 type Format = WidgetMetric['dataType'];
@@ -36,7 +37,7 @@ export function MetricFormatSelect({
         <NativeSelectOption value="auto">Auto ({labels[automatic]})</NativeSelectOption>
       )}
       <NativeSelectOption value="number">Number</NativeSelectOption>
-      <NativeSelectOption value="percent">Percent (0.125 → 12.5%)</NativeSelectOption>
+      <NativeSelectOption value="percent">{percentOptionLabel}</NativeSelectOption>
       <NativeSelectOption value="currency">Currency</NativeSelectOption>
       <NativeSelectOption value="duration">Duration (seconds)</NativeSelectOption>
     </NativeSelect>
