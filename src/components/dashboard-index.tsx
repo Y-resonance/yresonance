@@ -1,8 +1,14 @@
+import { createColumnHelper, sortFn_alphanumeric, useTable } from '@tanstack/react-table';
 import { Link } from '@tanstack/react-router';
 import { PlusIcon, StarIcon } from 'lucide-react';
 import { useCallback, useRef, useState, type FormEvent } from 'react';
 import * as apiClient from '#/api/client';
 import { useApi, useApiQuery } from '#/api/query';
+import {
+  DataTableHeader,
+  dataTableFeatures,
+  type DataTableFeatures,
+} from '#/components/data-table';
 import { DashboardOverviewActions } from '#/components/dashboard-overview-actions';
 import { DashboardCollaborators } from '#/components/dashboard-collaborators';
 import type { DashboardCollaborator } from '#/domain/sharing';
@@ -27,14 +33,7 @@ import { Field, FieldGroup, FieldLabel } from '#/components/ui/field';
 import { Input } from '#/components/ui/input';
 import { Tooltip, TooltipContent, TooltipTrigger } from '#/components/ui/tooltip';
 import { usePageTitle } from '#/lib/page-title';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '#/components/ui/table';
+import { Table, TableBody, TableCell, TableRow } from '#/components/ui/table';
 import { useWebMcpTools } from '#/webmcp/use-webmcp-tools';
 
 interface Bootstrap {
@@ -52,6 +51,18 @@ interface Bootstrap {
   dataSources: Array<{ id: string; name: string }>;
 }
 
+type Dashboard = Bootstrap['dashboards'][number];
+const helper = createColumnHelper<DataTableFeatures, Dashboard>();
+const columns = helper.columns([
+  helper.accessor('name', { header: 'Name', sortFn: sortFn_alphanumeric }),
+  helper.accessor((dashboard) => Date.parse(dashboard.updatedAt), {
+    id: 'updatedAt',
+    header: 'Last edited',
+    sortDescFirst: true,
+  }),
+  helper.display({ id: 'actions', header: () => <span className="sr-only">Actions</span> }),
+]);
+
 export default function DashboardIndex() {
   const callApi = useApi();
   const {
@@ -66,6 +77,16 @@ export default function DashboardIndex() {
   const [createOpen, setCreateOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState('');
+  const table = useTable({
+    features: dataTableFeatures,
+    columns,
+    data: data?.dashboards ?? [],
+  });
+  // Keep stars first without reversing them when the selected column changes direction.
+  const dashboards = table
+    .getRowModel()
+    .rows.map((row) => row.original)
+    .sort((a, b) => Number(b.favorite) - Number(a.favorite));
   usePageTitle('Dashboards');
   const refresh = useCallback(async () => {
     await refetch();
@@ -184,17 +205,9 @@ export default function DashboardIndex() {
           {data.dashboards.length ? (
             <div className="overflow-x-auto">
               <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Last edited</TableHead>
-                    <TableHead>
-                      <span className="sr-only">Actions</span>
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
+                <DataTableHeader table={table} />
                 <TableBody>
-                  {data.dashboards.map((dashboard) => (
+                  {dashboards.map((dashboard) => (
                     <TableRow key={dashboard.id}>
                       <TableCell>
                         <div className="flex items-center gap-1">
