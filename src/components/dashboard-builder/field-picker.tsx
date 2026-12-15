@@ -29,7 +29,6 @@ import {
   CommandEmpty,
   CommandGroup,
   CommandItem,
-  CommandSeparator,
 } from '#/components/ui/command';
 
 const aggregationLabels: Record<Aggregation, string> = {
@@ -191,7 +190,7 @@ export function FieldPicker({
               className={cn(
                 'w-full font-normal',
                 appearance === 'default' && 'justify-between',
-                appearance === 'assignment' && 'h-8 justify-start overflow-hidden rounded-full p-0',
+                appearance === 'assignment' && 'h-7 justify-start overflow-hidden rounded-full p-0',
                 appearance === 'assignment' &&
                   tone === 'dimension' &&
                   'border border-dimension/40 bg-dimension/10 hover:bg-dimension/15',
@@ -203,7 +202,7 @@ export function FieldPicker({
                 appearance === 'embedded' &&
                   (tone === 'dimension' ? 'hover:bg-dimension/10' : 'hover:bg-metric/10'),
                 appearance === 'add' &&
-                  'h-8 justify-start rounded-full border-dashed text-muted-foreground',
+                  'h-7 justify-start rounded-full border-dashed text-muted-foreground',
               )}
             />
           }
@@ -246,10 +245,14 @@ export function FieldPicker({
             </>
           )}
         </PopoverTrigger>
-        <PopoverContent className="w-(--anchor-width) p-0" align="start" anchor={anchor}>
+        <PopoverContent
+          className="max-h-(--available-height) w-(--anchor-width) gap-0 p-0 data-[side=bottom]:flex-col-reverse"
+          align="start"
+          anchor={anchor}
+        >
           <Command label={label}>
             <CommandInput placeholder={`Search ${label.toLocaleLowerCase()}...`} />
-            <CommandList>
+            <CommandList className={onCreate ? 'metric-scroll-shadows' : undefined}>
               <CommandEmpty>No matching field.</CommandEmpty>
               {groups.map((group) => (
                 <CommandGroup key={group || 'fields'} heading={group || undefined}>
@@ -260,7 +263,7 @@ export function FieldPicker({
                         key={field.id || 'empty'}
                         value={`${field.label} ${field.id}`}
                         className={cn(
-                          tone && 'my-1 rounded-full border',
+                          tone && 'my-1 h-7 rounded-full border py-0',
                           tone === 'dimension' &&
                             'border-dimension/30 bg-dimension/10 data-selected:bg-dimension/20',
                           tone === 'metric' &&
@@ -282,25 +285,23 @@ export function FieldPicker({
                     ))}
                 </CommandGroup>
               ))}
-              {onCreate ? (
-                <>
-                  <CommandSeparator />
-                  <CommandGroup>
-                    <CommandItem
-                      value={onCreate.label}
-                      onSelect={() => {
-                        setOpen(false);
-                        onCreate.action();
-                      }}
-                    >
-                      <PlusIcon />
-                      {onCreate.label}
-                    </CommandItem>
-                  </CommandGroup>
-                </>
-              ) : null}
             </CommandList>
           </Command>
+          {onCreate ? (
+            <Button
+              variant="ghost"
+              className="h-9 justify-start text-primary"
+              onClick={() => {
+                setOpen(false);
+                onCreate.action();
+              }}
+            >
+              <span aria-hidden="true" data-icon="inline-start" className="w-4 font-semibold">
+                ƒx
+              </span>
+              {onCreate.label}
+            </Button>
+          ) : null}
         </PopoverContent>
       </Popover>
     </Field>

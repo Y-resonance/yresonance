@@ -250,6 +250,20 @@ html:has([data-app-header]) {
 }
 
 @layer utilities {
+  .metric-scroll-shadows {
+    --edge-shadow: rgb(0 0 0 / 8%);
+    @variant dark {
+      --edge-shadow: rgb(0 0 0 / 32%);
+    }
+
+    /* The solid layers scroll with the results and cover each shadow at its limit. */
+    background:
+      linear-gradient(var(--popover) 0 0) top / 100% 8px no-repeat local,
+      linear-gradient(var(--popover) 0 0) bottom / 100% 8px no-repeat local,
+      linear-gradient(to bottom, var(--edge-shadow), transparent) top / 100% 8px no-repeat,
+      linear-gradient(to top, var(--edge-shadow), transparent) bottom / 100% 8px no-repeat;
+  }
+
   @keyframes reveal-on-scroll {
     from {
       opacity: 0;
