@@ -66,6 +66,7 @@ export function FieldRow({
     <div className="flex flex-col gap-1.5">
       <div ref={row} className="flex items-center gap-0.5">
         <div
+          data-field-pill
           className={cn(
             'flex h-8 min-w-0 flex-1 overflow-hidden rounded-full border',
             pillTones[tone],

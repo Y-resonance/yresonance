@@ -247,3 +247,81 @@ test('a narrow fit table shares half its width between its name columns', async 
   for (const cell of cells) expect(cell).toEqual({ value: expect.any(Number), inside: true });
   expect(Math.min(...cells.map((cell) => cell.value))).toBeGreaterThan(0);
 });
+
+test('reordering fields keeps the saved sort on the same metric', async ({ page }) => {
+  const state = await mockYresonanceApi(page, { role: 'editor' });
+  const saved = () => {
+    const widget = state.dashboard.pages[0].widgets.find((item) => item.id === 'w_campaigns');
+    if (widget?.definition.type !== 'table') throw new Error('The demo table is missing.');
+    return widget.definition;
+  };
+  const table = saved();
+  table.dimensions.push({ fieldId: 'f_platform' });
+  table.metrics.push({
+    source: { kind: 'field', fieldId: 'f_impressions', aggregation: 'sum' },
+    dataType: 'number',
+  });
+  table.sort = [{ target: { kind: 'metric', index: 0 }, direction: 'desc' }];
+  table.metrics[0]!.colorScale = { style: 'heatmap', color: 'positive' };
+
+  await page.goto('/dashboards/dash_demo');
+  await expect(page.getByRole('status', { name: 'Changes saved' })).toBeVisible();
+  await page.getByRole('button', { name: 'Edit Campaigns' }).click();
+  const settings = page.getByRole('complementary');
+  const field = (name: string) => settings.getByRole('button', { name, exact: true });
+  const sum = settings.getByRole('combobox', { name: 'Aggregation for metric 2' });
+  await sum.click();
+  await expect(page.getByRole('option', { name: 'SUM', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await field('Impressions').click();
+  await expect(page.getByRole('option', { name: '123 Impressions' })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // Release on the insertion line just above the first row.
+  await sum.hover();
+  const target = (await field('Media cost').boundingBox())!;
+  await page.mouse.down();
+  await page.mouse.move(target.x + 8, target.y - 3);
+  await page.mouse.up();
+  await expect.poll(saved).toMatchObject({
+    metrics: [table.metrics[1], table.metrics[0]],
+    sort: [{ target: { kind: 'metric', index: 1 }, direction: 'desc' }],
+  });
+  await field('Campaign').dragTo(field('Platform'));
+  await expect
+    .poll(saved)
+    .toMatchObject({ dimensions: [{ fieldId: 'f_platform' }, { fieldId: 'f_campaign' }] });
+
+  // Dropping outside the metric list cancels the gesture.
+  await field('Media cost').dragTo(field('Platform'));
+  await field('Campaign').press('Alt+ArrowUp');
+  await expect
+    .poll(saved)
+    .toMatchObject({ dimensions: table.dimensions, metrics: [table.metrics[1], table.metrics[0]] });
+  await page.reload();
+  await page.getByRole('button', { name: 'Edit Campaigns' }).click();
+  await expect(
+    settings.getByRole('button', { name: /^(Impressions|Media cost)$/ }).first(),
+  ).toHaveText('Impressions');
+});
+
+test('removing a dimension during a drag cancels the move', async ({ page }) => {
+  const state = await mockYresonanceApi(page, { role: 'editor' });
+  const widget = state.dashboard.pages[0].widgets.find((item) => item.id === 'w_campaigns');
+  if (widget?.definition.type !== 'table') throw new Error('The demo table is missing.');
+  widget.definition.dimensions.unshift({ fieldId: 'f_date' });
+  widget.definition.dimensions.push({ fieldId: 'f_platform' });
+  await page.goto('/dashboards/dash_demo');
+  await page.getByRole('button', { name: 'Edit Campaigns' }).click();
+  const settings = page.getByRole('complementary');
+  const first = settings.getByRole('button', { name: 'Campaign', exact: true });
+  await first.hover();
+  await page.mouse.down();
+  await settings.getByRole('button', { name: 'Remove dimension 1' }).press('Enter');
+  await expect(settings.getByRole('button', { name: 'Remove dimension 3' })).toHaveCount(0);
+  await first.hover();
+  await page.mouse.up();
+  await expect(settings.getByRole('button', { name: /^(Campaign|Platform)$/ }).first()).toHaveText(
+    'Campaign',
+  );
+});
