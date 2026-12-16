@@ -43,6 +43,7 @@ interface Snapshot {
   result?: WidgetQueryResult;
 }
 export interface Report {
+  source: 'gui' | 'webmcp';
   dashboard: DashboardDocument;
   shareToken?: string;
   controls: ControlState;
@@ -104,7 +105,7 @@ export function DashboardSession({
   const running = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useLayoutEffect(() => () => clearTimeout(timer.current), []);
-  async function run({ widgetId, format }: Action) {
+  async function run({ widgetId, format }: Action, source: Report['source'] = 'gui') {
     if (!dashboard || running.current || disabled)
       throw new Error('Wait for the dashboard to finish loading or saving.');
     const widget =
@@ -125,6 +126,7 @@ export function DashboardSession({
     let outcome = 'failed';
     try {
       const report = {
+        source,
         dashboard,
         shareToken,
         sorts,
@@ -165,6 +167,7 @@ export function DashboardSession({
       running.current = false;
       timer.current = setTimeout(() => setStatus(undefined), 7000);
       browserAnalytics()?.capture('dashboard_export', {
+        source,
         action: clipboard ? 'copy' : 'download',
         format,
         scope: widget ? 'widget' : 'dashboard',
@@ -190,7 +193,7 @@ export function DashboardSession({
             'Download all published pages as pdf, or supply widgetId to download pdf, csv or xlsx or copy png or tsv to the clipboard. Text and images support pdf and png only. Uses current view and browser permissions. Returns the action status.',
           annotations: { readOnlyHint: false },
           inputSchema: z.toJSONSchema(input),
-          execute: async (args) => ({ message: await latest.current(input.parse(args)) }),
+          execute: async (args) => ({ message: await latest.current(input.parse(args), 'webmcp') }),
         },
         { signal: controller.signal },
       )
@@ -309,18 +312,25 @@ export async function readWidget(report: Report, widget: DashboardWidget, page?:
           : undefined,
       drillPath: snapshot?.drillPath,
     },
-    { signal: AbortSignal.timeout(45000) },
+    { source: report.source, signal: AbortSignal.timeout(45000) },
   );
 }
 
 async function makeFile(report: Report, format: Action['format'], widget?: DashboardWidget) {
+  await verifyAccess(report, widget);
+  const blob = await renderFile(report, format, widget);
+  // Recheck long-running exports in case a link or definition changed between pages.
+  if (format !== 'tsv') await verifyAccess(report, widget);
+  return blob;
+}
+
+async function verifyAccess(report: Report, widget?: DashboardWidget) {
   const { dashboard, shareToken } = report;
-  // Revalidate even a clipboard snapshot. A revoked link cannot start another export.
   const current = await callApi<{ dashboard: DashboardDocument }>(
     shareToken
       ? { action: 'getSharedDashboard', shareToken }
       : { action: 'getDashboard', dashboardId: dashboard.id, includeSharing: false },
-    { signal: AbortSignal.timeout(45000) },
+    { source: report.source, signal: AbortSignal.timeout(45000) },
   );
   if (
     current.dashboard.id !== dashboard.id ||
@@ -328,6 +338,9 @@ async function makeFile(report: Report, format: Action['format'], widget?: Dashb
     (widget && !dashboardWidgets(current.dashboard).some((w) => w.id === widget.id))
   )
     throw new Error('Dashboard changed. Reload and try again.');
+}
+
+async function renderFile(report: Report, format: Action['format'], widget?: DashboardWidget) {
   if (format === 'pdf' || format === 'png') {
     const { visual } = await import('./visual');
     return visual(report, format, widget);

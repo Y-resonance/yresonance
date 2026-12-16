@@ -55,6 +55,7 @@ export function queryResultColumns(
       label: dimension.userDefinedName ?? field.label,
       kind: 'dimension' as const,
       dataType: field.semanticType,
+      ...(field.semanticType === 'currency' && field.currency ? { currency: field.currency } : {}),
     };
   });
   const metrics = widgetMetrics(definition).map((metric, index) => ({
@@ -162,7 +163,10 @@ function libraryMetricById(libraryMetricId: string, metadata: QueryResultMetadat
 }
 
 export function numericMetricValue(value: unknown, column: QueryResultColumn) {
-  if (column.kind !== 'metric') return undefined;
+  return column.kind === 'metric' ? numericValue(value) : undefined;
+}
+
+export function numericValue(value: unknown) {
   if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
   if (typeof value !== 'string' || !value.trim()) return undefined;
   const number = Number(value);

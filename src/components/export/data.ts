@@ -1,5 +1,5 @@
 import type { Cell } from 'write-excel-file/browser';
-import { numericMetricValue, type QueryResultColumn } from '#/domain/query-result';
+import { numericValue, type QueryResultColumn } from '#/domain/query-result';
 import type { WidgetDefinition } from '#/domain/schema';
 import { pivotTableRows, type ScaleBounds } from '#/domain/widget-results';
 import { stableStringify } from '#/domain/hash';
@@ -78,7 +78,9 @@ export function sheet(definition: WidgetDefinition, result: WidgetQueryResult) {
       if (grouping && row.dimension_1 != null && c === dimensions.at(-1)) return 'Total';
       const value = row[c.key];
       if (value == null) return null;
-      return numericMetricValue(value, c) ?? String(value);
+      if (c.dataType === 'text' || c.dataType === 'id' || c.dataType === 'date')
+        return String(value);
+      return numericValue(value) ?? String(value);
     });
   }
   const data = rows.map((row) => cells(row, 'Current'));
@@ -112,16 +114,19 @@ export function delimited({ columns, data }: Sheet, separator: ',' | '\t') {
     .join('\r\n');
 }
 
-function excelCell(value: string | number | null, column: QueryResultColumn): Cell {
+export function excelCell(value: string | number | null, column: QueryResultColumn): Cell {
   if (typeof value === 'string') {
     if (value.length > 32767) throw new Error(sizeError);
     if (column.dataType === 'date') {
       // Excel serial dates have no timezone. Keep the bucket's wall clock, as in the chart.
-      const parts = /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}(?::\d{2})?))?/u.exec(value);
+      const parts =
+        /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)(?:Z|[+-]\d{2}:?\d{2})?)?$/u.exec(
+          value,
+        );
       if (parts) {
         const date = new Date(parts[1] + 'T' + (parts[2] ?? '00:00') + 'Z');
         const time = parts[2] && !/^00:00(:00)?$/.test(parts[2]);
-        if (Number.isFinite(date.getTime()))
+        if (Number.isFinite(date.getTime()) && date.toISOString().startsWith(parts[1]!))
           return { value: date, type: Date, format: time ? 'yyyy-mm-dd hh:mm:ss' : 'yyyy-mm-dd' };
       }
     }
@@ -133,7 +138,11 @@ function excelCell(value: string | number | null, column: QueryResultColumn): Ce
   const decimals = radix ? '.' + digit.repeat(radix) : '';
   if (dataType === 'duration') return { value: value / 86400, format: '[h]:mm:ss' };
   const prefix = dataType === 'currency' ? (currency === 'EUR' ? '€' : '$') : '';
-  return { value, format: prefix + '#,##0' + decimals + (dataType === 'percent' ? '%' : '') };
+  return {
+    value,
+    format:
+      prefix + '#,##0' + decimals + (dataType === 'percent' || dataType === 'ratio' ? '%' : ''),
+  };
 }
 
 export async function excel({ columns, data }: Sheet) {

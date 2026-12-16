@@ -25,6 +25,7 @@ test('shared exports keep the visible table page and read every authorized file 
     { ...first, id: 'draft', hidden: true, widgets: [{ ...table, id: 'private' }] },
   );
   const requests: number[] = [];
+  let changeDuringExport = false;
   await page.route('**/api/yresonance', async (route) => {
     const req = route.request().postDataJSON();
     if (req.action !== 'queryWidget') return route.fallback();
@@ -32,6 +33,8 @@ test('shared exports keep the visible table page and read every authorized file 
     expect(req.widgetId).not.toBe('private');
     if (req.widgetId !== table.id) return route.fallback();
     requests.push(req.page);
+    if (changeDuringExport && req.page === 1)
+      state.dashboard.updatedAt = '2026-09-10T00:00:00.000Z';
     const start = req.page * 50;
     await route.fulfill({
       json: {
@@ -84,4 +87,10 @@ test('shared exports keep the visible table page and read every authorized file 
   expect(pdf.getPageCount()).toBe(2);
   expect(pdf.getPage(0).getWidth()).toBeCloseTo(841.89);
   await expect(page.getByText('Row 51', { exact: true })).toBeVisible();
+
+  changeDuringExport = true;
+  await open();
+  await item('Export').click();
+  await item('CSV').click();
+  await expect(page.getByText('Dashboard changed. Reload and try again.')).toBeVisible();
 });

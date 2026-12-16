@@ -134,6 +134,19 @@ export async function visual(report: Report, format: 'png' | 'pdf', single?: Das
         const { x, y, width: span, height } = widget.layout;
         const table = d.type === 'table';
         const useViewport = source && (single || table);
+        const card = (
+          <Widget
+            widget={widget}
+            dashboardId={dashboard.id}
+            theme={dashboard.theme}
+            timezone={dashboard.timezone}
+            shareToken={shareToken}
+            controlState={controls}
+            setControlState={() => {}}
+            snapshot={result}
+          />
+        );
+        const scaledTable = !single && table && source;
         cards.push(
           <div
             key={widget.id}
@@ -142,22 +155,25 @@ export async function visual(report: Report, format: 'png' | 'pdf', single?: Das
               gridColumn: single ? '1 / -1' : x + 1 + ' / span ' + span,
               gridRow: single ? '1' : y + 1 + ' / span ' + height,
               contain: hasAutoHeight(widget) && !useViewport ? 'none' : 'size',
-              width: useViewport ? source.offsetWidth : undefined,
-              height: useViewport ? source.offsetHeight : undefined,
-              maxWidth: '100%',
-              alignSelf: table && source ? 'start' : undefined,
+              width: scaledTable ? '100%' : useViewport ? source.offsetWidth : undefined,
+              height: single && source ? source.offsetHeight : undefined,
+              aspectRatio: scaledTable
+                ? source.offsetWidth + ' / ' + source.offsetHeight
+                : undefined,
+              alignSelf: scaledTable ? 'start' : undefined,
             }}
           >
-            <Widget
-              widget={widget}
-              dashboardId={dashboard.id}
-              theme={dashboard.theme}
-              timezone={dashboard.timezone}
-              shareToken={shareToken}
-              controlState={controls}
-              setControlState={() => {}}
-              snapshot={result}
-            />
+            {scaledTable ? (
+              <div
+                data-export-viewport=""
+                className="[&>[data-slot=card]]:h-full"
+                style={{ width: source.offsetWidth, height: source.offsetHeight }}
+              >
+                {card}
+              </div>
+            ) : (
+              card
+            )}
           </div>,
         );
       }
@@ -201,7 +217,8 @@ export async function visual(report: Report, format: 'png' | 'pdf', single?: Das
       if (format === 'png') header.hidden = true;
       await ready(host);
       const items = Array.from(grid.children, (element, i) => {
-        const node = element as HTMLElement;
+        const slot = element as HTMLElement;
+        const node = slot.querySelector<HTMLElement>('[data-export-viewport]') ?? slot;
         const source = visible.get(widgets[i]!.id);
         for (const scroll of node.querySelectorAll<HTMLElement>(
           '[data-slot=card-content],[data-slot=table-container]',
@@ -219,12 +236,14 @@ export async function visual(report: Report, format: 'png' | 'pdf', single?: Das
             scroll.scrollTo(original.scrollLeft, original.scrollTop);
           }
         }
-        const top = node.getBoundingClientRect().top - grid.getBoundingClientRect().top;
+        const top = slot.getBoundingClientRect().top - grid.getBoundingClientRect().top;
         return {
           node,
           top,
-          bottom: top + node.offsetHeight,
-          left: node.getBoundingClientRect().left - grid.getBoundingClientRect().left,
+          bottom: top + slot.offsetHeight,
+          width: slot.offsetWidth,
+          height: slot.offsetHeight,
+          left: slot.getBoundingClientRect().left - grid.getBoundingClientRect().left,
         };
       });
       if (!pdf) {
@@ -271,8 +290,8 @@ export async function visual(report: Report, format: 'png' | 'pdf', single?: Das
               ? ((canvas.width * scale) / (2 * factor) - item.node.offsetWidth) / 2
               : item.left,
             item.top - band.top + gap,
-            item.node.offsetWidth,
-            item.node.offsetHeight,
+            item.width,
+            item.height,
           );
           image.close();
         }

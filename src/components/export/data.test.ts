@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { WidgetDefinition } from '#/domain/schema';
-import { collectPages, delimited, sheet, type WidgetQueryResult } from './data';
+import { collectPages, delimited, sheet, excelCell, type WidgetQueryResult } from './data';
 const table = {
   type: 'table',
   title: 'Revenue',
@@ -67,4 +67,22 @@ test('losing access on a subsequent page fails the entire export', async () => {
       return { columns, rows: [{ dimension_1: 'First' }], hasMore: true };
     }),
   ).rejects.toThrow('Revoked');
+});
+
+test('Excel preserves numeric dimensions, IDs and invalid date text', () => {
+  const count = { ...columns[0]!, dataType: 'count' as const };
+  const id = { ...columns[0]!, key: 'dimension_2', dataType: 'id' as const };
+  const date = { ...columns[0]!, dataType: 'date' as const };
+  expect(
+    sheet(table, { columns: [count, id], rows: [{ dimension_1: '15', dimension_2: '0015' }] }).data,
+  ).toEqual([[15, '0015']]);
+  expect(excelCell('2026-02-30', date)).toMatchObject({ value: '2026-02-30', type: String });
+  expect(excelCell('2026-02-28 extra', date)).toMatchObject({
+    value: '2026-02-28 extra',
+    type: String,
+  });
+  expect(excelCell('2026-02-28T15:00:00Z', date)).toMatchObject({
+    value: new Date('2026-02-28T15:00:00Z'),
+    type: Date,
+  });
 });
