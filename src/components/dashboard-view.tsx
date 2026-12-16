@@ -1466,7 +1466,8 @@ export function Result({
                     // Totals carry the numbers people actually read off the table, so they get a
                     // rule above them and a heavier weight rather than a faint tint alone.
                     subtotal && 'border-t border-t-foreground/20 bg-muted font-semibold',
-                    grandTotal && 'border-t-2 border-t-foreground/40 bg-muted font-semibold',
+                    grandTotal &&
+                      'table-grand-total sticky bottom-0 z-10 bg-muted font-semibold hover:bg-muted',
                   )}
                 >
                   {tableColumns.map((column, columnIndex) => {
