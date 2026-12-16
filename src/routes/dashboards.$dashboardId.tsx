@@ -1,7 +1,5 @@
-import {
-  DashboardQueryRefresh,
-  DashboardRefreshButton,
-} from '#/components/dashboard-query-refresh';
+import { DashboardSession, ExportButton } from '#/components/export/actions';
+import { DashboardRefreshButton } from '#/components/dashboard-query-refresh';
 import { setPageNavigationLocked, useTrackPageView } from '#/components/dashboard-pages';
 import { dashboardWidgets } from '#/domain/schema';
 import { activeDashboardPage } from '#/domain/dashboard-pages';
@@ -246,7 +244,13 @@ function DashboardContent() {
     return () => setPageNavigationLocked(false);
   }, [saveStatus]);
   return (
-    <DashboardQueryRefresh key={dashboardId} inputsRevision={queryInputsRevision}>
+    <DashboardSession
+      key={dashboardId}
+      dashboard={displayedDashboard}
+      sorts={canEdit ? undefined : sorts}
+      disabled={saveStatus !== 'saved'}
+      inputsRevision={queryInputsRevision}
+    >
       <main className="mx-auto w-full max-w-[100rem] px-4 py-6 sm:px-6">
         {/* A failed refresh must not take down a loaded dashboard, so it shows an alert instead. */}
         {!payload ? (
@@ -267,6 +271,7 @@ function DashboardContent() {
                 version={payload.dashboard.updatedAt}
               />
               <DashboardRefreshButton />
+              {!canEdit && <ExportButton />}
               {canEdit ? (
                 <div className="flex min-w-0 flex-wrap items-center gap-3">
                   <PresentEditors editors={presence.editors} />
@@ -313,6 +318,7 @@ function DashboardContent() {
                     dataSources={payload.dataSources}
                     disabled={saveStatus !== 'saved'}
                   />
+                  <ExportButton />
                   <DashboardSharing
                     dashboardId={dashboardId}
                     sharing={payload.sharing ?? { links: [], grants: [] }}
@@ -381,6 +387,6 @@ function DashboardContent() {
           </div>
         )}
       </main>
-    </DashboardQueryRefresh>
+    </DashboardSession>
   );
 }

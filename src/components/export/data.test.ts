@@ -1,0 +1,70 @@
+import { expect, test } from 'vitest';
+import type { WidgetDefinition } from '#/domain/schema';
+import { collectPages, delimited, sheet, type WidgetQueryResult } from './data';
+const table = {
+  type: 'table',
+  title: 'Revenue',
+  dataSourceId: 'sales',
+  dateRangeFieldId: 'day',
+  dimensions: [{ fieldId: 'campaign' }],
+  metrics: [
+    { dataType: 'currency', source: { kind: 'field', fieldId: 'revenue', aggregation: 'sum' } },
+  ],
+  resultLimit: { mode: 'pagination', amount: 2 },
+} satisfies WidgetDefinition;
+
+const columns: WidgetQueryResult['columns'] = [
+  { key: 'dimension_1', label: 'Campaign', kind: 'dimension', dataType: 'text' },
+  { key: 'metric_1', label: 'Revenue', kind: 'metric', dataType: 'currency' },
+];
+
+test('pivot headings span pages and include categories unique to the previous period', async () => {
+  const pivot = { ...table, pivotDimension: { fieldId: 'region' } };
+  const row = (region: string, amount: number) => ({
+    dimension_1: 'A',
+    dimension_2: region,
+    metric_1: amount,
+  });
+  const result = await collectPages(pivot, async (page) => ({
+    columns: [
+      columns[0]!,
+      { key: 'dimension_2', kind: 'dimension', dataType: 'text', label: 'Region' },
+      columns[1]!,
+    ],
+    rows: page ? [] : [row('West', 8), row('East', 4)],
+    comparisonRows: page ? [row('North', 1)] : [row('West', 3), row('East', 2)],
+    hasMore: false,
+  }));
+  expect(delimited(sheet(pivot, result), '\t')).toBe(
+    'Period\tCampaign\tWest / Revenue\tEast / Revenue\tNorth / Revenue\r\nCurrent\tA\t8\t4\t\r\nPrevious period\tA\t3\t2\t1',
+  );
+});
+
+test('Top 10 stays capped and cells cannot introduce formulas or extra columns', async () => {
+  const top = { ...table, resultLimit: { mode: 'top' as const, amount: 10 } };
+  const result = await collectPages(top, async (page) => {
+    expect(page).toBe(0);
+    return {
+      columns,
+      rows: Array.from({ length: 10 }, () => ({
+        dimension_1: ' =SUM(1,2)\t"x"',
+        metric_1: '-12',
+        secret: 123,
+      })),
+      hasMore: true,
+    };
+  });
+  const output = sheet(top, result);
+  expect(output.data).toHaveLength(10);
+  expect(delimited(output, '\t').split('\r\n')[1]).toBe(`' =SUM(1,2) "x"\t-12`);
+  expect(delimited(output, ',').split('\r\n')[1]).toBe(`"' =SUM(1,2)\t""x""",-12`);
+});
+
+test('losing access on a subsequent page fails the entire export', async () => {
+  await expect(
+    collectPages(table, async (page) => {
+      if (page) throw new Error('Revoked');
+      return { columns, rows: [{ dimension_1: 'First' }], hasMore: true };
+    }),
+  ).rejects.toThrow('Revoked');
+});

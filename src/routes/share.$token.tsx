@@ -1,7 +1,5 @@
-import {
-  DashboardQueryRefresh,
-  DashboardRefreshButton,
-} from '#/components/dashboard-query-refresh';
+import { DashboardSession, ExportButton } from '#/components/export/actions';
+import { DashboardRefreshButton } from '#/components/dashboard-query-refresh';
 import { DashboardPages } from '#/components/dashboard-pages';
 import { DataAvailability } from '#/components/data-availability';
 import { activeDashboardPage } from '#/domain/dashboard-pages';
@@ -59,7 +57,12 @@ function SharedDashboard() {
   // The main width matches the signed-in dashboard, so an editor previewing viewer mode sees
   // what a share-link recipient gets.
   return (
-    <DashboardQueryRefresh key={token}>
+    <DashboardSession
+      key={token}
+      dashboard={dashboard}
+      shareToken={token}
+      sorts={parseSortSearch(search.sort)}
+    >
       <main className="mx-auto min-h-screen w-full max-w-[100rem] px-4 py-6 sm:px-6">
         <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
           <div>
@@ -76,6 +79,7 @@ function SharedDashboard() {
                 shareToken={token}
               />
               <DashboardRefreshButton />
+              <ExportButton />
             </div>
           ) : null}
         </header>
@@ -122,6 +126,6 @@ function SharedDashboard() {
           </div>
         )}
       </main>
-    </DashboardQueryRefresh>
+    </DashboardSession>
   );
 }

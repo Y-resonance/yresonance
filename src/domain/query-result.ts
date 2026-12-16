@@ -160,3 +160,12 @@ function libraryMetricById(libraryMetricId: string, metadata: QueryResultMetadat
   if (!metric) throw new Error(`Unknown library metric ${libraryMetricId}.`);
   return metric;
 }
+
+export function numericMetricValue(value: unknown, column: QueryResultColumn) {
+  if (column.kind !== 'metric') return undefined;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
+  if (typeof value !== 'string' || !value.trim()) return undefined;
+  const number = Number(value);
+  if (/^[+-]?\d+$/u.test(value.trim()) && !Number.isSafeInteger(number)) return undefined;
+  return Number.isFinite(number) ? number : undefined;
+}
