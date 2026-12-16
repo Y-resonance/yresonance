@@ -51,7 +51,7 @@ import {
 } from '#/domain/schema';
 import { drillLevels } from '#/domain/drill-down';
 import {
-  isSortableColumn,
+  validViewerSort,
   nextSavedSort,
   nextViewerSort,
   sameSortTarget,
@@ -931,13 +931,7 @@ function QueryCard({
   controlState: ControlState;
 } & TableSorting) {
   const definition = widget.definition;
-  // A viewer sort on a column the editor has since removed falls back to the saved one.
-  const viewerSort =
-    definition.type === 'table' &&
-    requestedSort &&
-    isSortableColumn(definition, requestedSort.target)
-      ? requestedSort
-      : undefined;
+  const viewerSort = validViewerSort(definition, requestedSort);
   const sortKey = stableStringify(viewerSort ?? null);
   const [sortSave, setSortSave] = useState<{
     status: 'saving' | 'saved' | 'failed';
@@ -1038,7 +1032,6 @@ function QueryCard({
     hasMore = false,
   } = displayed ?? {};
   useExportSnapshot(widget.id, {
-    sort: viewerSort,
     drillPath: request.drillPath,
     result: resultQuery.isFetching || resultQuery.error || preview ? undefined : resultQuery.data,
   });

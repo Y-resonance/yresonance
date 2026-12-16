@@ -94,3 +94,34 @@ test('shared exports keep the visible table page and read every authorized file 
   await item('CSV').click();
   await expect(page.getByText('Dashboard changed. Reload and try again.')).toBeVisible();
 });
+
+test('editor preview exports unvisited tables with valid URL sorts only', async ({ page }) => {
+  const { dashboard } = await mockYresonanceApi(page, { role: 'editor' });
+  const first = dashboard.pages[0]!;
+  const table = first.widgets.find((widget) => widget.definition.type === 'table')!;
+  dashboard.pages.push({
+    ...first,
+    id: 'details',
+    name: 'Details',
+    widgets: [
+      { ...table, id: 'sorted' },
+      { ...table, id: 'stale', layout: { ...table.layout, y: 8 } },
+    ],
+  });
+  const sorts: Record<string, unknown> = {};
+  page.on('request', (request) => {
+    if (!request.url().endsWith('/api/yresonance')) return;
+    const body = request.postDataJSON();
+    if (body.action === 'queryWidget') sorts[body.widgetId] = body.sort;
+  });
+  await page.goto(
+    '/dashboards/dash_demo?preview=viewer&sort=sorted:metric_1:desc,stale:metric_9:asc',
+  );
+  await expect(page.getByText('Spring sale')).toBeVisible();
+  expect(sorts).not.toHaveProperty('sorted');
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export PDF' }).click();
+  await download;
+  expect(sorts.sorted).toEqual({ target: { kind: 'metric', index: 0 }, direction: 'desc' });
+  expect(sorts).toHaveProperty('stale', undefined);
+});

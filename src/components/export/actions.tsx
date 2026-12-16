@@ -19,6 +19,7 @@ import {
   type WidgetSort,
   type DrillPath,
 } from '#/domain/schema';
+import { validViewerSort } from '#/domain/table-sort';
 import { widgetLabel } from '#/domain/widget-label';
 import { Button } from '../ui/button';
 import {
@@ -38,7 +39,6 @@ const input = z.object({
 });
 type Action = z.infer<typeof input>;
 interface Snapshot {
-  sort?: WidgetSort;
   drillPath?: DrillPath;
   result?: WidgetQueryResult;
 }
@@ -305,11 +305,7 @@ export async function readWidget(report: Report, widget: DashboardWidget, page?:
       widgetId: widget.id,
       controlState: controls,
       page: page ?? 0,
-      sort: snapshot
-        ? snapshot.sort
-        : widget.definition.type === 'table'
-          ? sorts?.[widget.id]
-          : undefined,
+      sort: validViewerSort(widget.definition, sorts?.[widget.id]),
       drillPath: snapshot?.drillPath,
     },
     { source: report.source, signal: AbortSignal.timeout(45000) },

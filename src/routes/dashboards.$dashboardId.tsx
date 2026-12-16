@@ -189,7 +189,8 @@ function DashboardContent() {
   const loadError = error ?? dashboardQuery.error?.message;
   // The sidebar lists the pages and offers their actions, so this route only reports to it.
   useTrackPageView(payload?.dashboard.id, activePage?.id);
-  const sorts = parseSortSearch(search.sort);
+  const building = editing && !agentMode.enabled;
+  const sorts = building ? undefined : parseSortSearch(search.sort);
   const changeSorts = (next: Record<string, WidgetSort>) =>
     void navigate({
       search: (current) => ({ ...current, sort: sortSearchValue(next) }),
@@ -247,7 +248,7 @@ function DashboardContent() {
     <DashboardSession
       key={dashboardId}
       dashboard={displayedDashboard}
-      sorts={canEdit ? undefined : sorts}
+      sorts={sorts}
       disabled={saveStatus !== 'saved'}
       inputsRevision={queryInputsRevision}
     >
@@ -346,7 +347,7 @@ function DashboardContent() {
               </Alert>
             ) : null}
             {activePage ? (
-              editing && !agentMode.enabled ? (
+              building ? (
                 <DashboardBuilder
                   key={activePage.id}
                   controlState={builderControlState}

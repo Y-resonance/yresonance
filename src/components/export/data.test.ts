@@ -86,3 +86,38 @@ test('Excel preserves numeric dimensions, IDs and invalid date text', () => {
     type: Date,
   });
 });
+
+test('joining table pages keeps subtotal labels and exports each total once', async () => {
+  const grouped = {
+    ...table,
+    dimensions: [...table.dimensions, { fieldId: 'channel' }],
+    showSubtotals: true,
+    showSummaryRow: true,
+  };
+  const result = await collectPages(grouped, async (page) => ({
+    columns: [
+      columns[0]!,
+      { key: 'dimension_2', kind: 'dimension', label: 'Channel', dataType: 'text' },
+      columns[1]!,
+    ],
+    rows: page
+      ? [{ dimension_1: null, dimension_2: null, __grouping: 3, metric_1: 42 }]
+      : [
+          { dimension_1: 'A', dimension_2: 'Web', __grouping: 0, metric_1: 42 },
+          { dimension_1: 'A', dimension_2: null, __grouping: 1, metric_1: 42 },
+        ],
+    hasMore: page === 0,
+  }));
+  expect(delimited(sheet(grouped, result), '\t')).toBe(
+    'Campaign\tChannel\tRevenue\r\nA\tWeb\t42\r\nA\tTotal\t42\r\nGrand total\t\t42',
+  );
+  const separate = await collectPages({ ...table, showSummaryRow: true }, async (page) => ({
+    columns,
+    rows: [{ dimension_1: page ? 'B' : 'A', metric_1: 21 }],
+    summaryRow: { metric_1: 42 },
+    hasMore: page === 0,
+  }));
+  expect(delimited(sheet({ ...table, showSummaryRow: true }, separate), '\t')).toBe(
+    'Campaign\tRevenue\r\nA\t21\r\nB\t21\r\nSummary\t42',
+  );
+});
