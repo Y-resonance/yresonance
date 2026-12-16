@@ -1,6 +1,33 @@
-import { useRef, useState, type ReactElement, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type ReactElement, type PointerEvent } from 'react';
 import { browserAnalytics } from '#/analytics/browser';
 import { cn } from '#/lib/utils';
+
+// A visual copy can leave the scrolling inspector without moving the captured button.
+function createPreview(pill: Element) {
+  const { left, top, width, height } = pill.getBoundingClientRect();
+  const preview = document.createElement('div');
+  preview.inert = true;
+  preview.className =
+    'pointer-events-none fixed top-0 left-0 z-100 flex rounded-full bg-background shadow-md';
+  preview.style.width = `${width}px`;
+  preview.appendChild(pill.cloneNode(true));
+  preview.querySelectorAll('[id]').forEach((element) => element.removeAttribute('id'));
+  document.body.appendChild(preview);
+  return {
+    move(deltaX: number, deltaY: number, target?: Element) {
+      // Stay under the pointer without covering the insertion line.
+      const bounds = target?.getBoundingClientRect();
+      let y = top + deltaY;
+      if (bounds) y = deltaY > 0 ? Math.min(y, bounds.bottom - height) : Math.max(y, bounds.top);
+      const dx = Math.max(0, Math.min(left + deltaX, window.innerWidth - width));
+      const dy = Math.max(0, Math.min(y, window.innerHeight - height));
+      preview.style.transform = `translate(${dx}px, ${dy}px)`;
+    },
+    remove() {
+      preview.remove();
+    },
+  };
+}
 
 export function FieldList({
   label,
@@ -12,10 +39,24 @@ export function FieldList({
   onReorder: (order: number[]) => void;
 }) {
   const listRef = useRef<HTMLDivElement>(null);
-  const press = useRef<{ id: number; x: number; y: number; from: number } | null>(null);
+  const press = useRef<{
+    id: number;
+    x: number;
+    y: number;
+    from: number;
+    pill: Element;
+    preview?: ReturnType<typeof createPreview>;
+  } | null>(null);
   const suppressClick = useRef(false);
   const [drag, setDrag] = useState<{ from: number; to: number }>();
+  useEffect(() => () => press.current?.preview?.remove(), []);
   if (children.length < 2) return children;
+
+  function endDrag() {
+    press.current?.preview?.remove();
+    press.current = null;
+    setDrag(undefined);
+  }
 
   function move(from: number, to: number) {
     if (from === to || to < 0 || to >= children.length) return;
@@ -50,18 +91,20 @@ export function FieldList({
         if (!drag && Math.hypot(event.clientX - start.x, event.clientY - start.y) < 5) return;
         suppressClick.current = true;
         const to = destination(event, start.from);
+        start.preview ??= createPreview(start.pill);
+        start.preview.move(
+          event.clientX - start.x,
+          event.clientY - start.y,
+          to === start.from ? undefined : event.currentTarget.children[to],
+        );
         if (to !== drag?.to) setDrag({ from: start.from, to });
       }}
       onPointerUp={(event) => {
         if (press.current?.id !== event.pointerId) return;
         if (drag) move(drag.from, destination(event, drag.from));
-        press.current = null;
-        setDrag(undefined);
+        endDrag();
       }}
-      onLostPointerCapture={() => {
-        press.current = null;
-        setDrag(undefined);
-      }}
+      onLostPointerCapture={endDrag}
       onClickCapture={(event) => {
         if (suppressClick.current && event.detail) {
           event.stopPropagation();
@@ -98,6 +141,7 @@ export function FieldList({
             target.setPointerCapture(event.pointerId);
             (target instanceof HTMLButtonElement ? target : button)?.focus({ preventScroll: true });
             press.current = {
+              pill,
               id: event.pointerId,
               x: event.clientX,
               y: event.clientY,
@@ -108,8 +152,7 @@ export function FieldList({
             if (event.key === 'Escape' && press.current) {
               event.preventDefault();
               suppressClick.current = true;
-              press.current = null;
-              setDrag(undefined);
+              endDrag();
               return;
             }
             if (

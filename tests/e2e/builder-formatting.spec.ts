@@ -363,12 +363,19 @@ test('reordering fields keeps the saved sort on the same metric', async ({ page 
   const target = (await field('Media cost').boundingBox())!;
   await page.mouse.down();
   await page.mouse.move(target.x + 8, target.y - 3);
+  const preview = page.locator('[inert] [data-field-pill]');
+  await expect(preview).toContainText('Impressions');
   await page.mouse.up();
   await expect.poll(saved).toMatchObject({
     metrics: [table.metrics[1], table.metrics[0]],
     sort: [{ target: { kind: 'metric', index: 1 }, direction: 'desc' }],
   });
-  await field('Campaign').dragTo(field('Platform'));
+  await field('Campaign').hover();
+  await page.mouse.down();
+  await field('Platform').hover();
+  await expect(preview).toContainText('Campaign');
+  await page.mouse.up();
+  await expect(preview).toHaveCount(0);
   await expect
     .poll(saved)
     .toMatchObject({ dimensions: [{ fieldId: 'f_platform' }, { fieldId: 'f_campaign' }] });
