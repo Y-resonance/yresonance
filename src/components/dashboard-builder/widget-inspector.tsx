@@ -18,7 +18,7 @@ import {
   type QuerySettingsProps,
 } from './shared';
 import { type LibraryMetricDraft } from '#/components/metric-formula-dialog';
-import { useState, useRef, useEffect, lazy, Suspense } from 'react';
+import { useId, useState, useRef, useEffect, lazy, Suspense } from 'react';
 import type { z } from 'zod';
 import { type DatasourceFieldRow } from '#/domain/datasource-fields';
 import { changeSource } from './datasource';
@@ -1142,6 +1142,7 @@ function TypeSettings({
   source,
   commit,
 }: QuerySettingsProps & { source?: SourceDescription }) {
+  const id = useId();
   const dimensions = fields.filter(
     (field) => field.role === 'dimension' && field.semanticType !== 'date',
   );
@@ -1314,8 +1315,18 @@ function TypeSettings({
             onChange={(pivotDimension) => commit({ ...definition, pivotDimension })}
           />
           <Field orientation="horizontal">
-            <FieldLabel>Show subtotals</FieldLabel>
+            <FieldLabel htmlFor={`${id}-grand-total`}>Show grand total</FieldLabel>
             <Switch
+              id={`${id}-grand-total`}
+              checked={definition.showSummaryRow ?? false}
+              disabled={!definition.dimensions.length}
+              onCheckedChange={(showSummaryRow) => void commit({ ...definition, showSummaryRow })}
+            />
+          </Field>
+          <Field orientation="horizontal">
+            <FieldLabel htmlFor={`${id}-subtotals`}>Show subtotals</FieldLabel>
+            <Switch
+              id={`${id}-subtotals`}
               checked={definition.showSubtotals ?? false}
               disabled={definition.dimensions.length < 2}
               onCheckedChange={(showSubtotals) => void commit({ ...definition, showSubtotals })}
