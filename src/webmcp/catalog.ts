@@ -424,6 +424,10 @@ export function pageTools(options: WebMcpOptions) {
 export function inputSchemaFor(action: ApiRequest['action'], fixed?: Record<string, unknown>) {
   const option = apiRequestSchema.options.find((schema) => schema.shape.action.value === action);
   if (!option) throw new Error(`No API schema exists for ${action}.`);
+  return toolSchema(option, fixed);
+}
+
+export function toolSchema(option: z.ZodObject, fixed?: Record<string, unknown>) {
   const json = z.toJSONSchema(option, {
     target: 'draft-07',
     unrepresentable: 'any',

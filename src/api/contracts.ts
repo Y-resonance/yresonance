@@ -37,6 +37,17 @@ const libraryMetricInputSchema = z.object({
 // Later widgets on a page paint on top. `front` and `back` move the widget to either end.
 const widgetStackingSchema = z.enum(['front', 'back']);
 
+export const registerDatasourceSchema = z.object({
+  action: z.literal('registerDatasource'),
+  cachePolicy: datasourceCachePolicySchema.optional(),
+  backend: z.enum(['duckdb', 'clickhouse', 'bigquery']).optional(),
+  provider: z.string().min(1).optional(),
+  connection: z.record(z.string(), z.string()).optional(),
+  name: z.string().trim().min(1),
+  location: dataSourceLocationSchema,
+  cleanupToken: z.string().min(1).optional(),
+});
+
 export const apiRequestSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('bootstrap') }),
   z.object({ action: z.literal('listDashboards') }),
@@ -231,16 +242,7 @@ export const apiRequestSchema = z.discriminatedUnion('action', [
     cleanupToken: z.string().min(1),
   }),
   datasourceUploadEventSchema.extend({ action: z.literal('trackDatasourceUpload') }),
-  z.object({
-    action: z.literal('registerDatasource'),
-    cachePolicy: datasourceCachePolicySchema.optional(),
-    backend: z.enum(['duckdb', 'clickhouse', 'bigquery']).optional(),
-    provider: z.string().min(1).optional(),
-    connection: z.record(z.string(), z.string()).optional(),
-    name: z.string().trim().min(1),
-    location: dataSourceLocationSchema,
-    cleanupToken: z.string().min(1).optional(),
-  }),
+  registerDatasourceSchema,
   z.object({
     action: z.literal('listDatasourceConnections'),
     provider: z.string().min(1),

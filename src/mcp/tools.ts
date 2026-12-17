@@ -1,5 +1,7 @@
-import { pageTools, inputSchemaFor } from '#/webmcp/catalog';
-import { apiRequestSchema, type ApiRequest } from '#/api/contracts';
+import { z } from 'zod';
+import { fileDataSourceLocationSchema, clickhouseLocationSchema } from '#/domain/schema';
+import { pageTools, inputSchemaFor, toolSchema } from '#/webmcp/catalog';
+import { apiRequestSchema, registerDatasourceSchema, type ApiRequest } from '#/api/contracts';
 import { ApiError } from '#/server/errors';
 
 // A new page tool needs write access until explicitly approved for read-only tokens.
@@ -68,13 +70,21 @@ function danger(action: ApiRequest['action'], readOnly: boolean) {
   }
 }
 
+const registration = registerDatasourceSchema.extend({
+  backend: registerDatasourceSchema.shape.backend.unwrap().exclude(['bigquery']).optional(),
+  location: z.union([fileDataSourceLocationSchema, clickhouseLocationSchema]),
+});
+
 function descriptors() {
   return [...specs.values()].map(({ action: name, description, readOnly }) => {
     const level = danger(name, readOnly);
     return {
       name,
       description,
-      inputSchema: inputSchemaFor(name, { shareToken: true }),
+      inputSchema:
+        name === 'registerDatasource'
+          ? toolSchema(registration)
+          : inputSchemaFor(name, { shareToken: true }),
       annotations: {
         readOnlyHint: readOnly,
         destructiveHint: ['medium', 'high', 'critical'].includes(level),

@@ -9,6 +9,7 @@ test('follows the active auth entry, not a commented-out one', () => {
   });`;
 
   expect(selectedAuthAdapter(config)).toBe('oidc');
+  expect(selectedAuthAdapter('auth:// auth: clerk()\n oidc()')).toBe('oidc');
 });
 
 test('stops the build when the config selects no single auth adapter', () => {

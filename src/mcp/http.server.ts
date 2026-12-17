@@ -1,3 +1,4 @@
+import { errors } from 'jose';
 import { z } from 'zod';
 import { trackApiRequest } from '#/analytics/server';
 import type { ApiRequest } from '#/api/contracts';
@@ -20,15 +21,16 @@ const message = z.object({
   jsonrpc: z.literal('2.0'),
   id: z.union([z.number().int(), z.string()]).optional(),
   method: z.string(),
-  params: z
-    .object({
-      _meta: object.optional(),
-      protocolVersion: z.string().optional(),
-      name: z.string().optional(),
-      arguments: object.optional(),
-    })
-    .default({}),
+  params: z.unknown().optional(),
 });
+const parameters = z
+  .object({
+    _meta: object.optional(),
+    protocolVersion: z.string().optional(),
+    name: z.string().optional(),
+    arguments: object.optional(),
+  })
+  .default({});
 
 function toolHeader(value: string | null) {
   if (!value?.startsWith('=?base64?') || !value.endsWith('?=')) return value;
@@ -68,12 +70,12 @@ export async function handleMcp(request: Request) {
       orgId: identity?.orgId,
       durationMs: Date.now() - started,
     });
-  function deny(status: number, code: string) {
+  function deny(status: number, code: string, scopes = required) {
     track(status, code);
     return new Response(null, {
       status,
       headers: {
-        'WWW-Authenticate': `Bearer resource_metadata="${origin}${metadataPath}", scope="${required.join(' ')}"${code === 'missing_token' ? '' : `, error="${code}"`}`,
+        'WWW-Authenticate': `Bearer resource_metadata="${origin}${metadataPath}", scope="${scopes.join(' ')}"${code === 'missing_token' ? '' : `, error="${code}"`}`,
         'Cache-Control': 'no-store',
       },
     });
@@ -89,7 +91,24 @@ export async function handleMcp(request: Request) {
     });
   const token = /^Bearer (\S+)$/i.exec(request.headers.get('authorization') ?? '')?.[1];
   if (!token) return deny(401, 'missing_token');
-  identity = await auth.verifyAccessToken(token, resource, read).catch(() => null);
+  try {
+    identity = await auth.verifyAccessToken(token, resource, read);
+  } catch (e) {
+    if (
+      e instanceof z.ZodError ||
+      e instanceof errors.JWTInvalid ||
+      e instanceof errors.JWTClaimValidationFailed ||
+      e instanceof errors.JWTExpired ||
+      e instanceof errors.JWSInvalid ||
+      e instanceof errors.JWSSignatureVerificationFailed ||
+      e instanceof errors.JWKSNoMatchingKey ||
+      e instanceof errors.JOSEAlgNotAllowed ||
+      e instanceof errors.JOSENotSupported
+    )
+      return deny(401, 'invalid_token');
+    track(503, 'verification_unavailable');
+    return new Response(null, { status: 503, headers: { 'Cache-Control': 'no-store' } });
+  }
   if (!identity) return deny(401, 'invalid_token');
   if (!required.every((scope) => identity?.scopes.includes(scope)))
     return deny(403, 'insufficient_scope');
@@ -113,6 +132,9 @@ export async function handleMcp(request: Request) {
         ? {
             ...payload,
             resultType: 'complete',
+            ...(method === 'server/discover' || method === 'tools/list'
+              ? { ttlMs: 0, cacheScope: 'private' }
+              : {}),
             _meta: { 'io.modelcontextprotocol/serverInfo': serverInfo },
           }
         : payload;
@@ -131,8 +153,11 @@ export async function handleMcp(request: Request) {
   }
   const parsed = message.safeParse(body);
   if (!parsed.success) return error(-32600, 'Invalid request');
-  const { method, params } = parsed.data;
+  const { method } = parsed.data;
   id = parsed.data.id;
+  const validated = parameters.safeParse(parsed.data.params);
+  if (!validated.success) return error(-32602, 'Invalid params');
+  const params = validated.data;
   const declared = params._meta?.['io.modelcontextprotocol/protocolVersion'];
   if (version && !supportedVersions.includes(version))
     return error(-32022, 'Unsupported protocol version', 400, {
@@ -188,6 +213,8 @@ export async function handleMcp(request: Request) {
         output = await mcpIdentity.run(identity, executeRequest, input);
         return success({ content: [{ type: 'text', text: JSON.stringify(output ?? null) }] });
       } catch (e) {
+        if (e instanceof ApiError && e.code === 'insufficient_scope')
+          return deny(403, e.code, [...required, write]);
         if (e instanceof ApiError && e.code === 'unknown_tool')
           return error(-32602, e.message, 200);
         const failure =

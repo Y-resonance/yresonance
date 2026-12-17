@@ -92,6 +92,8 @@ test('discovery and direct calls enforce scopes and tenant even with an active b
   expect(await discovery?.json()).toMatchObject({
     result: {
       resultType: 'complete',
+      ttlMs: 0,
+      cacheScope: 'private',
       supportedVersions: expect.arrayContaining([version]),
       instructions: expect.stringContaining(workspace.orgId),
     },
@@ -121,7 +123,16 @@ test('discovery and direct calls enforce scopes and tenant even with an active b
   expect(catalog).not.toContain('shareToken');
   expect(catalog).not.toContain('deleteDashboard');
   expect(catalog).toContain('com.yresonance/danger-level');
-  expect((await rpc('read', 'deleteDashboard', { dashboardId: dashboard.id })).isError).toBe(true);
+  const denied = await post('read', 'tools/call', {
+    name: 'deleteDashboard',
+    arguments: { dashboardId: dashboard.id },
+  });
+  expect(denied?.status).toBe(403);
+  expect(denied?.headers.get('www-authenticate')).toContain(
+    'scope="read write", error="insufficient_scope"',
+  );
+  const invalid = await post('read', 'tools/call', { name: 'queryWidget', arguments: [] });
+  expect(await invalid?.json()).toMatchObject({ id: 1, error: { code: -32602 } });
   expect(
     (
       await rpc('read', 'getDashboard', {
@@ -200,4 +211,18 @@ test('accepts only active signed access tokens and preserves omitted profile fie
   expect(await directoryUsers({ emails: [email] })).toMatchObject([{ id: nextOwner }]);
   active = false;
   expect(await verify({})).toBeNull();
+});
+
+test('verification outages do not challenge clients to log in again', async () => {
+  platform.mcp = { resourceUrl: () => resource };
+  platform.auth = {
+    ...original,
+    issuer: () => issuer,
+    verifyAccessToken: async () => {
+      throw new TypeError('Network unavailable');
+    },
+  };
+  const response = await post('token');
+  expect(response?.status).toBe(503);
+  expect(response?.headers.has('www-authenticate')).toBe(false);
 });
