@@ -15,3 +15,9 @@ test('stops the build when the config selects no single auth adapter', () => {
   expect(() => selectedAuthAdapter('export default defineConfig({});')).toThrow(/exactly one/);
   expect(() => selectedAuthAdapter('auth: clerk(), auth: oidc()')).toThrow(/exactly one/);
 });
+
+test('allows an inline resource URL before the auth adapter', () => {
+  expect(
+    selectedAuthAdapter("mcp: { resourceUrl: () => 'https://app.test/mcp' }, auth: oidc()"),
+  ).toBe('oidc');
+});

@@ -198,3 +198,35 @@ With Node installed, `npx yresonance migrate` does the same.
 ## Upgrading
 
 Raise the package version, build again, run the migrations, then start the new build.
+
+## Remote MCP
+
+Remote access is off by default. WebMCP works independently. Add these entries to your deployment config and set the canonical public URL at runtime, for example `MCP_RESOURCE_URL=https://reports.example.org/mcp`. A callback returning a literal URL works too.
+
+```ts
+auth: oidc(),
+mcp: {
+  resourceUrl: () => process.env.MCP_RESOURCE_URL!,
+  scopes: { read: 'yresonance:read', write: 'yresonance:write' },
+},
+```
+
+The optional scope names above are the defaults. Require read for every client and add write for mutations. Use distinct scopes. Forward Authorization and MCP headers through the proxy. The server accepts requests without Origin or with the exact resource origin. Clients discover the issuer via `/.well-known/oauth-protected-resource/mcp`. Stateless Streamable HTTP supports 2026-07-28 and legacy initialization for 2025-11-25, 2025-06-18 and 2025-03-26.
+
+### Keycloak and OIDC
+
+Keep the existing confidential browser client and OIDC environment. Register a separate public client per AI client with standard authorization code flow, S256 PKCE, no service accounts, no password grant and only the exact callback URI the client supplies. Apply login restrictions to **each** client. Browser client policies do not cover them. Never give an AI client the browser secret.
+
+Create optional client scopes named as above. Enable inclusion in token scope and attach an Audience mapper with the exact MCP URL as custom audience in the access token. Leave ID token mapping off. Assign only read to read-only clients. Keep the basic subject and role mappers enabled. Use signed JWT access tokens with Keycloak's Bearer payload type or an RFC 9068 access token header. Set short lifetimes. No experimental registration or resource indicator feature is required. Clients without a way to enter a pre-registered client ID need registration support from the issuer.
+
+The first verified call records the user in the single workspace. Existing admin role mapping applies. Roles change with the next token. If discovery advertises introspection, the browser client must be allowed to introspect these tokens. Each request checks activity. Without introspection, removal takes effect at expiry. On local Keycloak 26.4.7 with S256 and optional audience scopes, disabling the user and logging out all sessions each made existing tokens inactive. Re-enabling a disabled user restored activity for an unexpired session, so end sessions for permanent revocation.
+
+### Clerk
+
+Use `auth: clerk()` with the same MCP block. Register the resource URL in Clerk, enable JWT access tokens with audience claims, configure both custom scopes and request `user:org:read`. Enable Client ID Metadata Documents where supported and dynamic registration for clients that require it. Otherwise pre-register the client's redirect URI. The token's default organization binds the connection. The server looks up current membership and role on every call.
+
+### Client compatibility
+
+Use the [client instructions](/docs/integrations/mcp). Claude supports a custom client with `https://claude.ai/api/mcp/auth_callback`. For ChatGPT use the callback shown during app setup. For local clients register the exact loopback callback they advertise, fixing the port where possible. Avoid wildcard redirects. Use separate read-only registrations where the client cannot select scopes.
+
+Local Keycloak tokens loaded 38 tools in Claude Code 2.1.351 and Codex CLI 0.178.0 using bearer configuration. The JSON-RPC response measured 72,878 bytes for read/write and 23,702 bytes for 17 read-only tools. Interactive client registration, Claude web, ChatGPT, Cursor and live Clerk remain unverified.

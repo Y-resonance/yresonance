@@ -2,6 +2,8 @@ import { createMiddleware, getGlobalStartContext } from '@tanstack/react-start';
 import type { PlatformConfig } from '../config';
 import {
   OIDC_ORG_ID,
+  oidcSettings,
+  verifyAccessToken,
   directoryMembers,
   directoryUsers,
   handleOidcRequest,
@@ -22,6 +24,8 @@ function currentSession() {
  */
 export function oidc(): PlatformConfig['auth'] {
   return {
+    issuer: () => oidcSettings().issuer,
+    verifyAccessToken,
     requestIdentity: async () => identityOf(currentSession()),
     directory: {
       users: directoryUsers,

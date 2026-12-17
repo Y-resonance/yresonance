@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 
 /** Name of the adapter in the config's `auth` entry, ignoring commented-out entries. */
 export function selectedAuthAdapter(configSource: string) {
-  const code = configSource.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+  const code = configSource.replace(/\/\*[\s\S]*?\*\/|(?<!:)\/\/.*$/gm, '');
   const adapters = [...code.matchAll(/\bauth:\s*(\w+)\(/g)].map((match) => match[1]);
   if (adapters.length !== 1)
     throw new Error(

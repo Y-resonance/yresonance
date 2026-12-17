@@ -1,3 +1,4 @@
+import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import * as client from 'openid-client';
 import { z } from 'zod';
@@ -68,7 +69,7 @@ const rolesSchema = z.object({
   roles: z.array(z.string()).optional(),
 });
 
-function oidcSettings() {
+export function oidcSettings() {
   const env = settings();
   const required = {
     issuer: env.OIDC_ISSUER_URL,
@@ -203,7 +204,10 @@ function loginUrl(request: Request) {
   return `${LOGIN_PATH}?returnTo=${encodeURIComponent(url.pathname + url.search)}`;
 }
 
-async function recordUser(session: OidcSession) {
+async function recordUser(
+  session: Pick<OidcSession, 'userId' | 'email' | 'name' | 'imageUrl'>,
+  preserveMissing = false,
+) {
   const values = {
     id: session.userId,
     email: session.email,
@@ -222,7 +226,20 @@ async function recordUser(session: OidcSession) {
         .set({ email: null })
         .where(and(eq(users.email, email), ne(users.id, session.userId)));
     }
-    await tx.insert(users).values(values).onConflictDoUpdate({ target: users.id, set: values });
+    await tx
+      .insert(users)
+      .values(values)
+      .onConflictDoUpdate({
+        target: users.id,
+        set: preserveMissing
+          ? {
+              ...values,
+              email: values.email ?? undefined,
+              name: values.name ?? undefined,
+              imageUrl: values.imageUrl ?? undefined,
+            }
+          : values,
+      });
   });
 }
 
@@ -441,4 +458,46 @@ export async function directoryMembers(userIds: string[]) {
     .from(users)
     .where(inArray(users.id, userIds));
   return rows.map((row) => row.id);
+}
+
+let signingKeys: ReturnType<typeof createRemoteJWKSet> | undefined;
+export async function verifyAccessToken(token: string, audience: string, readScope: string) {
+  const config = await configuration();
+  const { issuer, jwks_uri, introspection_endpoint } = config.serverMetadata();
+  if (!jwks_uri) return null;
+  signingKeys ??= createRemoteJWKSet(new URL(jwks_uri));
+  const { payload, protectedHeader } = await jwtVerify(token, signingKeys, {
+    issuer,
+    audience,
+    requiredClaims: ['exp', 'sub'],
+  });
+  // Keycloak uses a payload marker. RFC 9068 uses the protected header.
+  if (
+    payload.typ !== 'Bearer' &&
+    !['at+jwt', 'application/at+jwt'].includes(protectedHeader.typ?.toLowerCase() ?? '')
+  )
+    return null;
+  const profile = profileSchema.parse(payload);
+  const scopes = z.string().parse(payload.scope).split(' ');
+  const { clientId, adminRole } = oidcSettings();
+  if (payload.azp === clientId || payload.client_id === clientId) return null;
+  if (introspection_endpoint && !(await client.tokenIntrospection(config, token)).active)
+    return null;
+  if (scopes.includes(readScope))
+    await recordUser(
+      {
+        userId: profile.sub,
+        email: profile.email?.toLowerCase() ?? null,
+        name: profile.name ?? profile.preferred_username ?? null,
+        imageUrl: profile.picture ?? null,
+      },
+      true,
+    );
+  return {
+    userId: profile.sub,
+    orgId: OIDC_ORG_ID,
+    orgSlug: null,
+    isAdmin: tokenRoles(token, clientId).includes(adminRole),
+    scopes,
+  };
 }
