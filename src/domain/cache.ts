@@ -88,6 +88,13 @@ export function withoutCardPresentation(definition: WidgetDefinition) {
     tableStyle?: unknown;
     autoHeight?: unknown;
   };
+  if (query.type === 'table') {
+    return {
+      ...query,
+      dimensions: query.dimensions.map(({ columnWidth: _width, ...dimension }) => dimension),
+      metrics: query.metrics.map(({ columnWidth: _width, ...metric }) => metric),
+    };
+  }
   return query;
 }
 

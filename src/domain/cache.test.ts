@@ -167,9 +167,9 @@ describe('widget dependency cache state', () => {
         widgetDependencyState(
           {
             ...table,
-            dimensions: [{ fieldId: 'campaign', userDefinedName: 'Kampagne' }],
+            dimensions: [{ fieldId: 'campaign', userDefinedName: 'Kampagne', columnWidth: 120 }],
             pivotDimension: { fieldId: 'platform', userDefinedName: 'Kanal' },
-            metrics: [renamedMetric],
+            metrics: [{ ...renamedMetric, columnWidth: 80 }],
           },
           metadata,
         ),

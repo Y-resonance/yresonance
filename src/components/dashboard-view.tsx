@@ -1426,7 +1426,7 @@ export function Result({
         ? { width: `min(${nameWidth(index)}px, ${50 / rowColumns.length}cqw)`, minWidth: 48 }
         : { maxWidth: nameWidth(index) };
     const metricStyle = (index: number): CSSProperties => ({
-      minWidth: definition.metrics[index % definition.metrics.length]?.columnWidth,
+      minWidth: definition.metrics[index]?.columnWidth,
     });
     // Header clicks sort by a row dimension or, outside pivots, a metric.
     const sortTarget = (column: QueryResultColumn): WidgetSort['target'] | undefined => {
@@ -1622,38 +1622,37 @@ export function Result({
               </TableRow>
             ) : null}
           </TableBody>
+          {tableComparisonRows?.length ? (
+            <TableBody>
+              <TableRow>
+                <TableHead
+                  scope="rowgroup"
+                  colSpan={tableColumns.length}
+                  className="pt-3 pb-2 text-sm"
+                >
+                  {definition.comparison?.mode === 'previousYear'
+                    ? 'Previous year'
+                    : 'Previous period'}
+                </TableHead>
+              </TableRow>
+              {tableComparisonRows.map((row, index) => (
+                <TableRow key={index}>
+                  {tableColumns.map((column, columnIndex) => (
+                    <TableCell
+                      key={column.key}
+                      className={cn(
+                        compact && cellClass,
+                        column.kind === 'metric' && 'text-right tabular-nums',
+                      )}
+                    >
+                      {truncated(columnIndex, formatValue(row[column.key], column))}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))}
+            </TableBody>
+          ) : null}
         </Table>
-        {tableComparisonRows?.length ? (
-          <div>
-            <p className="mb-2 text-sm font-medium">
-              {definition.comparison?.mode === 'previousYear' ? 'Previous year' : 'Previous period'}
-            </p>
-            <Table className={tableTextClasses[style.textSize]}>
-              <TableBody>
-                {tableComparisonRows.map((row, index) => (
-                  <TableRow key={index}>
-                    {tableColumns.map((column, columnIndex) => (
-                      <TableCell
-                        key={column.key}
-                        className={cn(
-                          compact && cellClass,
-                          column.kind === 'metric' && 'text-right tabular-nums',
-                        )}
-                        style={
-                          column.kind === 'dimension'
-                            ? dimensionStyle(columnIndex)
-                            : metricStyle(columnIndex - rowColumns.length)
-                        }
-                      >
-                        {truncated(columnIndex, formatValue(row[column.key], column))}
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        ) : null}
         {/* Hidden while every row fits on one page. A page number rather than a row range,
             because subtotal and grand total rows take page slots and would skew the count. */}
         {definition.resultLimit.mode === 'pagination' && (page > 0 || hasMore) ? (

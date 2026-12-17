@@ -205,6 +205,7 @@ test('fitted tables shrink names before scrolling for formatted metrics', async 
       definition: {
         type: 'table',
         title: 'Video performance',
+        comparison: { mode: 'previousPeriod' },
         dataSourceId,
         dateRangeFieldId: 'f_date',
         dimensions: [{ fieldId: 'f_campaign' }, { fieldId: 'f_platform' }, { fieldId: 'f_date' }],
@@ -251,7 +252,17 @@ test('fitted tables shrink names before scrolling for formatted metrics', async 
         ]),
       ),
     );
-    await route.fulfill({ json: { ok: true, data: { rows, columns, hasMore: false } } });
+    await route.fulfill({
+      json: {
+        ok: true,
+        data: {
+          rows,
+          columns,
+          comparisonRows: [{ ...rows[1], metric_3: 12345678 }],
+          hasMore: false,
+        },
+      },
+    });
   });
   await page.goto('/dashboards/dash_demo');
   const table = page.getByRole('table');
@@ -267,13 +278,22 @@ test('fitted tables shrink names before scrolling for formatted metrics', async 
   expect(await overflow()).toBe(0);
   await page.setViewportSize({ width: 480, height: 800 });
   await expect.poll(overflow).toBeGreaterThan(0);
+  const previous = table.getByRole('row').last();
+  await expect(previous).toContainText('12,345,678');
+  const current = table.getByRole('row').nth(1);
+  const positions = (row: typeof current) =>
+    row
+      .getByRole('cell')
+      .evaluateAll((cells) => cells.map((cell) => cell.getBoundingClientRect().x));
+  expect(await positions(previous)).toEqual(await positions(current));
+
   // Bar colour scales sit behind their values, so they need no width and stay inside their cells.
   const cells = await table.locator('td:has([data-slot="color-scale-bar"])').evaluateAll((tds) =>
     tds.map((td) => {
       const cell = td.getBoundingClientRect();
       const bar = td.querySelector('[data-slot="color-scale-bar"]')!.getBoundingClientRect();
       return {
-        value: td.scrollWidth <= td.clientWidth,
+        value: [...td.querySelectorAll('div')].every((div) => div.scrollWidth <= div.clientWidth),
         inside: bar.left >= cell.left && bar.right <= cell.right,
       };
     }),
