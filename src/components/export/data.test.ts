@@ -121,3 +121,8 @@ test('joining table pages keeps subtotal labels and exports each total once', as
     'Campaign\tRevenue\r\nA\t21\r\nB\t21\r\nSummary\t42',
   );
 });
+
+test('decimal comma CSV preserves precision and punctuation in text cells', () => {
+  const output = delimited({ columns, data: [['=1.2;"A,B"', -1234.56789]] }, ';');
+  expect(output).toBe(`"Campaign";"Revenue"\r\n"'=1.2;""A,B""";-1234,56789`);
+});

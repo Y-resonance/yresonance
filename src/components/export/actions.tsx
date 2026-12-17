@@ -35,7 +35,7 @@ import { collectPages, delimited, excel, sheet, type WidgetQueryResult } from '.
 
 const input = z.object({
   widgetId: z.string().optional(),
-  format: z.enum(['png', 'tsv', 'csv', 'xlsx', 'pdf']),
+  format: z.enum(['png', 'tsv', 'csv', 'csvDecimalComma', 'xlsx', 'pdf']),
 });
 type Action = z.infer<typeof input>;
 interface Snapshot {
@@ -146,7 +146,8 @@ export function DashboardSession({
         const file = await makeFile(report, format, widget);
         const link = document.createElement('a');
         link.href = URL.createObjectURL(file);
-        link.download = (widget ? widgetLabel(widget) : dashboard.name) + '.' + format;
+        const extension = format === 'csvDecimalComma' ? 'csv' : format;
+        link.download = (widget ? widgetLabel(widget) : dashboard.name) + '.' + extension;
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
       }
@@ -190,7 +191,7 @@ export function DashboardSession({
         {
           name: 'exportDashboard',
           description:
-            'Download all published pages as pdf, or supply widgetId to download pdf, csv or xlsx or copy png or tsv to the clipboard. Text and images support pdf and png only. Uses current view and browser permissions. Returns the action status.',
+            'Download all published pages as pdf, or supply widgetId to download pdf, xlsx, csv (decimal point, comma-separated) or csvDecimalComma (decimal comma, semicolon-separated), or copy png or tsv (browser decimal separator) to the clipboard. Text and images support pdf and png only. Uses current view and browser permissions. Returns the action status.',
           annotations: { readOnlyHint: false },
           inputSchema: z.toJSONSchema(input),
           execute: async (args) => ({ message: await latest.current(input.parse(args), 'webmcp') }),
@@ -274,9 +275,14 @@ export function WidgetMenu({
               Export
             </DropdownMenuSubTrigger>
             <DropdownMenuSubContent>
-              {hasData(widget) && <DropdownMenuItem onClick={select('csv')}>CSV</DropdownMenuItem>}
               {hasData(widget) && (
-                <DropdownMenuItem onClick={select('xlsx')}>Excel</DropdownMenuItem>
+                <>
+                  <DropdownMenuItem onClick={select('xlsx')}>Excel</DropdownMenuItem>
+                  <DropdownMenuItem onClick={select('csv')}>CSV (decimal point)</DropdownMenuItem>
+                  <DropdownMenuItem onClick={select('csvDecimalComma')}>
+                    CSV (decimal comma)
+                  </DropdownMenuItem>
+                </>
               )}
               <DropdownMenuItem onClick={select('pdf')}>
                 <File />
@@ -350,5 +356,7 @@ async function renderFile(report: Report, format: Action['format'], widget?: Das
   const table = sheet(widget.definition, result);
   if (format === 'xlsx') return excel(table);
   if (format === 'tsv') return new Blob([delimited(table, '\t')], { type: 'text/plain' });
-  return new Blob(['\uFEFF', delimited(table, ',')], { type: 'text/csv;charset=utf-8' });
+  return new Blob(['\uFEFF', delimited(table, format === 'csvDecimalComma' ? ';' : ',')], {
+    type: 'text/csv;charset=utf-8',
+  });
 }

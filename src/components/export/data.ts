@@ -101,13 +101,20 @@ export function sheet(definition: WidgetDefinition, result: WidgetQueryResult) {
 }
 
 type Sheet = ReturnType<typeof sheet>;
-export function delimited({ columns, data }: Sheet, separator: ',' | '\t') {
+export function delimited({ columns, data }: Sheet, separator: ',' | ';' | '\t') {
+  const decimal =
+    separator === '\t'
+      ? (new Intl.NumberFormat().formatToParts(1.1).find((part) => part.type === 'decimal')
+          ?.value ?? '.')
+      : separator === ';'
+        ? ','
+        : '.';
   function encode(value: string | number | null) {
-    if (typeof value === 'number') return String(value);
+    if (typeof value === 'number') return String(value).replace('.', decimal);
     let text = value ?? '';
     if (separator === '\t') text = text.replace(/[\t\r\n]/g, ' ');
     if (/^\s*[=+@\-＝＋＠－]/u.test(text)) text = "'" + text;
-    return separator === ',' ? '"' + text.replaceAll('"', '""') + '"' : text;
+    return separator !== '\t' ? '"' + text.replaceAll('"', '""') + '"' : text;
   }
   return [columns.map((c) => c.label), ...data]
     .map((row) => row.map(encode).join(separator))

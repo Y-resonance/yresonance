@@ -35,7 +35,9 @@ dashboard editor, so an agent can set the theme from either page:
 The dashboard editor, viewer and shared link also expose the browser action `exportDashboard`.
 Use `format: "pdf"` for all published pages or pass a `widgetId` for one widget.
 Widgets support `png` for the clipboard. Data widgets also support `tsv` for the current page
-on the clipboard and `csv` or `xlsx` for all matching pages within the configured limit.
+on the clipboard using the browser’s decimal separator. Downloads include all matching pages
+within the configured limit. Use `xlsx` for Excel, `csv` for decimal points and comma-separated
+columns, or `csvDecimalComma` for decimal commas and semicolon-separated columns.
 The browser may require permission or a click. This action returns a status and has
 `readOnlyHint: false` because it affects the clipboard or starts a download. It never writes
 to the dashboard. The editor's `copyWidget` still duplicates a widget.

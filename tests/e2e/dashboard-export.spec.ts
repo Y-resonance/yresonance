@@ -46,7 +46,7 @@ test('shared exports keep the visible table page and read every authorized file 
           ],
           rows: Array.from({ length: Math.min(50, 125 - start) }, (_, i) => ({
             dimension_1: 'Row ' + (start + i + 1),
-            metric_1: start + i + 1,
+            metric_1: start + i + 1.25,
             secret: 'never export',
           })),
           hasMore: start + 50 < 125,
@@ -65,19 +65,22 @@ test('shared exports keep the visible table page and read every authorized file 
   const rows = (await page.evaluate(() => navigator.clipboard.readText())).split(/\r?\n/);
   expect(rows).toHaveLength(51);
   expect(rows[0]).toBe('Campaign\tRevenue');
-  expect(rows[1]).toBe('Row 51\t51');
-  expect(rows.at(-1)).toBe('Row 100\t100');
-  for (const format of ['CSV', 'Excel']) {
+  expect(rows[1]).toBe('Row 51\t51.25');
+  expect(rows.at(-1)).toBe('Row 100\t100.25');
+  for (const format of ['CSV (decimal point)', 'CSV (decimal comma)', 'Excel']) {
     await open();
     await item('Export').click();
     const download = page.waitForEvent('download');
     await item(format).click();
     const file = await download;
     expect(requests.slice(-3)).toEqual([0, 1, 2]);
-    if (format === 'CSV') {
+    if (format !== 'Excel') {
+      expect(file.suggestedFilename()).toMatch(/\.csv$/);
       const csv = await readFile(await file.path(), 'utf8');
       expect(csv.split('\r\n')).toHaveLength(126);
-      expect(csv).toMatch(/"Row 125",125$/);
+      expect(csv.split('\r\n').at(-1)).toBe(
+        format === 'CSV (decimal comma)' ? '"Row 125";125,25' : '"Row 125",125.25',
+      );
       expect(csv).not.toContain('never export');
     }
   }
@@ -91,7 +94,7 @@ test('shared exports keep the visible table page and read every authorized file 
   changeDuringExport = true;
   await open();
   await item('Export').click();
-  await item('CSV').click();
+  await item('CSV (decimal point)').click();
   await expect(page.getByText('Dashboard changed. Reload and try again.')).toBeVisible();
 });
 
