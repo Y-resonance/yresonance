@@ -1,21 +1,21 @@
-import { Link, useLoaderData } from '@tanstack/react-router';
-import { useState, type ReactNode } from 'react';
+import { Link } from '@tanstack/react-router';
+import { useContext, useState, type ReactNode } from 'react';
 import { browserAnalytics } from '#/analytics/browser';
-import { AppSidebar } from '#/components/app-sidebar';
+import { AppSidebar, WorkspaceNavigation } from '#/components/app-sidebar';
 import { GetAccessButton, SignInAction } from '#/components/auth-actions';
 import { GitHubStarButton } from '#/components/github-link';
 import { GlobalSearch } from '#/components/global-search';
 import { ThemeToggle } from '#/components/theme-toggle';
 import { UserMenu } from '#/components/user-menu';
 import { Button } from '#/components/ui/button';
-import { SidebarProvider, SidebarTrigger } from '#/components/ui/sidebar';
+import { SidebarPreference, SidebarProvider, SidebarTrigger } from '#/components/ui/sidebar';
 import { WorkspaceGate } from '#/components/workspace-gate';
 import { appName } from '#/lib/app-name';
 import { useAuth } from '#/platform/index.ui';
 
 /**
- * Signed-in visitors get the sidebar; everyone else gets the public header bar. `title` names the
- * open page in the signed-in header, which stays pinned while the page scrolls.
+ * Workspace routes show navigation for signed-in visitors and the public header otherwise.
+ * Docs composes SidebarShell directly so the article is visible while auth loads.
  */
 export function AppShell({
   children,
@@ -29,7 +29,9 @@ export function AppShell({
   const { isLoaded, isSignedIn } = useAuth();
   const content = requireWorkspace ? <WorkspaceGate>{children}</WorkspaceGate> : children;
   return isLoaded && isSignedIn ? (
-    <SidebarShell title={title}>{content}</SidebarShell>
+    <SidebarShell title={title} sidebar={<WorkspaceNavigation />}>
+      {content}
+    </SidebarShell>
   ) : (
     <div className="min-h-screen bg-background">
       <header className="border-b bg-background">
@@ -64,23 +66,34 @@ export function AppShell({
 }
 
 // Every route renders its own shell, so the open state lives outside React to survive navigation.
-// A full page load starts from the cookie the sidebar component writes, read by the root loader.
+// A direct Docs visit receives the workspace preference after hydration. Local toggles take priority.
 let storedOpen: boolean | undefined;
 
-function SidebarShell({ children, title }: { children: ReactNode; title?: string }) {
-  const { sidebarOpen } = useLoaderData({ from: '__root__' });
-  const [open, setOpen] = useState(storedOpen ?? sidebarOpen);
+export function SidebarShell({
+  children,
+  title,
+  sidebar,
+  persistOpen = true,
+}: {
+  sidebar: ReactNode;
+  persistOpen?: boolean;
+  children: ReactNode;
+  title?: string;
+}) {
+  const preference = useContext(SidebarPreference);
+  const [open, setOpen] = useState(persistOpen ? storedOpen : true);
 
   return (
     <SidebarProvider
-      open={open}
+      persistOpen={persistOpen}
+      open={open ?? preference}
       onOpenChange={(next) => {
-        storedOpen = next;
+        if (persistOpen) storedOpen = next;
         setOpen(next);
         browserAnalytics()?.capture('sidebar_toggled', { open: next });
       }}
     >
-      <AppSidebar />
+      <AppSidebar>{sidebar}</AppSidebar>
       <div className="flex min-w-0 flex-1 flex-col bg-background">
         {/* data-app-header sets --app-header-height and the scroll padding in styles.css. */}
         <header
@@ -103,11 +116,29 @@ function SidebarShell({ children, title }: { children: ReactNode; title?: string
             <GlobalSearch />
             <GitHubStarButton className="hidden md:inline-flex" />
             <ThemeToggle />
-            <UserMenu />
+            <AccountControls />
           </div>
         </header>
         {children}
       </div>
     </SidebarProvider>
+  );
+}
+
+function AccountControls() {
+  const { isLoaded, isSignedIn } = useAuth();
+  return (
+    <div className="flex h-8 w-16 justify-end">
+      {isLoaded &&
+        (isSignedIn ? (
+          <UserMenu />
+        ) : (
+          <SignInAction>
+            <Button variant="ghost" size="sm">
+              Sign in
+            </Button>
+          </SignInAction>
+        ))}
+    </div>
   );
 }

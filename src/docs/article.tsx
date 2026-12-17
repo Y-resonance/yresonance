@@ -1,0 +1,44 @@
+import { Link, lazyRouteComponent, notFound } from '@tanstack/react-router';
+import Markdown from 'react-markdown';
+import { articles, sections as parseSections } from './articles';
+
+function Article({
+  title,
+  description,
+  slug,
+  sections,
+}: Omit<(typeof articles)[number], 'file'> & { sections: ReturnType<typeof parseSections> }) {
+  return (
+    <article className="leading-7 [&_a]:underline-offset-4 [&_img]:rounded-md [&_li]:mt-2 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:mt-4 [&_p_a]:underline [&_ul]:list-disc [&_ul]:pl-6">
+      <h2 className="text-3xl font-semibold tracking-tight">{title}</h2>
+      <p className="text-lg text-muted-foreground">{description}</p>
+      {sections.map(({ heading, id, body }) => (
+        <section key={id} className="mt-9">
+          <h3 id={id} className="mb-4 scroll-mt-5 text-xl font-semibold tracking-tight">
+            <Link to="/docs/$" params={{ _splat: slug }} hash={id} className="hover:underline">
+              {heading}
+            </Link>
+          </h3>
+          <Markdown>{body}</Markdown>
+        </section>
+      ))}
+    </article>
+  );
+}
+
+// Preload just the requested article. Only its metadata goes into router hydration data.
+const files = import.meta.glob<string>('./*.md', { query: '?raw', import: 'default' });
+const guides = articles.map(({ file, ...meta }) => ({
+  ...meta,
+  Content: lazyRouteComponent(async () => {
+    const markdown = await files[`./${file}.md`]();
+    const sections = parseSections(markdown);
+    return { default: () => <Article {...meta} sections={sections} /> };
+  }),
+}));
+
+export function guideFor(slug: string | undefined) {
+  const guide = guides.find((item) => item.slug === slug);
+  if (!guide) throw notFound();
+  return guide;
+}

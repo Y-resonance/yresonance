@@ -17,12 +17,13 @@ import { Route as MetricsRouteImport } from './routes/metrics'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ReadyRouteImport } from './routes/ready'
 import { Route as TermsRouteImport } from './routes/terms'
-import { Route as ApiSearchRouteImport } from './routes/api.search'
 import { Route as ApiYresonanceRouteImport } from './routes/api.yresonance'
 import { Route as DashboardsDashboardIdRouteImport } from './routes/dashboards.$dashboardId'
 import { Route as DatasourcesIndexRouteImport } from './routes/datasources.index'
 import { Route as DatasourcesDatasourceIdRouteImport } from './routes/datasources.$datasourceId'
 import { Route as DatasourcesNewRouteImport } from './routes/datasources.new'
+import { Route as DocsIndexRouteImport } from './routes/docs.index'
+import { Route as DocsSplatRouteImport } from './routes/docs.$'
 import { Route as ShareTokenRouteImport } from './routes/share.$token'
 import { Route as SignInSplatRouteImport } from './routes/sign-in.$'
 import { Route as SignUpSplatRouteImport } from './routes/sign-up.$'
@@ -73,11 +74,6 @@ const TermsRoute = TermsRouteImport.update({
   path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiSearchRoute = ApiSearchRouteImport.update({
-  id: '/api/search',
-  path: '/api/search',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiYresonanceRoute = ApiYresonanceRouteImport.update({
   id: '/api/yresonance',
   path: '/api/yresonance',
@@ -102,6 +98,16 @@ const DatasourcesNewRoute = DatasourcesNewRouteImport.update({
   id: '/datasources/new',
   path: '/datasources/new',
   getParentRoute: () => rootRouteImport,
+} as any)
+const DocsIndexRoute = DocsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => DocsRoute,
+} as any)
+const DocsSplatRoute = DocsSplatRouteImport.update({
+  id: '/$',
+  path: '/$',
+  getParentRoute: () => DocsRoute,
 } as any)
 const ShareTokenRoute = ShareTokenRouteImport.update({
   id: '/share/$token',
@@ -155,22 +161,23 @@ const ApiDashboardsDashboardIdAssetsAssetIdRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/docs': typeof DocsRoute
+  '/docs': typeof DocsRouteWithChildren
   '/health': typeof HealthRoute
   '/imprint': typeof ImprintRoute
   '/metrics': typeof MetricsRoute
   '/privacy': typeof PrivacyRoute
   '/ready': typeof ReadyRoute
   '/terms': typeof TermsRoute
-  '/api/search': typeof ApiSearchRoute
   '/api/yresonance': typeof ApiYresonanceRoute
   '/dashboards/$dashboardId': typeof DashboardsDashboardIdRoute
   '/datasources/$datasourceId': typeof DatasourcesDatasourceIdRoute
   '/datasources/new': typeof DatasourcesNewRoute
+  '/docs/$': typeof DocsSplatRoute
   '/share/$token': typeof ShareTokenRoute
   '/sign-in/$': typeof SignInSplatRoute
   '/sign-up/$': typeof SignUpSplatRoute
   '/datasources/': typeof DatasourcesIndexRoute
+  '/docs/': typeof DocsIndexRoute
   '/api/connector-file/$token': typeof ApiConnectorFileTokenRoute
   '/api/datasource-upload/$token': typeof ApiDatasourceUploadTokenRoute
   '/dashboards/$dashboardId/settings': typeof DashboardsDashboardIdSettingsRoute
@@ -180,22 +187,22 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/docs': typeof DocsRoute
   '/health': typeof HealthRoute
   '/imprint': typeof ImprintRoute
   '/metrics': typeof MetricsRoute
   '/privacy': typeof PrivacyRoute
   '/ready': typeof ReadyRoute
   '/terms': typeof TermsRoute
-  '/api/search': typeof ApiSearchRoute
   '/api/yresonance': typeof ApiYresonanceRoute
   '/dashboards/$dashboardId': typeof DashboardsDashboardIdRoute
   '/datasources/$datasourceId': typeof DatasourcesDatasourceIdRoute
   '/datasources/new': typeof DatasourcesNewRoute
+  '/docs/$': typeof DocsSplatRoute
   '/share/$token': typeof ShareTokenRoute
   '/sign-in/$': typeof SignInSplatRoute
   '/sign-up/$': typeof SignUpSplatRoute
   '/datasources': typeof DatasourcesIndexRoute
+  '/docs': typeof DocsIndexRoute
   '/api/connector-file/$token': typeof ApiConnectorFileTokenRoute
   '/api/datasource-upload/$token': typeof ApiDatasourceUploadTokenRoute
   '/dashboards/$dashboardId/settings': typeof DashboardsDashboardIdSettingsRoute
@@ -206,22 +213,23 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/docs': typeof DocsRoute
+  '/docs': typeof DocsRouteWithChildren
   '/health': typeof HealthRoute
   '/imprint': typeof ImprintRoute
   '/metrics': typeof MetricsRoute
   '/privacy': typeof PrivacyRoute
   '/ready': typeof ReadyRoute
   '/terms': typeof TermsRoute
-  '/api/search': typeof ApiSearchRoute
   '/api/yresonance': typeof ApiYresonanceRoute
   '/dashboards/$dashboardId': typeof DashboardsDashboardIdRoute
   '/datasources/$datasourceId': typeof DatasourcesDatasourceIdRoute
   '/datasources/new': typeof DatasourcesNewRoute
+  '/docs/$': typeof DocsSplatRoute
   '/share/$token': typeof ShareTokenRoute
   '/sign-in/$': typeof SignInSplatRoute
   '/sign-up/$': typeof SignUpSplatRoute
   '/datasources/': typeof DatasourcesIndexRoute
+  '/docs/': typeof DocsIndexRoute
   '/api/connector-file/$token': typeof ApiConnectorFileTokenRoute
   '/api/datasource-upload/$token': typeof ApiDatasourceUploadTokenRoute
   '/dashboards/$dashboardId_/settings': typeof DashboardsDashboardIdSettingsRoute
@@ -240,15 +248,16 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/ready'
     | '/terms'
-    | '/api/search'
     | '/api/yresonance'
     | '/dashboards/$dashboardId'
     | '/datasources/$datasourceId'
     | '/datasources/new'
+    | '/docs/$'
     | '/share/$token'
     | '/sign-in/$'
     | '/sign-up/$'
     | '/datasources/'
+    | '/docs/'
     | '/api/connector-file/$token'
     | '/api/datasource-upload/$token'
     | '/dashboards/$dashboardId/settings'
@@ -258,22 +267,22 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/docs'
     | '/health'
     | '/imprint'
     | '/metrics'
     | '/privacy'
     | '/ready'
     | '/terms'
-    | '/api/search'
     | '/api/yresonance'
     | '/dashboards/$dashboardId'
     | '/datasources/$datasourceId'
     | '/datasources/new'
+    | '/docs/$'
     | '/share/$token'
     | '/sign-in/$'
     | '/sign-up/$'
     | '/datasources'
+    | '/docs'
     | '/api/connector-file/$token'
     | '/api/datasource-upload/$token'
     | '/dashboards/$dashboardId/settings'
@@ -290,15 +299,16 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/ready'
     | '/terms'
-    | '/api/search'
     | '/api/yresonance'
     | '/dashboards/$dashboardId'
     | '/datasources/$datasourceId'
     | '/datasources/new'
+    | '/docs/$'
     | '/share/$token'
     | '/sign-in/$'
     | '/sign-up/$'
     | '/datasources/'
+    | '/docs/'
     | '/api/connector-file/$token'
     | '/api/datasource-upload/$token'
     | '/dashboards/$dashboardId_/settings'
@@ -309,14 +319,13 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  DocsRoute: typeof DocsRoute
+  DocsRoute: typeof DocsRouteWithChildren
   HealthRoute: typeof HealthRoute
   ImprintRoute: typeof ImprintRoute
   MetricsRoute: typeof MetricsRoute
   PrivacyRoute: typeof PrivacyRoute
   ReadyRoute: typeof ReadyRoute
   TermsRoute: typeof TermsRoute
-  ApiSearchRoute: typeof ApiSearchRoute
   ApiYresonanceRoute: typeof ApiYresonanceRoute
   DashboardsDashboardIdRoute: typeof DashboardsDashboardIdRoute
   DatasourcesDatasourceIdRoute: typeof DatasourcesDatasourceIdRoute
@@ -390,13 +399,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/search': {
-      id: '/api/search'
-      path: '/api/search'
-      fullPath: '/api/search'
-      preLoaderRoute: typeof ApiSearchRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/yresonance': {
       id: '/api/yresonance'
       path: '/api/yresonance'
@@ -431,6 +433,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/datasources/new'
       preLoaderRoute: typeof DatasourcesNewRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/docs/': {
+      id: '/docs/'
+      path: '/'
+      fullPath: '/docs/'
+      preLoaderRoute: typeof DocsIndexRouteImport
+      parentRoute: typeof DocsRoute
+    }
+    '/docs/$': {
+      id: '/docs/$'
+      path: '/$'
+      fullPath: '/docs/$'
+      preLoaderRoute: typeof DocsSplatRouteImport
+      parentRoute: typeof DocsRoute
     }
     '/share/$token': {
       id: '/share/$token'
@@ -498,6 +514,18 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface DocsRouteChildren {
+  DocsSplatRoute: typeof DocsSplatRoute
+  DocsIndexRoute: typeof DocsIndexRoute
+}
+
+const DocsRouteChildren: DocsRouteChildren = {
+  DocsSplatRoute: DocsSplatRoute,
+  DocsIndexRoute: DocsIndexRoute,
+}
+
+const DocsRouteWithChildren = DocsRoute._addFileChildren(DocsRouteChildren)
+
 interface ApiDashboardsDashboardIdAssetsRouteChildren {
   ApiDashboardsDashboardIdAssetsAssetIdRoute: typeof ApiDashboardsDashboardIdAssetsAssetIdRoute
 }
@@ -515,14 +543,13 @@ const ApiDashboardsDashboardIdAssetsRouteWithChildren =
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  DocsRoute: DocsRoute,
+  DocsRoute: DocsRouteWithChildren,
   HealthRoute: HealthRoute,
   ImprintRoute: ImprintRoute,
   MetricsRoute: MetricsRoute,
   PrivacyRoute: PrivacyRoute,
   ReadyRoute: ReadyRoute,
   TermsRoute: TermsRoute,
-  ApiSearchRoute: ApiSearchRoute,
   ApiYresonanceRoute: ApiYresonanceRoute,
   DashboardsDashboardIdRoute: DashboardsDashboardIdRoute,
   DatasourcesDatasourceIdRoute: DatasourcesDatasourceIdRoute,

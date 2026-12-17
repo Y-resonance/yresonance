@@ -22,7 +22,6 @@ import {
 import {
   Sidebar,
   SidebarContent,
-  SidebarFooter,
   SidebarGroup,
   SidebarGroupLabel,
   SidebarHeader,
@@ -58,19 +57,9 @@ const navigation = [
   },
 ] as const;
 
-/**
- * Navigation of the signed-in app. Collapses to an icon rail on desktop (top bar button,
- * Ctrl/Cmd+B or the rail edge) and opens as a sheet on mobile. Search, theme and account stay
- * in the top bar. While a dashboard is open its pages are listed below the two sections.
- * Each section shows how many items it lists, in the tooltip when collapsed.
- */
-export function AppSidebar() {
-  const pathname = useLocation({ select: (location) => location.pathname });
-  const counts = useNavigationCounts(pathname);
-  const { isMobile, setOpenMobile } = useSidebar();
-  const closeMobile = () => {
-    if (isMobile) setOpenMobile(false);
-  };
+// The shared frame collapses to an icon rail on desktop and a sheet on mobile.
+export function AppSidebar({ children }: { children: React.ReactNode }) {
+  const closeMobile = useCloseMobile();
 
   return (
     <Sidebar collapsible="icon">
@@ -87,43 +76,55 @@ export function AppSidebar() {
           </span>
         </Link>
       </SidebarHeader>
-      <SidebarContent>
-        <SidebarGroup>
-          <SidebarMenu>
-            {navigation.map((item) => {
-              const count = counts?.[item.count].length;
-              return (
-                <SidebarMenuItem key={item.to}>
-                  <SidebarMenuButton
-                    isActive={item.isActive(pathname)}
-                    tooltip={count === undefined ? item.label : `${item.label} · ${count}`}
-                    render={<Link to={item.to} onClick={closeMobile} />}
-                  >
-                    <item.icon />
-                    <span>{item.label}</span>
-                  </SidebarMenuButton>
-                  {count === undefined ? null : (
-                    <SidebarMenuBadge className="text-muted-foreground">{count}</SidebarMenuBadge>
-                  )}
-                </SidebarMenuItem>
-              );
-            })}
-          </SidebarMenu>
-        </SidebarGroup>
-        <DashboardPagesNav onNavigate={closeMobile} />
-      </SidebarContent>
-      <SidebarFooter>
+      <SidebarContent>{children}</SidebarContent>
+      <SidebarRail />
+    </Sidebar>
+  );
+}
+
+export function useCloseMobile() {
+  const { isMobile, setOpenMobile } = useSidebar();
+  return () => {
+    if (isMobile) setOpenMobile(false);
+  };
+}
+
+export function WorkspaceNavigation() {
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const closeMobile = useCloseMobile();
+  const counts = useNavigationCounts(pathname);
+  return (
+    <>
+      <SidebarGroup>
         <SidebarMenu>
+          {navigation.map((item) => {
+            const count = counts?.[item.count].length;
+            return (
+              <SidebarMenuItem key={item.to}>
+                <SidebarMenuButton
+                  isActive={item.isActive(pathname)}
+                  tooltip={count === undefined ? item.label : `${item.label} · ${count}`}
+                  render={<Link to={item.to} onClick={closeMobile} />}
+                >
+                  <item.icon />
+                  <span>{item.label}</span>
+                </SidebarMenuButton>
+                {count === undefined ? null : (
+                  <SidebarMenuBadge className="text-muted-foreground">{count}</SidebarMenuBadge>
+                )}
+              </SidebarMenuItem>
+            );
+          })}
           <SidebarMenuItem>
-            <SidebarMenuButton tooltip="Help" render={<Link to="/docs" onClick={closeMobile} />}>
+            <SidebarMenuButton tooltip="Docs" render={<Link to="/docs" onClick={closeMobile} />}>
               <BookOpenIcon />
-              <span>Help</span>
+              <span>Docs</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
-      </SidebarFooter>
-      <SidebarRail />
-    </Sidebar>
+      </SidebarGroup>
+      <DashboardPagesNav onNavigate={closeMobile} />
+    </>
   );
 }
 

@@ -46,6 +46,7 @@ test('the signed-out product shell is usable', async ({ page }) => {
 test('the public header opens the dashboard guide without signing in', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('banner').getByRole('link', { name: 'Docs' }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Your first dashboard' }).click();
   await expect(page.getByRole('heading', { name: 'Your first dashboard' })).toBeVisible();
 });
 

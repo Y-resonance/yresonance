@@ -122,7 +122,10 @@ bunx --bun vite build
 ```
 
 The build writes `dist/client` (static files) and `dist/server/server.js`, which exports a
-standard `fetch` handler. Serve both from a small entry file:
+standard `fetch` handler. Serve `/docs` and guide URLs from their corresponding `.html` files
+before invoking the handler. For example, `/docs/dashboards/scorecards` maps to
+`dist/client/docs/dashboards/scorecards.html`. Existing servers without this mapping still
+render Docs on demand. The following Bun entry serves both static files and the app.
 
 ```ts
 // server.ts
@@ -137,7 +140,13 @@ Bun.serve({
   idleTimeout: 60,
   async fetch(request) {
     const url = new URL(request.url);
-    const file = Bun.file(join(client, url.pathname));
+    // Docs are prerendered as flat HTML files with extensionless public URLs.
+    const path = url.pathname;
+    if (request.method === 'GET' && (path === '/docs' || path.startsWith('/docs/'))) {
+      const page = Bun.file(join(client, path + '.html'));
+      if (await page.exists()) return new Response(page);
+    }
+    const file = Bun.file(join(client, path));
     if (url.pathname !== '/' && (await file.exists())) return new Response(file);
     // Behind a proxy that ends TLS, pass the public scheme on. The OIDC callback URL and
     // Secure cookies are derived from the request URL.

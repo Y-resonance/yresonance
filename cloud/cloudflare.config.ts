@@ -16,7 +16,7 @@ type Target = {
   clickhouseDatabase: string;
   queryCacheName: string;
   bucket: string;
-  hyperdrive: { id: string; dev?: { connectionString: string } };
+  hyperdriveId: string;
   kvNamespaceId: string;
   analyticsDataset: string;
   // The existing container application. Each Durable Object namespace holds exactly one, and a
@@ -33,10 +33,7 @@ const production: Target = {
   clickhouseDatabase: 'yresonance_production',
   queryCacheName: 'yresonance-query-cache',
   bucket: 'yresonance-data',
-  hyperdrive: {
-    id: 'ccc3b5bc67314be5b8ee5ddc6a6486bd',
-    dev: { connectionString: 'postgres://yresonance:yresonance@localhost:5432/yresonance' },
-  },
+  hyperdriveId: 'ccc3b5bc67314be5b8ee5ddc6a6486bd',
   kvNamespaceId: '54b4bb2fee024effa8e3bc5f995aea17',
   analyticsDataset: 'yresonance_product',
   containerName: 'yresonance-queryenginecontainer',
@@ -52,7 +49,7 @@ const sharedPreview: Target = {
   clickhouseDatabase: 'yresonance_preview_shared',
   queryCacheName: 'yresonance-query-cache-preview',
   bucket: 'yresonance-data-preview',
-  hyperdrive: { id: 'da428f6707c2447db29ced6da0a723b4' },
+  hyperdriveId: 'da428f6707c2447db29ced6da0a723b4',
   kvNamespaceId: '47783b0d496e4257bb1fe168cfbf28f6',
   analyticsDataset: 'yresonance_product_preview',
   // Wrangler appended the environment name.
@@ -76,7 +73,7 @@ function branchPreview(): Target {
     clickhouseDatabase: resources.clickhouseDatabase,
     queryCacheName: resources.resourceName,
     bucket: resources.resourceName,
-    hyperdrive: { id: resources.hyperdriveId },
+    hyperdriveId: resources.hyperdriveId,
     kvNamespaceId: resources.kvNamespaceId,
     analyticsDataset: 'yresonance_product_preview',
     containerName: resources.containerName,
@@ -121,7 +118,11 @@ function config(target: Target) {
         INTERNAL_R2_SIGNING_SECRET: bindings.secret(),
         UPLOAD_SIGNING_SECRET: bindings.secret(),
         RESET_ADMIN_TOKEN: bindings.secret(),
-        HYPERDRIVE: bindings.hyperdrive(target.hyperdrive),
+        HYPERDRIVE: bindings.hyperdrive({
+          id: target.hyperdriveId,
+          // TanStack prerenders Docs in a local preview server for every build target.
+          dev: { connectionString: 'postgres://yresonance:yresonance@localhost:5432/yresonance' },
+        }),
         QUERY_CACHE: bindings.kv({ id: target.kvNamespaceId }),
         DATA: bindings.r2({ name: target.bucket }),
         PRODUCT_ANALYTICS: bindings.analyticsEngineDataset({ name: target.analyticsDataset }),

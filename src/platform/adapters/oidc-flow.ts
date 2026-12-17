@@ -24,7 +24,8 @@ const COOKIE_CHUNK = 3500;
 const REFRESH_LEEWAY_MS = 30_000;
 // Reachable while signed out: share links, health probes, docs, legal pages and every API route,
 // which authenticate on their own.
-const publicPaths = /^\/(share|api|auth|_serverFn)\/|^\/(health|ready|docs|imprint|privacy|terms)$/;
+const publicPaths =
+  /^\/(share|api|auth|_serverFn|docs)\/|^\/(health|ready|docs|imprint|privacy|terms)$/;
 
 const sessionSchema = z.object({
   userId: z.string(),
