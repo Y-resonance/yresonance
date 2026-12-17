@@ -1237,6 +1237,13 @@ function DrillBreadcrumb({
   );
 }
 
+// BigQuery can return INT64 values as strings beyond Number's exact range.
+function comparableGaugeValue(value: unknown) {
+  return typeof value === 'string' && /^[+-]?\d+$/u.test(value.trim())
+    ? BigInt(value)
+    : Number(value);
+}
+
 export function Result({
   definition,
   theme,
@@ -1288,8 +1295,12 @@ export function Result({
       parsedMaximum !== undefined && Number.isFinite(parsedMaximum) && parsedMaximum > 0
         ? parsedMaximum
         : undefined;
-    const valueClasses = valueStyleClasses(definition.valueStyle);
-    const goalReached = numericMaximum !== undefined && Number(value) >= numericMaximum;
+    const valueClasses = valueStyleClasses(
+      definition.valueStyle,
+      numericMaximum === undefined ? 'single' : 'goal',
+    );
+    const goalReached =
+      numericMaximum !== undefined && comparableGaugeValue(value) >= comparableGaugeValue(maximum);
     return (
       <div className={cn('@container space-y-2', valueClasses.box)}>
         {numericMaximum !== undefined ? (
@@ -1298,10 +1309,11 @@ export function Result({
             <p
               className={cn(
                 'flex-auto text-right font-semibold',
-                textStyleClasses(definition.valueStyle),
+                valueClasses.value,
+                valueClasses.box,
               )}
             >
-              {formatValue(value, metric)} / {formatValue(numericMaximum, metric)}
+              {formatValue(value, metric)} / {formatValue(maximum, metric)}
               {goalReached && (
                 <CircleCheck
                   role="img"
@@ -1322,7 +1334,7 @@ export function Result({
         {numericMaximum !== undefined ? (
           <div
             className="h-2 overflow-hidden rounded-full bg-muted"
-            aria-label={`${String(value)} of ${numericMaximum}`}
+            aria-label={`${String(value)} of ${String(maximum)}`}
           >
             <div
               className={cn(

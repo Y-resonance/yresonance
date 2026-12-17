@@ -121,6 +121,15 @@ describe('widget result rendering', () => {
     expect(gauge).not.toContain('Goal reached');
   });
 
+  it('distinguishes adjacent large integer values from a library goal', () => {
+    const gauge = render(
+      { ...base, type: 'gauge', metric, upperLimit: { kind: 'library', libraryMetricId: 'limit' } },
+      [{ metric_1: '9007199254740992', upper_limit: '9007199254740993' }],
+    );
+    expect(gauge).toContain('9007199254740992 / 9007199254740993');
+    expect(gauge).not.toContain('Goal reached');
+  });
+
   it.each([100, 105])('marks a manual goal reached at %i without capping the value', (value) => {
     const gauge = render(
       { ...base, type: 'gauge', metric, upperLimit: { kind: 'manual', value: 100 } },

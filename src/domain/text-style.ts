@@ -73,14 +73,25 @@ const valueSizes = {
   lg: 'text-[clamp(1.5rem,18cqi,3rem)]',
 } as const;
 
+// Leave room for the label and both numbers on gauges with a goal.
+const goalSizes = {
+  sm: 'text-[clamp(0.75rem,3.5cqi,1rem)]',
+  base: 'text-[clamp(0.875rem,4cqi,1.125rem)]',
+  lg: 'text-[clamp(1rem,5cqi,1.5rem)]',
+} as const;
+
 /**
  * Classes for a scorecard or gauge value. Alignment goes on the box so the comparison line below
  * the value follows it, while the rest only styles the value itself.
  */
-export function valueStyleClasses(style: ValueStyle | undefined) {
+export function valueStyleClasses(
+  style: ValueStyle | undefined,
+  variant: 'single' | 'goal' = 'single',
+) {
+  const scale = variant === 'goal' ? goalSizes : valueSizes;
   const { size = 'base', align, ...text } = style ?? {};
   return {
     box: align && alignments[align],
-    value: [valueSizes[size], textStyleClasses(text)].filter(Boolean).join(' '),
+    value: [scale[size], textStyleClasses(text)].filter(Boolean).join(' '),
   };
 }
