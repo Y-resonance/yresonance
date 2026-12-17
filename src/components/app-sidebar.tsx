@@ -1,6 +1,5 @@
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import {
-  ArrowLeftIcon,
   BookOpenIcon,
   DatabaseIcon,
   LayoutDashboardIcon,
@@ -34,7 +33,6 @@ import {
   SidebarRail,
   useSidebar,
 } from '#/components/ui/sidebar';
-import { articles } from '#/docs/articles';
 import { activeDashboardPage } from '#/domain/dashboard-pages';
 import { appName } from '#/lib/app-name';
 import { useAuth } from '#/platform/index.ui';
@@ -59,19 +57,9 @@ const navigation = [
   },
 ] as const;
 
-/**
- * Navigation of the signed-in app. Collapses to an icon rail on desktop (top bar button,
- * Ctrl/Cmd+B or the rail edge) and opens as a sheet on mobile. Search, theme and account stay
- * in the top bar. While a dashboard is open its pages are listed below the main navigation.
- * Each workspace section shows how many items it lists, in the tooltip when collapsed.
- */
-export function AppSidebar({ docs }: { docs: boolean }) {
-  const pathname = useLocation({ select: (location) => location.pathname });
-  const { isSignedIn } = useAuth();
-  const { isMobile, setOpenMobile } = useSidebar();
-  const closeMobile = () => {
-    if (isMobile) setOpenMobile(false);
-  };
+// The shared frame collapses to an icon rail on desktop and a sheet on mobile.
+export function AppSidebar({ children }: { children: React.ReactNode }) {
+  const closeMobile = useCloseMobile();
 
   return (
     <Sidebar collapsible="icon">
@@ -88,85 +76,22 @@ export function AppSidebar({ docs }: { docs: boolean }) {
           </span>
         </Link>
       </SidebarHeader>
-      <SidebarContent>
-        {docs ? (
-          <SidebarGroup className="motion-safe:animate-in motion-safe:slide-in-from-right-full">
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  tooltip={isSignedIn ? 'Back to workspace' : 'Home'}
-                  render={<Link to="/" onClick={closeMobile} />}
-                >
-                  <ArrowLeftIcon />
-                  <span>{isSignedIn ? 'Back to workspace' : 'Home'}</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  tooltip="Overview"
-                  isActive={pathname === '/docs'}
-                  render={<Link to="/docs" activeOptions={{ exact: true }} onClick={closeMobile} />}
-                >
-                  <BookOpenIcon />
-                  <span>Overview</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
-            <SidebarGroupLabel>Dashboards</SidebarGroupLabel>
-            <SidebarMenu aria-label="Articles">
-              {articles.map(({ slug, title, sections }, index) => {
-                const active = pathname === '/docs/' + slug;
-                return (
-                  <SidebarMenuItem key={slug}>
-                    <SidebarMenuButton
-                      tooltip={title}
-                      isActive={active}
-                      render={<Link to="/docs/$" params={{ _splat: slug }} onClick={closeMobile} />}
-                    >
-                      <span className="hidden group-data-[collapsible=icon]:inline">
-                        {index + 1}
-                      </span>
-                      <span className="group-data-[collapsible=icon]:sr-only">{title}</span>
-                    </SidebarMenuButton>
-                    {active && (
-                      <ul className="ml-3 border-l pl-3 group-data-[collapsible=icon]:hidden">
-                        {sections.map(({ id, heading }) => (
-                          <li key={id}>
-                            <Link
-                              className="block py-1.5 text-sm text-muted-foreground hover:text-foreground"
-                              to="/docs/$"
-                              params={{ _splat: slug }}
-                              hash={id}
-                              activeOptions={{ includeHash: true }}
-                              onClick={closeMobile}
-                            >
-                              {heading}
-                            </Link>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </SidebarMenuItem>
-                );
-              })}
-            </SidebarMenu>
-          </SidebarGroup>
-        ) : (
-          <WorkspaceNavigation pathname={pathname} closeMobile={closeMobile} />
-        )}
-      </SidebarContent>
+      <SidebarContent>{children}</SidebarContent>
       <SidebarRail />
     </Sidebar>
   );
 }
 
-function WorkspaceNavigation({
-  pathname,
-  closeMobile,
-}: {
-  pathname: string;
-  closeMobile: () => void;
-}) {
+export function useCloseMobile() {
+  const { isMobile, setOpenMobile } = useSidebar();
+  return () => {
+    if (isMobile) setOpenMobile(false);
+  };
+}
+
+export function WorkspaceNavigation() {
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const closeMobile = useCloseMobile();
   const counts = useNavigationCounts(pathname);
   return (
     <>

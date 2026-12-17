@@ -9,7 +9,7 @@ import {
   SearchIcon,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { searchDocs } from '#/docs/articles';
+import { useQuery } from '@tanstack/react-query';
 import { useApiQuery } from '#/api/query';
 import { browserAnalytics } from '#/analytics/browser';
 import { Button } from '#/components/ui/button';
@@ -38,13 +38,8 @@ interface SearchData {
 const pageSize = 10;
 
 export function GlobalSearch() {
-  const { isLoaded, isSignedIn, orgId, userId } = useAuth();
+  const { isLoaded, isSignedIn, orgId } = useAuth();
   const workspace = Boolean(isLoaded && isSignedIn && orgId);
-  // Remount on account or workspace changes so results never cross sessions.
-  return <SearchDialog key={workspace ? `${userId}:${orgId}` : 'public'} workspace={workspace} />;
-}
-
-function SearchDialog({ workspace }: { workspace: boolean }) {
   const label = workspace ? 'Search dashboards, datasources and docs' : 'Search docs';
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -58,9 +53,15 @@ function SearchDialog({ workspace }: { workspace: boolean }) {
     { action: 'bootstrap' },
     { enabled: open && workspace, staleTime: 0 },
   );
+  const docs = useQuery({
+    queryKey: ['docs-search'],
+    queryFn: async () => (await import('virtual:docs-search')).entries,
+    enabled: open,
+    staleTime: Infinity,
+  });
   const error = workspace && queryError?.message;
   const data = workspace && !error ? cached : undefined;
-  const loading = workspace && !data && !error;
+  const loading = (workspace && !data && !error) || docs.isLoading;
 
   const changeOpen = useCallback((nextOpen: boolean, source = 'navbar') => {
     if (nextOpen) {
@@ -92,7 +93,14 @@ function SearchDialog({ workspace }: { workspace: boolean }) {
     ...(data?.dashboards ?? []).map((item) => ({ ...item, kind: 'dashboard' as const })),
     ...(data?.dataSources ?? []).map((item) => ({ ...item, kind: 'datasource' as const })),
   ].filter((item) => item.name.toLocaleLowerCase().includes(search));
-  const results = [...resources, ...(search || !workspace ? searchDocs(search) : [])];
+  const matches = (docs.data ?? [])
+    .filter((item) => (search ? item.text.includes(search) : !workspace && !item.hash))
+    .map((item) => ({
+      ...item,
+      kind: 'docs' as const,
+      id: item.slug + (item.hash ? '#' + item.hash : ''),
+    }));
+  const results = [...resources, ...matches];
   const pageCount = Math.max(1, Math.ceil(results.length / pageSize));
   const visible = results.slice((page - 1) * pageSize, page * pageSize);
 
@@ -154,10 +162,17 @@ function SearchDialog({ workspace }: { workspace: boolean }) {
             }}
           />
           <CommandList key={`${query}:${page}`} aria-busy={loading}>
-            {error ? (
+            {error || docs.error ? (
               <div className="flex flex-col items-center gap-2 p-4" role="alert">
-                <p>{error}</p>
-                <Button variant="outline" size="sm" onClick={() => void refetch()}>
+                <p>{error || 'Docs search unavailable'}</p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    if (error) void refetch();
+                    if (docs.error) void docs.refetch();
+                  }}
+                >
                   Retry
                 </Button>
               </div>

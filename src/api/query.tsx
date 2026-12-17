@@ -164,7 +164,13 @@ export function useApi(): ApiExecutor {
 
 // Remount account-owned UI immediately, then cancel and remove its old cache. Pending
 // responses cannot populate the new account's keys. No browser cache is persisted.
-export function ApiSessionBoundary({ children }: { children: ReactNode }) {
+export function ApiSessionBoundary({
+  children,
+  publicPage,
+}: {
+  children: ReactNode;
+  publicPage: boolean;
+}) {
   const client = useQueryClient();
   const { scope } = useApiScope();
   const activeScope = useRef(scope);
@@ -178,7 +184,7 @@ export function ApiSessionBoundary({ children }: { children: ReactNode }) {
   );
   return (
     <activeScopeContext.Provider value={activeScope}>
-      <Fragment key={scope}>{children}</Fragment>
+      <Fragment key={publicPage ? 'public' : scope}>{children}</Fragment>
     </activeScopeContext.Provider>
   );
 }

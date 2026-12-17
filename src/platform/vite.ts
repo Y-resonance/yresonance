@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
@@ -5,6 +6,8 @@ import { tanstackStart } from '@tanstack/react-start/plugin/vite';
 import viteReact from '@vitejs/plugin-react';
 import type { PluginOption } from 'vite';
 import { imagetools } from 'vite-imagetools';
+import { articles } from '../docs/articles.ts';
+import { buildIndexes } from '../docs/indexes.ts';
 import { authUiAlias } from './auth-ui-alias.ts';
 
 // The compiled plugin lives at dist/platform/vite.js, the same depth as this source file.
@@ -33,6 +36,20 @@ export function yresonance(options: YresonanceOptions = {}): PluginOption[] {
   return [
     {
       name: 'yresonance',
+      resolveId(id) {
+        if (id === 'virtual:docs-navigation' || id === 'virtual:docs-search') return '\0' + id;
+      },
+      load(id) {
+        if (id !== '\0virtual:docs-navigation' && id !== '\0virtual:docs-search') return;
+        const { navigation, search } = buildIndexes((file) => {
+          const path = resolve(sourceDirectory, 'docs', file + '.md');
+          this.addWatchFile(path);
+          return readFileSync(path, 'utf8');
+        });
+        return id === '\0virtual:docs-navigation'
+          ? 'export const articles = ' + JSON.stringify(navigation)
+          : 'export const entries = ' + JSON.stringify(search);
+      },
       // The other plugins read the root in their own config hooks, so this one has to run first.
       enforce: 'pre',
       config: () => ({
@@ -61,7 +78,17 @@ export function yresonance(options: YresonanceOptions = {}): PluginOption[] {
     },
     imagetools(),
     tailwindcss(),
-    tanstackStart(),
+    tanstackStart({
+      prerender: {
+        enabled: true,
+        autoStaticPathsDiscovery: false,
+        autoSubfolderIndex: false,
+        crawlLinks: false,
+      },
+      pages: ['/docs', ...articles.map((article) => '/docs/' + article.slug)].map((path) => ({
+        path,
+      })),
+    }),
     viteReact({
       // Both filters skip node_modules by default, which would leave an installed app uncompiled.
       compiler: { sources: [sourceDirectory] },

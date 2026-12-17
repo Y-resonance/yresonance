@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react';
 import { defineAuthUi, type AuthActions, type BrowserSession } from '../ui';
 
-const sessionContext = createContext<BrowserSession | null>(null);
+const sessionContext = createContext<BrowserSession | null | undefined>(null);
 
 // No browser SDK: every action is a navigation to a server route of the adapter.
 const actions: AuthActions = {
@@ -20,13 +20,15 @@ const actions: AuthActions = {
 
 /** UI half of the OpenID Connect adapter. The server resolves the session for it. */
 export default defineAuthUi({
-  Provider: ({ session, children }) => (
-    <sessionContext.Provider value={session}>{children}</sessionContext.Provider>
+  Provider: ({ session, pending, children }) => (
+    <sessionContext.Provider value={pending ? undefined : session}>
+      {children}
+    </sessionContext.Provider>
   ),
   useAuth() {
     const session = useContext(sessionContext);
     return {
-      isLoaded: true,
+      isLoaded: session !== undefined,
       isSignedIn: Boolean(session),
       userId: session?.userId ?? null,
       orgId: session?.orgId ?? null,

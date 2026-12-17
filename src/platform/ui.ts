@@ -44,7 +44,11 @@ export interface AuthCapabilities {
  * these hooks; only credential forms and workspace selection stay with the provider.
  */
 export interface AuthUi {
-  Provider: ComponentType<{ session: BrowserSession | null; children: ReactNode }>;
+  Provider: ComponentType<{
+    session: BrowserSession | null;
+    pending?: boolean;
+    children: ReactNode;
+  }>;
   useAuth(): AuthState;
   useAuthActions(): AuthActions;
   useAuthCapabilities(): AuthCapabilities;

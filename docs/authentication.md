@@ -96,7 +96,10 @@ Users, passwords and roles are managed in the provider, not in yresonance.
   prompt.
 - Signed-out page visits are redirected to the login and return to the requested page.
   Unlisted share links (`/share/...`), the legal pages, health checks and documentation (`/docs` and its articles)
-  stay reachable. API routes handle authentication themselves. Signed-out search runs locally
+  stay reachable. Docs HTML is public and bypasses session resolution. Its browser request
+  for account controls uses the usual authenticated middleware. Custom auth providers can
+  use the optional `pending` prop to distinguish a pending session from a signed-out visitor.
+  API routes handle authentication themselves. Signed-out search runs locally
   against the bundled documentation and sends no workspace requests.
 - A failed sign-in logs one JSON line with `event: "yresonance.auth_login"` and
   `result: "error"`. When the provider's ID token fails a check, such as a wrong issuer or

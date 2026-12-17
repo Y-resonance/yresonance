@@ -1,7 +1,7 @@
-import { Link, useLoaderData, useLocation } from '@tanstack/react-router';
+import { Link, useLoaderData } from '@tanstack/react-router';
 import { useState, type ReactNode } from 'react';
 import { browserAnalytics } from '#/analytics/browser';
-import { AppSidebar } from '#/components/app-sidebar';
+import { AppSidebar, WorkspaceNavigation } from '#/components/app-sidebar';
 import { GetAccessButton, SignInAction } from '#/components/auth-actions';
 import { GitHubStarButton } from '#/components/github-link';
 import { GlobalSearch } from '#/components/global-search';
@@ -14,8 +14,8 @@ import { appName } from '#/lib/app-name';
 import { useAuth } from '#/platform/index.ui';
 
 /**
- * Docs and signed-in visitors get the sidebar; everyone else gets the public header bar. `title` names the
- * open page in the signed-in header, which stays pinned while the page scrolls.
+ * Workspace routes show navigation for signed-in visitors and the public header otherwise.
+ * Docs composes SidebarShell directly so the article is visible while auth loads.
  */
 export function AppShell({
   children,
@@ -27,12 +27,9 @@ export function AppShell({
   requireWorkspace?: boolean;
 }) {
   const { isLoaded, isSignedIn } = useAuth();
-  const docs = useLocation({
-    select: ({ pathname }) => pathname === '/docs' || pathname.startsWith('/docs/'),
-  });
   const content = requireWorkspace ? <WorkspaceGate>{children}</WorkspaceGate> : children;
-  return docs || (isLoaded && isSignedIn) ? (
-    <SidebarShell title={title} docs={docs}>
+  return isLoaded && isSignedIn ? (
+    <SidebarShell title={title} sidebar={<WorkspaceNavigation />}>
       {content}
     </SidebarShell>
   ) : (
@@ -72,30 +69,31 @@ export function AppShell({
 // A full page load starts from the cookie the sidebar component writes, read by the root loader.
 let storedOpen: boolean | undefined;
 
-function SidebarShell({
+export function SidebarShell({
   children,
   title,
-  docs,
+  sidebar,
+  persistOpen = true,
 }: {
-  docs: boolean;
+  sidebar: ReactNode;
+  persistOpen?: boolean;
   children: ReactNode;
   title?: string;
 }) {
-  const { isLoaded, isSignedIn } = useAuth();
   const { sidebarOpen } = useLoaderData({ from: '__root__' });
-  const [open, setOpen] = useState(docs || (storedOpen ?? sidebarOpen));
+  const [open, setOpen] = useState(!persistOpen || (storedOpen ?? sidebarOpen));
 
   return (
     <SidebarProvider
-      persistOpen={!docs}
+      persistOpen={persistOpen}
       open={open}
       onOpenChange={(next) => {
-        if (!docs) storedOpen = next;
+        if (persistOpen) storedOpen = next;
         setOpen(next);
         browserAnalytics()?.capture('sidebar_toggled', { open: next });
       }}
     >
-      <AppSidebar docs={docs} />
+      <AppSidebar>{sidebar}</AppSidebar>
       <div className="flex min-w-0 flex-1 flex-col bg-background">
         {/* data-app-header sets --app-header-height and the scroll padding in styles.css. */}
         <header
@@ -118,20 +116,29 @@ function SidebarShell({
             <GlobalSearch />
             <GitHubStarButton className="hidden md:inline-flex" />
             <ThemeToggle />
-            {isLoaded &&
-              (isSignedIn ? (
-                <UserMenu />
-              ) : (
-                <SignInAction>
-                  <Button variant="ghost" size="sm">
-                    Sign in
-                  </Button>
-                </SignInAction>
-              ))}
+            <AccountControls />
           </div>
         </header>
         {children}
       </div>
     </SidebarProvider>
+  );
+}
+
+function AccountControls() {
+  const { isLoaded, isSignedIn } = useAuth();
+  return (
+    <div className="flex h-8 w-16 justify-end">
+      {isLoaded &&
+        (isSignedIn ? (
+          <UserMenu />
+        ) : (
+          <SignInAction>
+            <Button variant="ghost" size="sm">
+              Sign in
+            </Button>
+          </SignInAction>
+        ))}
+    </div>
   );
 }

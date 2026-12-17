@@ -72,11 +72,19 @@ presigned storage URLs never reach the query container.
 
 Browser API reads and writes use TanStack Query through `src/api/query.tsx`. Query clients are
 created inside Start's router factory, so SSR requests never share a cache in a Worker isolate.
-The Router SSR integration owns the provider and hydration. HTML responses are private and
-uncacheable, as are authenticated API responses. Browser keys include the auth
+The Router SSR integration owns the provider and hydration. Request-specific HTML and authenticated
+API responses are private and uncacheable. Browser keys include the auth
 session, user, and workspace; switching identity remounts the UI and cancels/removes the old cache.
-Authenticated API reads remain client-side. The analytics configuration server function uses the
-request's query client in the root loader.
+Authenticated API reads remain client-side.
+
+TanStack Start prerenders the Docs overview and each guide listed in `src/docs/articles.ts`.
+The Vite plugin builds navigation and search indexes from the same Markdown sections. The
+Docs layout loads navigation, each article loads its own Markdown, and opening search loads
+the search index. The generated HTML contains the article and hydrates normally.
+
+The root loader awaits the session, sidebar cookie and analytics configuration for other
+routes. A direct Docs visit loads them in one background request and reuses the result on
+navigation. Changing identity leaves the public article mounted.
 
 API POST actions are classified as reads or mutations. Reads deduplicate and consume Query's abort
 signal; writes never retry or wait offline for later replay. Mutations invalidate metadata, while

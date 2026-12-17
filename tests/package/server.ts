@@ -10,7 +10,13 @@ const server = Bun.serve({
   idleTimeout: 60,
   async fetch(request) {
     const url = new URL(request.url);
-    const file = Bun.file(join(client, url.pathname));
+    // Docs are prerendered as flat HTML files with extensionless public URLs.
+    const path = url.pathname;
+    if (request.method === 'GET' && (path === '/docs' || path.startsWith('/docs/'))) {
+      const page = Bun.file(join(client, path + '.html'));
+      if (await page.exists()) return new Response(page);
+    }
+    const file = Bun.file(join(client, path));
     if (url.pathname !== '/' && (await file.exists())) return new Response(file);
     // Behind a proxy that ends TLS, pass the public scheme on. The OIDC callback URL and
     // Secure cookies are derived from the request URL.

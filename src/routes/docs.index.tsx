@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { articles } from '#/docs/articles';
+import { articles } from 'virtual:docs-navigation';
 
 export const Route = createFileRoute('/docs/')({ component: Overview });
 

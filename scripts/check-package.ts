@@ -71,6 +71,17 @@ try {
   if (!html.includes('<title>Datasources | Acme Reports</title>'))
     throw new Error('The packaged app ignores the name set in its Vite config.');
 
+  // Extensionless links must serve the generated page, including its article before hydration.
+  const path = '/docs/dashboards/scorecards';
+  const article = await fetch(`http://localhost:${port}${path}`);
+  const generated = await Bun.file(join(project, 'dist/client', path + '.html')).text();
+  if (
+    !article.ok ||
+    (await article.text()) !== generated ||
+    !generated.includes('id="aggregation"')
+  )
+    throw new Error('The packaged app did not serve the prerendered scorecard guide.');
+
   // A long-running server shares one pool, so request volume does not decide its connections.
   await Promise.all(Array.from({ length: 30 }, listDashboards));
   const [{ connections }] = await postgres`

@@ -1,44 +1,35 @@
-import { HeadContent, Link, Scripts, createRootRouteWithContext } from '@tanstack/react-router';
-import { queryOptions, type QueryClient } from '@tanstack/react-query';
+import {
+  HeadContent,
+  Link,
+  Scripts,
+  useLocation,
+  createRootRouteWithContext,
+} from '@tanstack/react-router';
+import { queryOptions, useQuery, type QueryClient } from '@tanstack/react-query';
 import { ApiSessionBoundary } from '#/api/query';
 import type { ReactNode } from 'react';
 import { TooltipProvider } from '#/components/ui/tooltip';
 import { AnalyticsProvider } from '#/analytics/provider';
-import { getAnalyticsConfig } from '#/analytics/config-function';
+import { isDocsPath } from '#/docs/path';
 import { browserAnalytics } from '#/analytics/browser';
 import { AuthProvider } from '#/platform/index.ui';
-import { getBrowserSession, getSidebarOpen } from '#/platform/session-function';
+import { getShellData } from '#/platform/session-function';
 import { appName } from '#/lib/app-name';
 import { pageTitle } from '#/lib/page-title';
 
 import appCss from '../styles.css?url';
 
+const shellQuery = queryOptions({
+  queryKey: ['shell'],
+  queryFn: () => getShellData(),
+  staleTime: Infinity,
+});
+
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  loader: async ({ context }) => {
-    const [analytics, session, sidebarOpen] = await Promise.all([
-      context.queryClient.ensureQueryData(
-        queryOptions({
-          queryKey: ['analytics-config'],
-          queryFn: () => getAnalyticsConfig(),
-        }),
-      ),
-      // Sign-in and sign-out reload the document, so one read per page load stays current.
-      context.queryClient.ensureQueryData(
-        queryOptions({
-          queryKey: ['browser-session'],
-          queryFn: () => getBrowserSession(),
-        }),
-      ),
-      // Only the first render needs it; later toggles stay in the browser.
-      context.queryClient.ensureQueryData(
-        queryOptions({
-          queryKey: ['sidebar-open'],
-          queryFn: () => getSidebarOpen(),
-          staleTime: Infinity,
-        }),
-      ),
-    ]);
-    return { analytics, session, sidebarOpen };
+  loader: async ({ context, location }) => {
+    if (isDocsPath(location.pathname)) return { sidebarOpen: true };
+    const { sidebarOpen } = await context.queryClient.ensureQueryData(shellQuery);
+    return { sidebarOpen };
   },
   headers: () => ({ 'Cache-Control': 'private, no-store' }),
   onCatch: (error) => browserAnalytics()?.captureException(error),
@@ -72,7 +63,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 });
 
 function RootDocument({ children }: { children: ReactNode }) {
-  const { analytics, session } = Route.useLoaderData();
+  const docs = useLocation({ select: (location) => isDocsPath(location.pathname) });
+  const { data, isPending } = useQuery({ ...shellQuery, enabled: typeof window !== 'undefined' });
   return (
     // The pre-paint theme script owns this element's class before React hydrates.
     <html lang="en" suppressHydrationWarning>
@@ -89,16 +81,14 @@ function RootDocument({ children }: { children: ReactNode }) {
         <HeadContent />
       </head>
       <body>
-        <AuthProvider session={session ?? null}>
-          <AnalyticsProvider config={analytics ?? null}>
-            <ApiSessionBoundary>
-              <TooltipProvider>
-                {children}
-                <Scripts />
-              </TooltipProvider>
+        <AuthProvider session={data?.session ?? null} pending={isPending}>
+          <AnalyticsProvider config={data?.analytics ?? null}>
+            <ApiSessionBoundary publicPage={docs}>
+              <TooltipProvider>{children}</TooltipProvider>
             </ApiSessionBoundary>
           </AnalyticsProvider>
         </AuthProvider>
+        <Scripts />
       </body>
     </html>
   );

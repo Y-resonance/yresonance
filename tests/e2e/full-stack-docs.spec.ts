@@ -21,3 +21,32 @@ test('self-hosted docs and search work without an OIDC session or workspace requ
   await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
   expect(requests).toEqual([]);
 });
+
+test('reading and searching survive delayed session resolution on a direct visit', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Dashboards', level: 1 })).toBeVisible();
+
+  const session = Promise.withResolvers<void>();
+  await page.route('**/_serverFn/**', async (route) => {
+    await session.promise;
+    await route.continue();
+  });
+  const pending = page.waitForRequest('**/_serverFn/**');
+  await page.goto('/docs/dashboards/scorecards#aggregation');
+  await pending;
+  const heading = page.getByRole('heading', { name: 'Aggregation' });
+  await expect(heading).toBeInViewport();
+  const article = await page.locator('article').elementHandle();
+  await page.getByRole('button', { name: 'Search docs' }).click();
+  await page.getByRole('combobox').fill('unique values');
+  const result = page.getByRole('option', { name: /Aggregation.*Scorecards/ });
+  await expect(result).toBeVisible();
+  session.resolve();
+  await expect(page.getByRole('dialog', { name: /Search dashboards/ })).toBeVisible();
+  await expect(result).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Account' })).toBeVisible();
+  expect(await article?.evaluate((node) => node.isConnected)).toBe(true);
+});
