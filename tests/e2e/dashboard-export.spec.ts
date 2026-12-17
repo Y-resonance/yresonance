@@ -67,7 +67,7 @@ test('shared exports keep the visible table page and read every authorized file 
   expect(rows[0]).toBe('Campaign\tRevenue');
   expect(rows[1]).toBe('Row 51\t51.25');
   expect(rows.at(-1)).toBe('Row 100\t100.25');
-  for (const format of ['CSV (decimal point)', 'CSV (decimal comma)', 'Excel']) {
+  for (const format of ['CSV (123,456.789)', 'CSV (123.456,789)', 'Excel']) {
     await open();
     await item('Export').click();
     const download = page.waitForEvent('download');
@@ -79,7 +79,7 @@ test('shared exports keep the visible table page and read every authorized file 
       const csv = await readFile(await file.path(), 'utf8');
       expect(csv.split('\r\n')).toHaveLength(126);
       expect(csv.split('\r\n').at(-1)).toBe(
-        format === 'CSV (decimal comma)' ? '"Row 125";125,25' : '"Row 125",125.25',
+        format === 'CSV (123.456,789)' ? '"Row 125";125,25' : '"Row 125",125.25',
       );
       expect(csv).not.toContain('never export');
     }
@@ -94,7 +94,7 @@ test('shared exports keep the visible table page and read every authorized file 
   changeDuringExport = true;
   await open();
   await item('Export').click();
-  await item('CSV (decimal point)').click();
+  await item('CSV (123,456.789)').click();
   await expect(page.getByText('Dashboard changed. Reload and try again.')).toBeVisible();
 });
 

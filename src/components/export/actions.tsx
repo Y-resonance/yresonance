@@ -278,9 +278,9 @@ export function WidgetMenu({
               {hasData(widget) && (
                 <>
                   <DropdownMenuItem onClick={select('xlsx')}>Excel</DropdownMenuItem>
-                  <DropdownMenuItem onClick={select('csv')}>CSV (decimal point)</DropdownMenuItem>
+                  <DropdownMenuItem onClick={select('csv')}>CSV (123,456.789)</DropdownMenuItem>
                   <DropdownMenuItem onClick={select('csvDecimalComma')}>
-                    CSV (decimal comma)
+                    CSV (123.456,789)
                   </DropdownMenuItem>
                 </>
               )}
