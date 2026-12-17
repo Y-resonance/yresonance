@@ -14,6 +14,13 @@ export function isSortableColumn(definition: TableDefinition, target: SortTarget
     : !definition.pivotDimension && target.index < definition.metrics.length;
 }
 
+// A stale URL can still name a column the editor removed.
+export function validViewerSort(definition: WidgetDefinition, sort?: WidgetSort) {
+  return definition.type === 'table' && sort && isSortableColumn(definition, sort.target)
+    ? sort
+    : undefined;
+}
+
 /** The table with a viewer's sort in place of the saved one. */
 export function withViewerSort(definition: TableDefinition, sort: WidgetSort | undefined) {
   return sort ? { ...definition, sort: [sort] } : definition;

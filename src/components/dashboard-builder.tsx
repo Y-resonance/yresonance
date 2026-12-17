@@ -1,3 +1,4 @@
+import { useExportControls } from './export/actions';
 import {
   DashboardAssetsProvider,
   DashboardHeaderBar,
@@ -113,6 +114,7 @@ function Builder({
   locks?: WidgetLock[];
   claim?: (widgetIds: string[]) => Promise<string[]>;
 }) {
+  useExportControls(controlState);
   const callApi = useApi();
   const [dashboard, setDashboard] = useState(() => dashboardCanvas(initialDashboard, pageId));
   // Shift, Cmd or Ctrl clicks select several widgets; the inspector edits one widget at a time.

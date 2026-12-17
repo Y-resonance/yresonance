@@ -250,6 +250,13 @@ html:has([data-app-header]) {
 }
 
 @layer utilities {
+  /* Keep the menu discoverable on touchscreens, including hybrid devices. */
+  @media (hover: hover) and (not (any-pointer: coarse)) {
+    [data-widget-id]:not(:hover) .widget-menu-trigger:not(:focus-visible, [aria-expanded='true']) {
+      opacity: 0;
+    }
+  }
+
   /* Let the widget scroll both axes so sticky rows follow its viewport. */
   [data-slot='table-container']:has(.table-grand-total) {
     overflow: visible;

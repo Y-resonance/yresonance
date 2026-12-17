@@ -1,3 +1,5 @@
+import { WidgetMenu, useExportControls, useExportSnapshot } from './export/actions';
+import type { WidgetQueryResult } from './export/data';
 import { browserAnalytics } from '#/analytics/browser';
 import { callApi as requestApi } from '#/api/client';
 import { useDebouncedValue } from '#/lib/use-debounced-value';
@@ -49,13 +51,13 @@ import {
 } from '#/domain/schema';
 import { drillLevels } from '#/domain/drill-down';
 import {
-  isSortableColumn,
+  validViewerSort,
   nextSavedSort,
   nextViewerSort,
   sameSortTarget,
   sortColumnName,
 } from '#/domain/table-sort';
-import type { QueryResultColumn } from '#/domain/query-result';
+import { numericMetricValue, type QueryResultColumn } from '#/domain/query-result';
 import { useApiQuery } from '#/api/query';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '#/components/ui/card';
 import { Button } from '#/components/ui/button';
@@ -150,6 +152,7 @@ function DashboardGrid({
     ...initialControlState(dashboard),
     ...(dateRange && defaultDateRange ? { dateRange } : {}),
   }));
+  useExportControls(controlState);
   const [controlsOpen, setControlsOpen] = useState(true);
   useEffect(() => {
     setControlState((current) => reconcileDashboardControls(dashboard, current));
@@ -190,8 +193,9 @@ function DashboardGrid({
   const renderWidget = (widget: DashboardWidget) => (
     <div
       key={widget.id}
+      data-widget-id={widget.id}
       className={cn(
-        'min-w-0 md:z-(--grid-layer) md:[grid-column:var(--grid-column)] md:[grid-row:var(--grid-row)] [&>[data-slot=card]]:h-full',
+        'relative min-w-0 md:z-(--grid-layer) md:[grid-column:var(--grid-column)] md:[grid-row:var(--grid-row)] [&>[data-slot=card]]:h-full',
         // Content-sized rows would otherwise also follow a fixed widget's natural height, such as a
         // chart's aspect ratio, and stretch the auto-height widget beside it.
         gridRows && !hasAutoHeight(widget) && 'md:[contain:size]',
@@ -204,6 +208,7 @@ function DashboardGrid({
         } as CSSProperties
       }
     >
+      {!preview && <WidgetMenu widget={widget} />}
       <Widget
         widget={widget}
         dashboardId={dashboard.id}
@@ -229,6 +234,7 @@ function DashboardGrid({
   );
   const grid = (
     <div
+      data-report-grid=""
       data-scheme={dashboardCanvasScheme(dashboard.theme)}
       className={cn(
         'grid grid-cols-1 gap-4 md:isolate md:auto-rows-[var(--grid-row-height)] md:grid-cols-12 md:gap-[var(--grid-gap)] md:p-[var(--grid-gap)]',
@@ -337,7 +343,7 @@ export function DashboardHeaderBar({
   );
 }
 
-function hasAutoHeight(widget: DashboardWidget) {
+export function hasAutoHeight(widget: DashboardWidget) {
   return 'autoHeight' in widget.definition && Boolean(widget.definition.autoHeight);
 }
 
@@ -380,7 +386,8 @@ export function DashboardAssetsProvider({
   return <DashboardAssetsContext value={byId}>{children}</DashboardAssetsContext>;
 }
 
-function Widget({
+export function Widget({
+  snapshot,
   widget,
   dashboardId,
   theme,
@@ -396,6 +403,7 @@ function Widget({
   onViewerSort,
   onSaveSort,
 }: {
+  snapshot?: WidgetQueryResult;
   widget: DashboardWidget;
   dashboardId: string;
   theme: DashboardTheme | undefined;
@@ -461,6 +469,28 @@ function Widget({
         setControlState={setControlState}
       />
     );
+  if (snapshot && 'title' in widget.definition)
+    return (
+      <Card className="h-full min-h-0" {...box}>
+        <CardHeader className="shrink-0">
+          <CardTitle className={cn('pr-8', textStyleClasses(widget.definition.titleStyle))}>
+            {widget.definition.title}
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="flex min-h-0 flex-1 flex-col overflow-auto">
+          <div className="min-h-0 flex-1">
+            <Result
+              {...snapshot}
+              definition={widget.definition}
+              theme={theme}
+              page={0}
+              hasMore={false}
+              setPage={() => {}}
+            />
+          </div>
+        </CardContent>
+      </Card>
+    );
   return (
     <QueryCard
       box={box}
@@ -500,18 +530,21 @@ export function DashboardWidgetView({
   onSaveSort?: TableSorting['onSaveSort'];
 }) {
   return (
-    <Widget
-      widget={widget}
-      dashboardId={dashboard.id}
-      theme={dashboard.theme}
-      timezone={dashboard.timezone}
-      defaultDateRange={dashboardDateControlRange(dashboard)}
-      preview={preview}
-      builder
-      controlState={controlState}
-      setControlState={setControlState}
-      onSaveSort={onSaveSort}
-    />
+    <>
+      {!preview && <WidgetMenu widget={widget} builder />}
+      <Widget
+        widget={widget}
+        dashboardId={dashboard.id}
+        theme={dashboard.theme}
+        timezone={dashboard.timezone}
+        defaultDateRange={dashboardDateControlRange(dashboard)}
+        preview={preview}
+        builder
+        controlState={controlState}
+        setControlState={setControlState}
+        onSaveSort={onSaveSort}
+      />
+    </>
   );
 }
 
@@ -877,15 +910,6 @@ function handleFilterOptionKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
   options[(index + direction + options.length) % options.length]?.focus();
 }
 
-interface WidgetQueryResult {
-  rows: Record<string, unknown>[];
-  columns: QueryResultColumn[];
-  comparisonRows?: Record<string, unknown>[];
-  summaryRow?: Record<string, unknown>;
-  scaleBounds?: Record<string, ScaleBounds>;
-  hasMore?: boolean;
-}
-
 function QueryCard({
   box,
   theme,
@@ -907,13 +931,7 @@ function QueryCard({
   controlState: ControlState;
 } & TableSorting) {
   const definition = widget.definition;
-  // A viewer sort on a column the editor has since removed falls back to the saved one.
-  const viewerSort =
-    definition.type === 'table' &&
-    requestedSort &&
-    isSortableColumn(definition, requestedSort.target)
-      ? requestedSort
-      : undefined;
+  const viewerSort = validViewerSort(definition, requestedSort);
   const sortKey = stableStringify(viewerSort ?? null);
   const [sortSave, setSortSave] = useState<{
     status: 'saving' | 'saved' | 'failed';
@@ -1013,6 +1031,10 @@ function QueryCard({
     scaleBounds,
     hasMore = false,
   } = displayed ?? {};
+  useExportSnapshot(widget.id, {
+    drillPath: request.drillPath,
+    result: resultQuery.isFetching || resultQuery.error || preview ? undefined : resultQuery.data,
+  });
   const error = resultQuery.error?.message;
   useEffect(() => {
     if (!resultQuery.isFetching) return;
@@ -1078,7 +1100,7 @@ function QueryCard({
   return (
     <Card className="h-full min-h-0" {...box}>
       <CardHeader className="shrink-0">
-        <CardTitle className={textStyleClasses(definition.titleStyle)}>
+        <CardTitle className={cn('pr-8', textStyleClasses(definition.titleStyle))}>
           {definition.title}
         </CardTitle>
         {drillPath.length ? <DrillBreadcrumb path={drillPath} onChange={changeDrillPath} /> : null}
@@ -1584,7 +1606,7 @@ export function Result({
         {/* Hidden while every row fits on one page. A page number rather than a row range,
             because subtotal and grand total rows take page slots and would skew the count. */}
         {definition.resultLimit.mode === 'pagination' && (page > 0 || hasMore) ? (
-          <div className="flex items-center justify-between text-sm">
+          <div data-table-pager="" className="flex items-center justify-between text-sm">
             <span>Page {page + 1}</span>
             <div className="flex gap-2">
               <Button
@@ -2077,15 +2099,6 @@ export function formatValue(value: unknown, column: QueryResultColumn): ReactNod
       ...digits,
     }).format(number);
   return new Intl.NumberFormat(undefined, digits).format(number);
-}
-
-function numericMetricValue(value: unknown, column: QueryResultColumn) {
-  if (column.kind !== 'metric') return undefined;
-  if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
-  if (typeof value !== 'string' || !value.trim()) return undefined;
-  const number = Number(value);
-  if (/^[+-]?\d+$/u.test(value.trim()) && !Number.isSafeInteger(number)) return undefined;
-  return Number.isFinite(number) ? number : undefined;
 }
 
 function normalizeMetricValues(rows: Record<string, unknown>[], metrics: QueryResultColumn[]) {
