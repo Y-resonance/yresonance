@@ -1,5 +1,8 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { generateKeyPair, exportJWK, SignJWT } from 'jose';
+import { database } from '#/server/database.server';
+import { users } from '#/db/schema';
+import { eq } from 'drizzle-orm';
 import { handleMcp } from '#/mcp/http.server';
 import { platform } from '#/platform/index.server';
 import { directoryUsers, verifyAccessToken } from '#/platform/adapters/oidc-flow';
@@ -88,10 +91,32 @@ test('discovery and direct calls enforce scopes and tenant even with an active b
   );
   expect(await discovery?.json()).toMatchObject({
     result: {
+      resultType: 'complete',
       supportedVersions: expect.arrayContaining([version]),
       instructions: expect.stringContaining(workspace.orgId),
     },
   });
+  const unknown = await post(
+    'read',
+    'unknown',
+    {
+      _meta: {
+        'io.modelcontextprotocol/protocolVersion': version,
+        'io.modelcontextprotocol/clientCapabilities': {},
+      },
+    },
+    { 'Mcp-Method': 'unknown', 'MCP-Protocol-Version': version },
+  );
+  expect(unknown?.status).toBe(404);
+  expect(await unknown?.json()).toMatchObject({ error: { code: -32601 } });
+  const incomplete = await post(
+    'read',
+    'tools/list',
+    { _meta: { 'io.modelcontextprotocol/protocolVersion': version } },
+    { 'Mcp-Method': 'tools/list', 'MCP-Protocol-Version': version },
+  );
+  expect(incomplete?.status).toBe(400);
+  expect(await incomplete?.json()).toMatchObject({ error: { code: -32602 } });
   const catalog = await (await post('read'))!.text();
   expect(catalog).not.toContain('shareToken');
   expect(catalog).not.toContain('deleteDashboard');
@@ -163,10 +188,16 @@ test('accepts only active signed access tokens and preserves omitted profile fie
   expect(await verify({ name: 'Test', email: sub + '@example.test' })).toMatchObject({
     userId: sub,
   });
-  await verify({});
+  await verify({ preferred_username: 'fallback' });
   expect(await directoryUsers({ userIds: [sub] })).toMatchObject([
     { name: 'Test', email: sub + '@example.test' },
   ]);
+  const email = sub + '@example.test';
+  const nextOwner = crypto.randomUUID();
+  await database().update(users).set({ email: null }).where(eq(users.id, sub));
+  await verify({ sub: nextOwner, email });
+  await verify({ email });
+  expect(await directoryUsers({ emails: [email] })).toMatchObject([{ id: nextOwner }]);
   active = false;
   expect(await verify({})).toBeNull();
 });

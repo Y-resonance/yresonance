@@ -30,6 +30,15 @@ const message = z.object({
     .default({}),
 });
 
+function toolHeader(value: string | null) {
+  if (!value?.startsWith('=?base64?') || !value.endsWith('?=')) return value;
+  try {
+    return atob(value.slice(9, -2));
+  } catch {
+    return null;
+  }
+}
+
 export async function handleMcp(request: Request) {
   const { pathname } = new URL(request.url);
   if (!['/mcp', metadataPath, '/.well-known/oauth-protected-resource'].includes(pathname)) return;
@@ -91,13 +100,22 @@ export async function handleMcp(request: Request) {
     request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json'
   )
     return new Response(null, { status: 415 });
+  const version = request.headers.get('MCP-Protocol-Version');
   let id: string | number | undefined;
   function error(code: number, message: string, status = 400, data?: unknown) {
     track(status >= 400 ? status : 400, 'rpc_error');
     return Response.json({ jsonrpc: '2.0', id, error: { code, message, data } }, { status });
   }
-  function success(result: unknown, status = 200, errorCode?: string) {
+  function success(payload: object, status = 200, errorCode?: string) {
     track(status, errorCode);
+    const result =
+      version === modern
+        ? {
+            ...payload,
+            resultType: 'complete',
+            _meta: { 'io.modelcontextprotocol/serverInfo': serverInfo },
+          }
+        : payload;
     return Response.json(
       { jsonrpc: '2.0', id, result },
       { headers: { 'Cache-Control': 'no-store' } },
@@ -115,7 +133,6 @@ export async function handleMcp(request: Request) {
   if (!parsed.success) return error(-32600, 'Invalid request');
   const { method, params } = parsed.data;
   id = parsed.data.id;
-  const version = request.headers.get('MCP-Protocol-Version');
   const declared = params._meta?.['io.modelcontextprotocol/protocolVersion'];
   if (version && !supportedVersions.includes(version))
     return error(-32022, 'Unsupported protocol version', 400, {
@@ -124,10 +141,15 @@ export async function handleMcp(request: Request) {
     });
   if (version === modern || declared !== undefined || method === 'server/discover') {
     if (
+      declared === undefined ||
+      !object.safeParse(params._meta?.['io.modelcontextprotocol/clientCapabilities']).success
+    )
+      return error(-32602, 'Missing request metadata');
+    if (
       version !== modern ||
       declared !== version ||
       request.headers.get('Mcp-Method') !== method ||
-      (method === 'tools/call' && request.headers.get('Mcp-Name') !== params.name)
+      (method === 'tools/call' && toolHeader(request.headers.get('Mcp-Name')) !== params.name)
     )
       return error(-32020, 'Header mismatch');
   }
@@ -142,7 +164,6 @@ export async function handleMcp(request: Request) {
         supportedVersions,
         capabilities,
         instructions,
-        _meta: { 'io.modelcontextprotocol/serverInfo': serverInfo },
       });
     case 'initialize':
       return success({
@@ -167,6 +188,8 @@ export async function handleMcp(request: Request) {
         output = await mcpIdentity.run(identity, executeRequest, input);
         return success({ content: [{ type: 'text', text: JSON.stringify(output ?? null) }] });
       } catch (e) {
+        if (e instanceof ApiError && e.code === 'unknown_tool')
+          return error(-32602, e.message, 200);
         const failure =
           e instanceof ApiError
             ? e
@@ -185,6 +208,6 @@ export async function handleMcp(request: Request) {
       }
     }
     default:
-      return error(-32601, 'Method not found', 200);
+      return error(-32601, 'Method not found', version === modern ? 404 : 200);
   }
 }

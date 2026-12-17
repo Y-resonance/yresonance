@@ -4,7 +4,7 @@ Open **Account → Connect via MCP** and copy the endpoint. If the menu item is 
 
 - **Claude**. In Settings → Connectors, add a custom connector. Paste the URL, choose OAuth and select the registration method supported by your administrator.
 - **ChatGPT**. Enable developer mode in Apps settings, create an app with the endpoint and choose OAuth. Your plan and workspace policy determine whether you can install apps or run write actions.
-- **Codex**. Run `codex mcp add yresonance --url https://your-host/mcp` with your endpoint. Use `codex mcp login yresonance --scopes yresonance:read` for read-only access. Add the write scope for edits and include `user:org:read` for Clerk. Ask your admin about custom scope names.
+- **Codex**. Run `codex mcp add yresonance --url https://your-host/mcp` with your endpoint. For a registered client, append `--oauth-client-id YOUR_CLIENT_ID`. Use `codex mcp login yresonance --scopes yresonance:read` for read-only access. Use `--scopes yresonance:read,yresonance:write` for edits and include `user:org:read` for Clerk. Ask your admin about custom scope names.
 - **Cursor**. In MCP settings, add a server under `mcpServers` with the copied URL as its `url`. Enable it and sign in.
 
 Complete sign-in in your browser. Select one workspace. If you grant several Clerk organizations, the default organization applies. Changing workspaces in the app leaves the connection unchanged. Reconnect to switch.

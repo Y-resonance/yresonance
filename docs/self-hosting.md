@@ -229,4 +229,10 @@ Use `auth: clerk()` with the same MCP block. Register the resource URL in Clerk,
 
 Use the [client instructions](/docs/integrations/mcp). Claude supports a custom client with `https://claude.ai/api/mcp/auth_callback`. For ChatGPT use the callback shown during app setup. For local clients register the exact loopback callback they advertise, fixing the port where possible. Avoid wildcard redirects. Use separate read-only registrations where the client cannot select scopes.
 
-Local Keycloak tokens loaded 38 tools in Claude Code 2.1.351 and Codex CLI 0.178.0 using bearer configuration. The JSON-RPC response measured 72,878 bytes for read/write and 23,702 bytes for 17 read-only tools. Interactive client registration, Claude web, ChatGPT, Cursor and live Clerk remain unverified.
+Verified interactive OAuth against local Keycloak 26.4.7 with separate login runs. Both clients also loaded the complete catalog with a bearer token.
+
+- Codex CLI 0.178.0 used `--oauth-client-id agent` on `codex mcp add`, with `mcp_oauth_callback_port = 9999` in config and `http://127.0.0.1:9999/callback` registered. Explicit `--scopes yresonance:read` on login loaded 17 tools. Adding `,yresonance:write` loaded 38.
+- Claude Code 2.1.351 used `claude mcp add --transport http --client-id agent --callback-port 9999 yr https://reports.example.org/mcp` and `claude mcp login yr`. Register `http://localhost:9999/callback`. It requested both advertised scopes and loaded 38 tools. Login offered no scope flag.
+- Both clients requested `offline_access` during automatic setup. Keycloak rejected the exchange without the offline role. Only enable offline access where permitted. Codex login with explicit scopes worked without it.
+
+ The JSON-RPC response measured 72,878 bytes for read/write and 23,702 bytes for 17 read-only tools. Claude web, ChatGPT, Cursor and live Clerk remain unverified.

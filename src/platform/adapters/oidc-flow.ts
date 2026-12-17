@@ -204,10 +204,7 @@ function loginUrl(request: Request) {
   return `${LOGIN_PATH}?returnTo=${encodeURIComponent(url.pathname + url.search)}`;
 }
 
-async function recordUser(
-  session: Pick<OidcSession, 'userId' | 'email' | 'name' | 'imageUrl'>,
-  preserveMissing = false,
-) {
+async function recordUser(session: OidcSession) {
   const values = {
     id: session.userId,
     email: session.email,
@@ -226,20 +223,7 @@ async function recordUser(
         .set({ email: null })
         .where(and(eq(users.email, email), ne(users.id, session.userId)));
     }
-    await tx
-      .insert(users)
-      .values(values)
-      .onConflictDoUpdate({
-        target: users.id,
-        set: preserveMissing
-          ? {
-              ...values,
-              email: values.email ?? undefined,
-              name: values.name ?? undefined,
-              imageUrl: values.imageUrl ?? undefined,
-            }
-          : values,
-      });
+    await tx.insert(users).values(values).onConflictDoUpdate({ target: users.id, set: values });
   });
 }
 
@@ -483,16 +467,24 @@ export async function verifyAccessToken(token: string, audience: string, readSco
   if (payload.azp === clientId || payload.client_id === clientId) return null;
   if (introspection_endpoint && !(await client.tokenIntrospection(config, token)).active)
     return null;
-  if (scopes.includes(readScope))
-    await recordUser(
-      {
-        userId: profile.sub,
-        email: profile.email?.toLowerCase() ?? null,
-        name: profile.name ?? profile.preferred_username ?? null,
-        imageUrl: profile.picture ?? null,
-      },
-      true,
-    );
+  if (scopes.includes(readScope)) {
+    // A bearer token can outlive an email reassignment. Only an interactive
+    // login may change an existing profile or take over an address.
+    const user = {
+      id: profile.sub,
+      name: profile.name ?? profile.preferred_username,
+      imageUrl: profile.picture,
+      lastSeenAt: new Date().toISOString(),
+    };
+    const email = profile.email?.toLowerCase();
+    const db = database();
+    const inserted = await db
+      .insert(users)
+      .values({ ...user, email })
+      .onConflictDoNothing()
+      .returning({ id: users.id });
+    if (email && !inserted.length) await db.insert(users).values(user).onConflictDoNothing();
+  }
   return {
     userId: profile.sub,
     orgId: OIDC_ORG_ID,
