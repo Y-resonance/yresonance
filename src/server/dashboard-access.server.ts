@@ -36,9 +36,49 @@ export async function authorizeDashboard(
       session: null,
     };
   }
+  const { loaded, role, session } = await authorizeMember(id, required, async () => {
+    const loaded = await loadDashboard(id);
+    return { loaded, workspaceId: loaded.document.workspaceId };
+  });
+  return {
+    ...loaded,
+    document: role === 'viewer' ? viewerDocument(loaded.document) : loaded.document,
+    role,
+    session,
+  };
+}
+
+export async function authorizePresence(id: string, checkClaims: boolean) {
+  const { loaded, session } = await authorizeMember(id, 'editor', async () => {
+    // Before schema v3, widgets lived at the root until the dashboard was next saved.
+    const widgetIds = sql<string[]>`jsonb_path_query_array(
+      ${dashboards.document},
+      case when ${dashboards.document} ? 'pages'
+        then '$.pages[*].widgets[*].id'::jsonpath
+        else '$.widgets[*].id'::jsonpath end
+    )`;
+    const [row] = await database()
+      .select({
+        workspaceId: dashboards.workspaceId,
+        updatedAt: dashboards.updatedAt,
+        widgetIds: checkClaims ? widgetIds : sql<string[]>`'[]'::jsonb`,
+      })
+      .from(dashboards)
+      .where(eq(dashboards.id, id));
+    if (!row) throw new ApiError(404, 'dashboard_not_found', 'Dashboard not found.');
+    return { loaded: row, workspaceId: row.workspaceId };
+  });
+  return { ...loaded, userId: session.userId };
+}
+
+async function authorizeMember<T>(
+  id: string,
+  required: 'viewer' | 'editor',
+  load: () => Promise<{ loaded: T; workspaceId: string }>,
+) {
   const identity = await requireIdentity();
-  const [loaded, workspaceRows] = await Promise.all([
-    loadDashboard(id),
+  const [{ loaded, workspaceId }, workspaceRows] = await Promise.all([
+    load(),
     database()
       .select()
       .from(workspaces)
@@ -46,9 +86,9 @@ export async function authorizeDashboard(
       .limit(1),
   ]);
   const session = await workspaceSession(identity, workspaceRows[0]);
-  if (loaded.document.workspaceId !== session.workspace.id)
+  if (workspaceId !== session.workspace.id)
     throw new ApiError(404, 'dashboard_not_found', 'Dashboard not found.');
-  if (session.isAdmin) return { ...loaded, role: 'admin' as const, session };
+  if (session.isAdmin) return { loaded, role: 'admin' as const, session };
   const grant = await database().query.dashboardGrants.findFirst({
     where: and(
       eq(dashboardGrants.dashboardId, id),
@@ -62,8 +102,7 @@ export async function authorizeDashboard(
       `You need ${required} access to this dashboard.`,
     );
   return {
-    ...loaded,
-    document: grant.role === 'viewer' ? viewerDocument(loaded.document) : loaded.document,
+    loaded,
     role: grant.role as 'editor' | 'viewer',
     session,
   };

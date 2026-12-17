@@ -88,6 +88,21 @@ async function sharedDashboard() {
   };
 }
 
+test('a stale selection cannot reclaim a removed widget', async () => {
+  const { dashboard, widget, asColleague } = await sharedDashboard();
+  const dashboardId = dashboard.id;
+  await inTab(ownerTab, { action: 'removeWidget', dashboardId, widgetId: widget.id });
+  later();
+
+  asColleague();
+  const presence = await inTab<Presence>(colleagueTab, {
+    action: 'syncPresence',
+    dashboardId,
+    claims: [widget.id],
+  });
+  expect(presence).toMatchObject({ locks: [], refused: [] });
+});
+
 test('a selected widget is locked for other editors until its session lets go', async () => {
   const { dashboard, widget, asOwner, asColleague } = await sharedDashboard();
   const sync = (tab: string, claims: string[] = [], leave?: boolean) =>

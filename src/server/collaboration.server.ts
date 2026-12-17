@@ -13,7 +13,7 @@ import { guardedWidgetIds, invertChanges, revertChanges } from '#/domain/documen
 import { PRESENCE_TTL_MS, pickEditorColor } from '#/domain/collaboration';
 import { widgetLabel } from '#/domain/widget-label';
 import { recordProductMetric } from '#/observability';
-import { authorizeDashboard } from './dashboard-access.server';
+import { authorizeDashboard, authorizePresence } from './dashboard-access.server';
 import {
   locksHeldByOthers,
   lockedMessage,
@@ -35,9 +35,12 @@ const ahead = (ms: number) => new Date(Date.now() + ms).toISOString();
  * this tab's own (`mine`) or the same person's other tab (`you`).
  */
 export async function syncPresence(request: Extract<ApiRequest, { action: 'syncPresence' }>) {
-  const access = await authorizeDashboard(request.dashboardId, 'editor');
+  const access = await authorizePresence(
+    request.dashboardId,
+    !request.leave && request.claims.length > 0,
+  );
   const sessionId = requireEditSession();
-  const userId = access.session!.userId;
+  const userId = access.userId;
   const db = database();
   const dashboardId = request.dashboardId;
   const now = new Date().toISOString();
@@ -93,7 +96,7 @@ export async function syncPresence(request: Extract<ApiRequest, { action: 'syncP
       });
   } else await db.update(dashboardPresence).set({ lastSeenAt: now }).where(ownSession);
 
-  const existing = new Set(dashboardWidgets(access.document).map((widget) => widget.id));
+  const existing = new Set(access.widgetIds);
   const claims = [...new Set(request.claims)].filter((id) => existing.has(id));
   await db
     .delete(widgetLocks)
@@ -204,11 +207,11 @@ export async function syncPresence(request: Extract<ApiRequest, { action: 'syncP
     recordProductMetric('dashboard_presence', {
       labels: [dashboardId],
       numbers: [editorCount],
-      index: access.document.workspaceId,
+      index: access.workspaceId,
     });
   }
   return {
-    updatedAt: dashboard?.updatedAt ?? access.row.updatedAt,
+    updatedAt: dashboard?.updatedAt ?? access.updatedAt,
     editors,
     locks: lockList,
     refused,
