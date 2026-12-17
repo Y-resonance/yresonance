@@ -66,7 +66,7 @@ function DocsNavigation() {
                   {sections.map(({ id, heading }) => (
                     <li key={id}>
                       <Link
-                        className="block py-1.5 text-sm text-muted-foreground hover:text-foreground"
+                        className="block py-1.5 text-sm text-muted-foreground hover:text-foreground aria-[current=page]:font-medium aria-[current=page]:text-foreground"
                         to="/docs/$"
                         params={{ _splat: slug }}
                         hash={id}
