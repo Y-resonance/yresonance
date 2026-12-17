@@ -227,7 +227,7 @@ Use `auth: clerk()` with the same MCP block. Register the resource URL in Clerk,
 
 ### Client compatibility
 
-Use the [client instructions](../src/docs/mcp.md). Claude supports a custom client with `https://claude.ai/api/mcp/auth_callback`. For ChatGPT use the callback shown during app setup. For local clients register the exact loopback callback they advertise, fixing the port where possible. Avoid wildcard redirects. Use separate read-only registrations where the client cannot select scopes.
+Read the [client instructions](../src/docs/mcp.md) in this repository or open `/docs/integrations/mcp` on your deployment. Claude supports a custom client with `https://claude.ai/api/mcp/auth_callback`. For ChatGPT use the callback shown during app setup. For local clients register the exact loopback callback they advertise, fixing the port where possible. Avoid wildcard redirects. Use separate read-only registrations where the client cannot select scopes.
 
 Verified interactive OAuth against local Keycloak 26.4.7 with separate login runs. Both clients also loaded the complete catalog with a bearer token.
 
