@@ -13,7 +13,7 @@ test('self-hosted docs and search work without an OIDC session or workspace requ
     await page.getByRole('button', { name: 'Search docs' }).click();
     await expect(page.getByRole('combobox')).toBeVisible({ timeout: 1000 });
   }).toPass();
-  await page.getByRole('combobox').fill('unique values');
+  await page.getByRole('combobox').fill('use countd to count unique values');
   await page.getByRole('option', { name: /Aggregation.*Scorecards/ }).click();
   await expect(page).toHaveURL('/docs/dashboards/scorecards#aggregation');
   await page.reload();

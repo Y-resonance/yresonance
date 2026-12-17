@@ -37,6 +37,15 @@ export const articles = [
   ),
 ];
 
+// Match phrases across bold control names and link labels in the guides.
+function searchableText(body: string) {
+  return body
+    .replaceAll('**', '')
+    .replace(/!?\[([^\]]*)\]\([^)]+\)/g, '$1')
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+}
+
 export function searchDocs(query: string) {
   return articles.flatMap(({ slug, title, description, sections }) => {
     const results = [];
@@ -49,7 +58,7 @@ export function searchDocs(query: string) {
     }
     if (query) {
       for (const { heading, id, body } of sections) {
-        if (heading.toLowerCase().includes(query) || body.toLowerCase().includes(query)) {
+        if (heading.toLowerCase().includes(query) || searchableText(body).includes(query)) {
           results.push({
             kind: 'docs' as const,
             id: slug + '#' + id,
