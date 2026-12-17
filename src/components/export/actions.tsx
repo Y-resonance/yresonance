@@ -209,7 +209,7 @@ export function DashboardSession({
       {status && (
         <div
           role={status.error ? 'alert' : 'status'}
-          className="fixed bottom-4 left-1/2 z-50 max-w-[90vw] -translate-x-1/2 rounded-md bg-foreground px-4 py-2 text-sm text-background shadow-lg"
+          className="pointer-events-none fixed bottom-4 left-1/2 z-40 max-w-[90vw] -translate-x-1/2 rounded-md bg-foreground px-4 py-2 text-sm text-background shadow-lg"
         >
           {status.message}
         </div>
