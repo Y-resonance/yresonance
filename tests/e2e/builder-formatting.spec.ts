@@ -159,7 +159,7 @@ test('a compact report table keeps its decimals and fits its width and content',
   await settings.getByLabel('Table style: columns').selectOption('fit');
   await expect.poll(() => table().tableStyle).toEqual({ density: 'compact', columnSizing: 'fit' });
   const rendered = page.locator('[data-widget-id="w_campaigns"] table');
-  await expect(rendered).toHaveClass(/table-fixed/);
+  await expect(rendered).toBeVisible();
   // The name column keeps its width, but never takes more than half the table, so even a wide
   // setting leaves the table within its widget.
   const widths = () =>
@@ -178,24 +178,36 @@ test('a compact report table keeps its decimals and fits its width and content',
   expect(measured.name).toBeCloseTo(Math.min(640, measured.table / 2), 0);
   expect(measured.overflow).toBe(0);
 
+  const minimum = settings.getByLabel('Minimum width for metric 1');
+  await minimum.fill('120');
+  await minimum.press('Enter');
+  await expect.poll(() => table().metrics[0]?.columnWidth).toBe(120);
+  await settings.getByRole('button', { name: 'Customize dimension 1' }).click();
+  const width = settings.getByLabel('Width for dimension 1');
+  await width.fill('84');
+  await width.press('Enter');
+  await expect.poll(() => table().dimensions[0]?.columnWidth).toBe(84);
+  await expect.poll(async () => (await widths()).name).toBeCloseTo(84, 0);
+
   await settings.getByRole('switch', { name: 'Fit height to content' }).click();
   await expect.poll(() => table().autoHeight).toBe(true);
 });
 
-test('a narrow fit table shares half its width between its name columns', async ({ page }) => {
+test('fitted tables shrink names before scrolling for formatted metrics', async ({ page }) => {
   const state = await mockYresonanceApi(page, { role: 'viewer' });
-  const metrics = ['Spend', 'Clicks', 'CTR', 'CPC', 'Reach', 'VTR'];
+  await page.setViewportSize({ width: 1175, height: 800 });
+  const metrics = ['Impressions', 'Clicks', 'CTR', 'CPC', 'Reach', 'VTR', 'Views', 'Completed'];
   state.dashboard.pages[0].widgets = [
     {
       id: 'w_narrow',
       definitionHash: 'hash_narrow',
-      layout: { x: 0, y: 0, width: 4, height: 6 },
+      layout: { x: 0, y: 0, width: 12, height: 6 },
       definition: {
         type: 'table',
-        title: 'Narrow',
+        title: 'Video performance',
         dataSourceId,
         dateRangeFieldId: 'f_date',
-        dimensions: [{ fieldId: 'f_campaign' }, { fieldId: 'f_platform' }],
+        dimensions: [{ fieldId: 'f_campaign' }, { fieldId: 'f_platform' }, { fieldId: 'f_date' }],
         metrics: metrics.map((name) => ({
           source: { kind: 'field', fieldId: 'f_spend', aggregation: 'sum' },
           userDefinedName: name,
@@ -203,7 +215,12 @@ test('a narrow fit table shares half its width between its name columns', async 
           colorScale: { style: 'bar', color: 'positive' },
         })),
         resultLimit: { mode: 'top', amount: 10 },
-        tableStyle: { columnSizing: 'fit', dimensionColumnWidth: 640 },
+        tableStyle: {
+          columnSizing: 'fit',
+          dimensionColumnWidth: 100,
+          density: 'compact',
+          textSize: '2xs',
+        },
       },
     },
   ];
@@ -212,6 +229,7 @@ test('a narrow fit table shares half its width between its name columns', async 
     const columns = [
       { key: 'dimension_1', label: 'Campaign', kind: 'dimension', dataType: 'text' },
       { key: 'dimension_2', label: 'Platform', kind: 'dimension', dataType: 'text' },
+      { key: 'dimension_3', label: 'Placement', kind: 'dimension', dataType: 'text' },
       ...metrics.map((label, index) => ({
         key: `metric_${index + 1}`,
         label,
@@ -221,11 +239,15 @@ test('a narrow fit table shares half its width between its name columns', async 
         bounds: { min: 56, max: 1234 },
       })),
     ];
-    const rows = [1234, 56].map((amount) =>
+    const rows = [12345678, 56].map((amount) =>
       Object.fromEntries(
         columns.map((column) => [
           column.key,
-          column.kind === 'metric' ? amount : 'Spring sale video',
+          column.kind === 'metric'
+            ? column.label === 'CTR' || column.label === 'VTR'
+              ? 12
+              : amount
+            : 'Spring sale video',
         ]),
       ),
     );
@@ -235,29 +257,29 @@ test('a narrow fit table shares half its width between its name columns', async 
   const table = page.getByRole('table');
   await expect(table.getByText('Spring sale video').first()).toBeVisible();
 
-  const measured = await table.evaluate((element) => ({
-    names: [...element.querySelectorAll('th')].slice(0, 2).map((th) => th.offsetWidth),
-    table: element.getBoundingClientRect().width,
-    overflow: element.parentElement!.scrollWidth - element.parentElement!.clientWidth,
-  }));
-  expect(measured.table).toBeLessThan(640);
-  for (const width of measured.names) expect(width).toBeCloseTo(measured.table / 4, -1);
-  expect(measured.overflow).toBe(0);
-
+  await page.evaluate(() => document.fonts.ready);
+  const heading = table.getByRole('columnheader', { name: 'Impressions' });
+  expect(await heading.evaluate((th) => th.getBoundingClientRect().height)).toBeLessThanOrEqual(24);
+  const overflow = () =>
+    table.evaluate(
+      (element) => element.parentElement!.scrollWidth - element.parentElement!.clientWidth,
+    );
+  expect(await overflow()).toBe(0);
+  await page.setViewportSize({ width: 480, height: 800 });
+  await expect.poll(overflow).toBeGreaterThan(0);
   // Bar colour scales sit behind their values, so they need no width and stay inside their cells.
   const cells = await table.locator('td:has([data-slot="color-scale-bar"])').evaluateAll((tds) =>
     tds.map((td) => {
       const cell = td.getBoundingClientRect();
       const bar = td.querySelector('[data-slot="color-scale-bar"]')!.getBoundingClientRect();
       return {
-        value: td.querySelector('.truncate')!.getBoundingClientRect().width,
+        value: td.scrollWidth <= td.clientWidth,
         inside: bar.left >= cell.left && bar.right <= cell.right,
       };
     }),
   );
   expect(cells.length).toBeGreaterThan(0);
-  for (const cell of cells) expect(cell).toEqual({ value: expect.any(Number), inside: true });
-  expect(Math.min(...cells.map((cell) => cell.value))).toBeGreaterThan(0);
+  for (const cell of cells) expect(cell).toEqual({ value: true, inside: true });
 });
 
 test('restoring Auto joins the combo axis whose source now shows percentages', async ({ page }) => {

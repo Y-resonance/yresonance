@@ -1408,8 +1408,8 @@ export function Result({
       style.dimensionColumnWidth ?? (fit ? fitDimensionColumnWidth : undefined);
     const headClass = compact ? 'h-6 px-1.5 py-0.5' : 'h-8 py-1';
     const cellClass = compact ? 'h-6 px-1.5 py-0.5' : 'h-7 px-2 py-1';
-    // With fixed columns, long headings wrap instead of widening their column.
-    const headTextClass = fit && 'whitespace-normal align-bottom [overflow-wrap:anywhere]';
+    // Keep metric words intact while allowing names to shrink below their headings.
+    const headTextClass = fit && 'whitespace-normal align-bottom';
     // An inset shadow instead of a border, because borders on a sticky header scroll away.
     const separator = style.headerSeparatorWidth
       ? {
@@ -1419,12 +1419,14 @@ export function Result({
           )}`,
         }
       : undefined;
-    // Name columns never take more than half the table together, so a large width still fits.
-    // Container units, because table cells treat a width mixing px and % as auto.
-    const fitWidth = `min(${dimensionWidth}px, ${50 / Math.max(1, rowColumns.length)}cqw)`;
-    const dimensionHeadStyle = (bottom: boolean): CSSProperties => ({
-      ...(bottom ? separator : {}),
-      ...(dimensionWidth ? (fit ? { width: fitWidth } : { maxWidth: dimensionWidth }) : {}),
+    const nameWidth = (index: number) =>
+      definition.dimensions[index]?.columnWidth ?? dimensionWidth;
+    const dimensionStyle = (index: number): CSSProperties =>
+      fit
+        ? { width: `min(${nameWidth(index)}px, ${50 / rowColumns.length}cqw)`, minWidth: 48 }
+        : { maxWidth: nameWidth(index) };
+    const metricStyle = (index: number): CSSProperties => ({
+      minWidth: definition.metrics[index % definition.metrics.length]?.columnWidth,
     });
     // Header clicks sort by a row dimension or, outside pivots, a metric.
     const sortTarget = (column: QueryResultColumn): WidgetSort['target'] | undefined => {
@@ -1449,13 +1451,14 @@ export function Result({
         ),
       };
     };
-    // Cut-off values keep their full text as a tooltip.
-    const truncated = (column: QueryResultColumn, value: ReactNode) =>
-      fit || (column.kind === 'dimension' && dimensionWidth) ? (
+    // Exclude long names from intrinsic table sizing. The browser measures the actual
+    // formatted metrics (including totals) and the table container scrolls if needed.
+    const truncated = (index: number, value: ReactNode) =>
+      index < rowColumns.length && nameWidth(index) ? (
         <div
-          className="truncate"
+          className={cn('truncate', fit && 'w-0 min-w-full')}
           title={typeof value === 'string' ? value : undefined}
-          style={column.kind === 'dimension' && !fit ? { maxWidth: dimensionWidth } : undefined}
+          style={fit ? undefined : { maxWidth: nameWidth(index) }}
         >
           {value}
         </div>
@@ -1464,17 +1467,17 @@ export function Result({
       );
     return (
       <div className={cn('space-y-3', fit && '@container')}>
-        <Table className={cn(tableTextClasses[style.textSize], fit && 'table-fixed')}>
+        <Table className={tableTextClasses[style.textSize]}>
           <TableHeader
             className={cn('sticky top-0 z-10 bg-card', separator && '[&_tr:last-child]:border-b-0')}
           >
             <TableRow>
-              {rowColumns.map((column) => (
+              {rowColumns.map((column, index) => (
                 <TableHead
                   key={column.key}
                   rowSpan={pivotSeries ? 2 : undefined}
-                  className={cn(headClass, headTextClass)}
-                  style={dimensionHeadStyle(true)}
+                  className={cn(headClass, headTextClass, fit && '[overflow-wrap:anywhere]')}
+                  style={{ ...separator, ...dimensionStyle(index) }}
                   {...sortHead(column)}
                 />
               ))}
@@ -1488,11 +1491,11 @@ export function Result({
                       {series.label}
                     </TableHead>
                   ))
-                : metricColumns.map((column) => (
+                : metricColumns.map((column, index) => (
                     <TableHead
                       key={column.key}
                       className={cn(headClass, headTextClass, 'text-right')}
-                      style={separator}
+                      style={{ ...separator, ...metricStyle(index) }}
                       {...sortHead(column)}
                     />
                   ))}
@@ -1500,7 +1503,7 @@ export function Result({
             {pivotSeries ? (
               <TableRow>
                 {pivotSeries.flatMap((series) =>
-                  metricColumns.map((column) => (
+                  metricColumns.map((column, index) => (
                     <TableHead
                       key={`${series.key}_${column.key}`}
                       className={cn(
@@ -1508,7 +1511,7 @@ export function Result({
                         headTextClass,
                         'border-l text-right',
                       )}
-                      style={separator}
+                      style={{ ...separator, ...metricStyle(index) }}
                     >
                       {column.label}
                     </TableHead>
@@ -1574,7 +1577,7 @@ export function Result({
                                 backgroundColor: colorScaleTint(scale.color, 35),
                               }}
                             />
-                            <div className="relative">{truncated(column, value)}</div>
+                            <div className="relative">{value}</div>
                           </div>
                         ) : scale?.style === 'bar' && position !== undefined ? (
                           <div className="flex items-center gap-2">
@@ -1588,10 +1591,10 @@ export function Result({
                                 }}
                               />
                             </span>
-                            {truncated(column, value)}
+                            {value}
                           </div>
                         ) : (
-                          truncated(column, value)
+                          truncated(columnIndex, value)
                         )}
                       </TableCell>
                     );
@@ -1607,7 +1610,7 @@ export function Result({
                     className={cn(cellClass, column.kind === 'metric' && 'text-right tabular-nums')}
                   >
                     {truncated(
-                      column,
+                      columnIndex,
                       columnIndex === 0 && definition.dimensions.length > 0
                         ? 'Summary'
                         : columnIndex < definition.dimensions.length
@@ -1625,20 +1628,24 @@ export function Result({
             <p className="mb-2 text-sm font-medium">
               {definition.comparison?.mode === 'previousYear' ? 'Previous year' : 'Previous period'}
             </p>
-            <Table className={cn(tableTextClasses[style.textSize], fit && 'table-fixed')}>
+            <Table className={tableTextClasses[style.textSize]}>
               <TableBody>
                 {tableComparisonRows.map((row, index) => (
                   <TableRow key={index}>
-                    {tableColumns.map((column) => (
+                    {tableColumns.map((column, columnIndex) => (
                       <TableCell
                         key={column.key}
                         className={cn(
                           compact && cellClass,
                           column.kind === 'metric' && 'text-right tabular-nums',
                         )}
-                        style={column.kind === 'dimension' && fit ? { width: fitWidth } : undefined}
+                        style={
+                          column.kind === 'dimension'
+                            ? dimensionStyle(columnIndex)
+                            : metricStyle(columnIndex - rowColumns.length)
+                        }
                       >
-                        {truncated(column, formatValue(row[column.key], column))}
+                        {truncated(columnIndex, formatValue(row[column.key], column))}
                       </TableCell>
                     ))}
                   </TableRow>
