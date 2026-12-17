@@ -249,6 +249,7 @@ export function WidgetMenu({
     >
       <DropdownMenu>
         <DropdownMenuTrigger
+          className="widget-menu-trigger"
           disabled={context.busy}
           render={
             <Button size="icon-sm" variant="ghost" aria-label={widgetLabel(widget) + ' actions'} />
