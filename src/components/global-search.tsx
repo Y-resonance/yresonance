@@ -44,7 +44,7 @@ export function GlobalSearch() {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [page, setPage] = useState(1);
+  const [requestedPage, setPage] = useState(1);
   const {
     data: cached,
     error: queryError,
@@ -102,6 +102,7 @@ export function GlobalSearch() {
     }));
   const results = [...resources, ...matches];
   const pageCount = Math.max(1, Math.ceil(results.length / pageSize));
+  const page = Math.min(requestedPage, pageCount);
   const visible = results.slice((page - 1) * pageSize, page * pageSize);
 
   function select(item: (typeof results)[number]) {
