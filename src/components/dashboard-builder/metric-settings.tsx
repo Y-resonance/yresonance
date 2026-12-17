@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router';
 import { FieldList } from './field-list';
 import { type SourceDescription, aggregations } from './shared';
 import {
@@ -197,7 +198,20 @@ export function MetricSettings({
   return (
     <>
       <Field>
-        <FieldLabel>{axisLabel('metric', definition.type, metrics.length > 1)}</FieldLabel>
+        <div className="flex items-center gap-2">
+          <FieldLabel>{axisLabel('metric', definition.type, metrics.length > 1)}</FieldLabel>
+          {definition.type === 'scorecard' && (
+            <Link
+              to="/docs/$"
+              params={{ _splat: 'dashboards/scorecards' }}
+              hash="aggregation"
+              aria-label="How scorecard aggregation works"
+              className="text-muted-foreground hover:text-foreground"
+            >
+              <CircleHelpIcon className="size-4" />
+            </Link>
+          )}
+        </div>
         <FieldList key={metrics.length} label="metric" onReorder={reorderMetrics}>
           {metrics.map((metric, index) => {
             const value =

@@ -1,4 +1,4 @@
-import { Link, useLoaderData } from '@tanstack/react-router';
+import { Link, useLoaderData, useLocation } from '@tanstack/react-router';
 import { useState, type ReactNode } from 'react';
 import { browserAnalytics } from '#/analytics/browser';
 import { AppSidebar } from '#/components/app-sidebar';
@@ -14,7 +14,7 @@ import { appName } from '#/lib/app-name';
 import { useAuth } from '#/platform/index.ui';
 
 /**
- * Signed-in visitors get the sidebar; everyone else gets the public header bar. `title` names the
+ * Docs and signed-in visitors get the sidebar; everyone else gets the public header bar. `title` names the
  * open page in the signed-in header, which stays pinned while the page scrolls.
  */
 export function AppShell({
@@ -27,9 +27,14 @@ export function AppShell({
   requireWorkspace?: boolean;
 }) {
   const { isLoaded, isSignedIn } = useAuth();
+  const docs = useLocation({
+    select: ({ pathname }) => pathname === '/docs' || pathname.startsWith('/docs/'),
+  });
   const content = requireWorkspace ? <WorkspaceGate>{children}</WorkspaceGate> : children;
-  return isLoaded && isSignedIn ? (
-    <SidebarShell title={title}>{content}</SidebarShell>
+  return docs || (isLoaded && isSignedIn) ? (
+    <SidebarShell title={title} docs={docs}>
+      {content}
+    </SidebarShell>
   ) : (
     <div className="min-h-screen bg-background">
       <header className="border-b bg-background">
@@ -67,20 +72,30 @@ export function AppShell({
 // A full page load starts from the cookie the sidebar component writes, read by the root loader.
 let storedOpen: boolean | undefined;
 
-function SidebarShell({ children, title }: { children: ReactNode; title?: string }) {
+function SidebarShell({
+  children,
+  title,
+  docs,
+}: {
+  docs: boolean;
+  children: ReactNode;
+  title?: string;
+}) {
+  const { isLoaded, isSignedIn } = useAuth();
   const { sidebarOpen } = useLoaderData({ from: '__root__' });
-  const [open, setOpen] = useState(storedOpen ?? sidebarOpen);
+  const [open, setOpen] = useState(docs || (storedOpen ?? sidebarOpen));
 
   return (
     <SidebarProvider
+      persistOpen={!docs}
       open={open}
       onOpenChange={(next) => {
-        storedOpen = next;
+        if (!docs) storedOpen = next;
         setOpen(next);
         browserAnalytics()?.capture('sidebar_toggled', { open: next });
       }}
     >
-      <AppSidebar />
+      <AppSidebar docs={docs} />
       <div className="flex min-w-0 flex-1 flex-col bg-background">
         {/* data-app-header sets --app-header-height and the scroll padding in styles.css. */}
         <header
@@ -103,7 +118,16 @@ function SidebarShell({ children, title }: { children: ReactNode; title?: string
             <GlobalSearch />
             <GitHubStarButton className="hidden md:inline-flex" />
             <ThemeToggle />
-            <UserMenu />
+            {isLoaded &&
+              (isSignedIn ? (
+                <UserMenu />
+              ) : (
+                <SignInAction>
+                  <Button variant="ghost" size="sm">
+                    Sign in
+                  </Button>
+                </SignInAction>
+              ))}
           </div>
         </header>
         {children}

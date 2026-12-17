@@ -31,10 +31,10 @@ test('global search paginates, filters both resource types, and opens results', 
   });
   await page.goto('/');
   await expect(page.getByRole('link', { name: 'Client weekly', exact: true })).toBeVisible();
-  const trigger = page.getByRole('button', { name: 'Search dashboards and datasources' });
+  const trigger = page.getByRole('button', { name: 'Search dashboards, datasources and docs' });
   await expect(trigger).toBeVisible();
   await page.keyboard.press('Meta+k');
-  const dialog = page.getByRole('dialog', { name: 'Search dashboards and datasources' });
+  const dialog = page.getByRole('dialog', { name: 'Search dashboards, datasources and docs' });
   await expect(dialog.getByRole('option')).toHaveCount(10);
   await expect(dialog.getByRole('button', { name: 'Previous results page' })).toBeDisabled();
   await dialog.getByRole('button', { name: 'Next results page' }).click();
@@ -42,7 +42,8 @@ test('global search paginates, filters both resource types, and opens results', 
   await expect(dialog.getByText('Page 2 of 2')).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Next results page' })).toBeDisabled();
   await dialog.getByRole('combobox').fill('CLIENT');
-  await expect(dialog.getByRole('option')).toHaveCount(2);
+  await expect(dialog.getByRole('option')).toHaveCount(4);
+  await expect(dialog.getByText('Docs', { exact: true })).toBeVisible();
   await expect(dialog.getByText('Dashboards', { exact: true })).toBeVisible();
   await expect(dialog.getByText('Datasources', { exact: true })).toBeVisible();
   await expect(dialog.getByRole('navigation', { name: 'Search results pages' })).toHaveCount(0);
@@ -77,9 +78,9 @@ test('search retries a failed load and fetches current names when reopened', asy
       json: { ok: false, error: { code: 'unavailable', message: 'Search unavailable' } },
     });
   });
-  const trigger = page.getByRole('button', { name: 'Search dashboards and datasources' });
+  const trigger = page.getByRole('button', { name: 'Search dashboards, datasources and docs' });
   await trigger.click();
-  const dialog = page.getByRole('dialog', { name: 'Search dashboards and datasources' });
+  const dialog = page.getByRole('dialog', { name: 'Search dashboards, datasources and docs' });
   await expect(dialog.getByRole('alert')).toContainText('Search unavailable');
   failSearch = false;
   await dialog.getByRole('button', { name: 'Retry' }).click();
