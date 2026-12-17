@@ -36,7 +36,15 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { ArrowDown, ArrowUp, ChevronRight, ChevronsUpDown, ImageIcon, X } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronRight,
+  ChevronsUpDown,
+  CircleCheck,
+  ImageIcon,
+  X,
+} from 'lucide-react';
 import {
   drillPathSchema,
   type ComboMetric,
@@ -1229,6 +1237,13 @@ function DrillBreadcrumb({
   );
 }
 
+// BigQuery can return INT64 values as strings beyond Number's exact range.
+function comparableGaugeValue(value: unknown) {
+  return typeof value === 'string' && /^[+-]?\d+$/u.test(value.trim())
+    ? BigInt(value)
+    : Number(value);
+}
+
 export function Result({
   definition,
   theme,
@@ -1280,23 +1295,52 @@ export function Result({
       parsedMaximum !== undefined && Number.isFinite(parsedMaximum) && parsedMaximum > 0
         ? parsedMaximum
         : undefined;
-    const valueClasses = valueStyleClasses(definition.valueStyle);
+    const valueClasses = valueStyleClasses(
+      definition.valueStyle,
+      numericMaximum === undefined ? 'single' : 'goal',
+    );
+    const goalReached =
+      numericMaximum !== undefined && comparableGaugeValue(value) >= comparableGaugeValue(maximum);
     return (
       <div className={cn('@container space-y-2', valueClasses.box)}>
-        {/* Fluid size: scales with tile width so long values don't get clipped on small screens */}
-        <p className={cn('font-semibold tracking-tight', valueClasses.value)}>
-          {formatValue(value, metric)}
-        </p>
+        {numericMaximum !== undefined ? (
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm wrap-anywhere">
+            <span>{metric.label}</span>
+            <p
+              className={cn(
+                'flex-auto text-right font-semibold',
+                valueClasses.value,
+                valueClasses.box,
+              )}
+            >
+              {formatValue(value, metric)} / {formatValue(maximum, metric)}
+              {goalReached && (
+                <CircleCheck
+                  role="img"
+                  aria-label="Goal reached"
+                  className="ml-1 inline size-[1.15em] align-text-bottom text-emerald-600 dark:text-emerald-400"
+                />
+              )}
+            </p>
+          </div>
+        ) : (
+          <p className={cn('font-semibold tracking-tight', valueClasses.value)}>
+            {formatValue(value, metric)}
+          </p>
+        )}
         {previous !== undefined ? (
           <p className="text-sm text-muted-foreground">Previous: {formatValue(previous, metric)}</p>
         ) : null}
         {numericMaximum !== undefined ? (
           <div
             className="h-2 overflow-hidden rounded-full bg-muted"
-            aria-label={`${String(value)} of ${numericMaximum}`}
+            aria-label={`${String(value)} of ${String(maximum)}`}
           >
             <div
-              className="h-full bg-primary"
+              className={cn(
+                'h-full',
+                goalReached ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-primary',
+              )}
               style={{
                 width: `${Math.min(100, Math.max(0, (Number(value) / numericMaximum) * 100))}%`,
               }}

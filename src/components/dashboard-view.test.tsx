@@ -107,17 +107,37 @@ function render(
 describe('widget result rendering', () => {
   it('renders scorecard and library-limited gauge values', () => {
     expect(render({ ...base, type: 'scorecard', metric }, [{ metric_1: 42 }])).toContain('42');
-    expect(
-      render(
-        {
-          ...base,
-          type: 'gauge',
-          metric,
-          upperLimit: { kind: 'library', libraryMetricId: 'limit' },
-        },
-        [{ metric_1: 25, upper_limit: 100 }],
-      ),
-    ).toContain('25 of 100');
+    const gauge = render(
+      {
+        ...base,
+        type: 'gauge',
+        metric,
+        upperLimit: { kind: 'library', libraryMetricId: 'limit' },
+      },
+      [{ metric_1: 25, upper_limit: 100 }],
+    );
+    expect(gauge).toContain('Metric 1');
+    expect(gauge).toContain('25 / 100');
+    expect(gauge).not.toContain('Goal reached');
+  });
+
+  it('distinguishes adjacent large integer values from a library goal', () => {
+    const gauge = render(
+      { ...base, type: 'gauge', metric, upperLimit: { kind: 'library', libraryMetricId: 'limit' } },
+      [{ metric_1: '9007199254740992', upper_limit: '9007199254740993' }],
+    );
+    expect(gauge).toContain('9007199254740992 / 9007199254740993');
+    expect(gauge).not.toContain('Goal reached');
+  });
+
+  it.each([100, 105])('marks a manual goal reached at %i without capping the value', (value) => {
+    const gauge = render(
+      { ...base, type: 'gauge', metric, upperLimit: { kind: 'manual', value: 100 } },
+      [{ metric_1: value }],
+    );
+    expect(gauge).toContain(`${value} / 100`);
+    expect(gauge).toContain('Goal reached');
+    expect(gauge).toContain('width:100%');
   });
 
   it('renders empty and one-row chart states for line, bar, and pie', () => {
