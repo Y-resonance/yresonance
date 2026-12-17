@@ -50,3 +50,16 @@ test('reading and searching survive delayed session resolution on a direct visit
   await expect(page.getByRole('button', { name: 'Account' })).toBeVisible();
   expect(await article?.evaluate((node) => node.isConnected)).toBe(true);
 });
+
+test('returning from a fresh Docs visit restores the saved workspace sidebar', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Dashboards', level: 1 })).toBeVisible();
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  const sidebar = page.locator('[data-slot="sidebar"]');
+  await expect(sidebar).toHaveAttribute('data-state', 'collapsed');
+  await page.goto('/docs');
+  await expect(sidebar).toHaveAttribute('data-state', 'expanded');
+  await page.getByRole('link', { name: 'Back to workspace' }).click();
+  await expect(page.getByRole('heading', { name: 'Dashboards', level: 1 })).toBeVisible();
+  await expect(sidebar).toHaveAttribute('data-state', 'collapsed');
+});

@@ -1,5 +1,5 @@
-import { Link, useLoaderData } from '@tanstack/react-router';
-import { useState, type ReactNode } from 'react';
+import { Link } from '@tanstack/react-router';
+import { useContext, useState, type ReactNode } from 'react';
 import { browserAnalytics } from '#/analytics/browser';
 import { AppSidebar, WorkspaceNavigation } from '#/components/app-sidebar';
 import { GetAccessButton, SignInAction } from '#/components/auth-actions';
@@ -8,7 +8,7 @@ import { GlobalSearch } from '#/components/global-search';
 import { ThemeToggle } from '#/components/theme-toggle';
 import { UserMenu } from '#/components/user-menu';
 import { Button } from '#/components/ui/button';
-import { SidebarProvider, SidebarTrigger } from '#/components/ui/sidebar';
+import { SidebarPreference, SidebarProvider, SidebarTrigger } from '#/components/ui/sidebar';
 import { WorkspaceGate } from '#/components/workspace-gate';
 import { appName } from '#/lib/app-name';
 import { useAuth } from '#/platform/index.ui';
@@ -66,7 +66,7 @@ export function AppShell({
 }
 
 // Every route renders its own shell, so the open state lives outside React to survive navigation.
-// A full page load starts from the cookie the sidebar component writes, read by the root loader.
+// A direct Docs visit receives the workspace preference after hydration. Local toggles take priority.
 let storedOpen: boolean | undefined;
 
 export function SidebarShell({
@@ -80,13 +80,13 @@ export function SidebarShell({
   children: ReactNode;
   title?: string;
 }) {
-  const { sidebarOpen } = useLoaderData({ from: '__root__' });
-  const [open, setOpen] = useState(!persistOpen || (storedOpen ?? sidebarOpen));
+  const preference = useContext(SidebarPreference);
+  const [open, setOpen] = useState(persistOpen ? storedOpen : true);
 
   return (
     <SidebarProvider
       persistOpen={persistOpen}
-      open={open}
+      open={open ?? preference}
       onOpenChange={(next) => {
         if (persistOpen) storedOpen = next;
         setOpen(next);

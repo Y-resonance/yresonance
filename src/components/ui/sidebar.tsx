@@ -38,6 +38,8 @@ type SidebarContextProps = {
   toggleSidebar: () => void;
 };
 
+export const SidebarPreference = React.createContext(true);
+
 const SidebarContext = React.createContext<SidebarContextProps | null>(null);
 
 function useSidebar() {

@@ -41,7 +41,6 @@ vi.mock('@tanstack/react-router', () => ({
   }: {
     select: (location: { pathname: string; search: object }) => unknown;
   }) => select({ pathname: router.pathname, search: {} }),
-  useLoaderData: () => ({ sidebarOpen: true }),
   useNavigate: () => () => {},
 }));
 

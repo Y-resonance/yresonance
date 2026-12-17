@@ -8,6 +8,7 @@ import {
 import { queryOptions, useQuery, type QueryClient } from '@tanstack/react-query';
 import { ApiSessionBoundary } from '#/api/query';
 import type { ReactNode } from 'react';
+import { SidebarPreference } from '#/components/ui/sidebar';
 import { TooltipProvider } from '#/components/ui/tooltip';
 import { AnalyticsProvider } from '#/analytics/provider';
 import { isDocsPath } from '#/docs/path';
@@ -27,9 +28,7 @@ const shellQuery = queryOptions({
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   loader: async ({ context, location }) => {
-    if (isDocsPath(location.pathname)) return { sidebarOpen: true };
-    const { sidebarOpen } = await context.queryClient.ensureQueryData(shellQuery);
-    return { sidebarOpen };
+    if (!isDocsPath(location.pathname)) await context.queryClient.ensureQueryData(shellQuery);
   },
   headers: () => ({ 'Cache-Control': 'private, no-store' }),
   onCatch: (error) => browserAnalytics()?.captureException(error),
@@ -84,7 +83,9 @@ function RootDocument({ children }: { children: ReactNode }) {
         <AuthProvider session={data?.session ?? null} pending={isPending}>
           <AnalyticsProvider config={data?.analytics ?? null}>
             <ApiSessionBoundary publicPage={docs}>
-              <TooltipProvider>{children}</TooltipProvider>
+              <SidebarPreference value={data?.sidebarOpen ?? true}>
+                <TooltipProvider>{children}</TooltipProvider>
+              </SidebarPreference>
             </ApiSessionBoundary>
           </AnalyticsProvider>
         </AuthProvider>
