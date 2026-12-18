@@ -1,3 +1,4 @@
+import { actionFailed } from '#/components/action-feedback';
 import { FieldList } from './field-list';
 import { useApi, useApiQuery } from '#/api/query';
 import {
@@ -78,7 +79,7 @@ import {
 } from '#/components/ui/select';
 import { FieldPicker, fieldChoices, axisLabel, formulaFieldId } from './field-picker';
 import { MetricSettings } from './metric-settings';
-import { AppearanceSettings, TableStyleSettings } from './appearance-settings';
+import { AppearanceSettings, NumberSetting, TableStyleSettings } from './appearance-settings';
 import { resolveAppearance } from '#/domain/appearance';
 import { ImageSettings } from './image-asset-picker';
 
@@ -107,7 +108,7 @@ export function WidgetSettings({
   onChange: (
     definition: WidgetDefinition,
     libraryMetric?: LibraryMetricDraft,
-    trigger?: 'autosave',
+    trigger?: 'autosave' | 'blur',
   ) => Promise<boolean>;
   onRemoveEmptyRowAbove?: () => void;
   onRemoveEmptyRowBelow?: () => void;
@@ -166,7 +167,10 @@ export function WidgetSettings({
       );
       if (request === sourceRequestRef.current) await commit(next);
     } catch (caught) {
-      if (request === sourceRequestRef.current) setSettingsError(message(caught));
+      if (request === sourceRequestRef.current) {
+        actionFailed("Couldn't change datasource.", caught);
+        setSettingsError(message(caught));
+      }
     }
   }
 
@@ -241,7 +245,7 @@ export function WidgetSettings({
               onCommit={(document, trigger) => {
                 const next = { ...definition, content: { ...definition.content, document } };
                 setLocalDefinition(next);
-                return onChange(next, undefined, trigger);
+                return onChange(next, undefined, trigger ?? 'blur');
               }}
             />
           </Suspense>
@@ -641,7 +645,11 @@ function DimensionRow({
               tone: 'dimension',
               open,
               onToggle,
-              customized: Boolean(dimension.userDefinedName || dateGranularity !== granularity),
+              customized: Boolean(
+                dimension.columnWidth ||
+                dimension.userDefinedName ||
+                dateGranularity !== granularity,
+              ),
             }
           : undefined
       }
@@ -656,6 +664,18 @@ function DimensionRow({
           role="dimension"
           onCommit={(userDefinedName) => onChange({ ...dimension, userDefinedName })}
         />
+      ) : null}
+      {open && chartType === 'table' ? (
+        <PanelSetting label="Width px">
+          <NumberSetting
+            label={`Width for ${name}`}
+            value={dimension.columnWidth}
+            inherited="Default"
+            min={48}
+            max={640}
+            onChange={(columnWidth) => onChange({ ...dimension, columnWidth })}
+          />
+        </PanelSetting>
       ) : null}
       {open && dateGranularity ? (
         <DateGranularitySetting

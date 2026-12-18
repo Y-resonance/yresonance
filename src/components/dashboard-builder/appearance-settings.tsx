@@ -523,7 +523,7 @@ function HexInput({
  * Whole numbers from min (0 by default) to max: anything else snaps to the nearest allowed value on
  * commit, so the field shows what was saved. Empty shows the inherited value as placeholder.
  */
-function NumberSetting({
+export function NumberSetting({
   label,
   value,
   inherited,

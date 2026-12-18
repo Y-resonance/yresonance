@@ -51,7 +51,7 @@ function SharedDashboard() {
     shareToken: token,
   });
   const dashboard = data?.dashboard;
-  const error = queryError?.message;
+  const error = data ? undefined : queryError?.message;
   usePageTitle(dashboard?.name ?? 'Shared dashboard');
   useWebMcpTools({ dashboardId: dashboard?.id, shareToken: token });
   // The main width matches the signed-in dashboard, so an editor previewing viewer mode sees

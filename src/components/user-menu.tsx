@@ -115,8 +115,11 @@ export function UserMenu() {
                 <strong>ChatGPT</strong> Enable developer mode in Apps, then create an OAuth app.
               </p>
               <p>
-                <strong>Codex</strong> Run{' '}
-                <code>codex mcp add yresonance --url &lt;endpoint&gt;</code> and sign in.
+                <strong>Codex</strong> Follow the{' '}
+                <a className="underline" href="/docs/integrations/mcp">
+                  CLI setup instructions
+                </a>{' '}
+                to register the server and sign in with the right scopes.
               </p>
               <p>
                 <strong>Cursor</strong> Add a remote server in MCP settings using the endpoint as

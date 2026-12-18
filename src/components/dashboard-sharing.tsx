@@ -1,3 +1,4 @@
+import { actionFailed, confirmAction, copyText } from '#/components/action-feedback';
 import { CheckIcon, CopyIcon, UserRoundPlusIcon, Trash2Icon } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useApi } from '#/api/query';
@@ -58,13 +59,7 @@ export function DashboardSharing({
     return () => clearTimeout(timer);
   }, [copiedToken]);
   async function copyLink(token: string, url: string) {
-    try {
-      await navigator.clipboard.writeText(url);
-      setMessage(undefined);
-      setCopiedToken(token);
-    } catch (caught) {
-      setMessage(caught instanceof Error ? caught.message : String(caught));
-    }
+    if (await copyText(url, 'Link copied.')) setCopiedToken(token);
   }
   async function mutate(action: () => Promise<void>, success: string) {
     if (pending) return false;
@@ -72,10 +67,13 @@ export function DashboardSharing({
     setMessage(undefined);
     try {
       await action();
-      await refresh();
-      setMessage(success);
+      confirmAction(success);
+      await refresh().catch(() =>
+        setMessage('Sharing changed. Reload the page to see current access.'),
+      );
       return true;
     } catch (caught) {
+      actionFailed("Couldn't change dashboard access.", caught);
       setMessage(caught instanceof Error ? caught.message : String(caught));
       return false;
     } finally {
@@ -91,7 +89,7 @@ export function DashboardSharing({
           dashboardId,
           operation: { kind: 'grant', userEmail: email, role },
         }),
-      `Granted ${role} access to ${email}.`,
+      'Dashboard shared.',
     );
     if (granted) setEmail('');
   }
