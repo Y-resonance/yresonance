@@ -1,3 +1,4 @@
+import { actionFailed } from '#/components/action-feedback';
 import { createFileRoute, Link, Navigate, useBlocker } from '@tanstack/react-router';
 import { ArrowLeftIcon } from 'lucide-react';
 import { useCallback, useRef, useState } from 'react';
@@ -102,6 +103,7 @@ function DashboardSettingsContent() {
       // This save also stored whatever an earlier failure lost.
       setError(undefined);
     } catch (caught) {
+      if (!saveFailed.current) actionFailed("Couldn't save dashboard appearance.", caught);
       saveFailed.current = true;
       // A later edit still saving contains this one, so only the newest failure undoes anything.
       if (edit === latestEdit.current) storeTheme(savedTheme.current);

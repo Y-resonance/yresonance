@@ -35,3 +35,26 @@ test('a dashboard viewer sees the datasource name and caching without controls t
   await expect(page.getByRole('button', { name: 'Rename datasource' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Query caching/ })).toHaveCount(0);
 });
+
+test('a duplicate datasource name is reported only beside the input', async ({ page }) => {
+  await mockYresonanceApi(page);
+  await page.route('**/api/yresonance', (route) =>
+    route.request().postDataJSON().action === 'updateDatasource'
+      ? route.fulfill({
+          status: 409,
+          json: {
+            ok: false,
+            error: { code: 'datasource_name_taken', message: 'Name already taken.' },
+          },
+        })
+      : route.fallback(),
+  );
+  await page.goto('/datasources/src_reporting');
+  await page.getByRole('button', { name: 'Rename datasource' }).click();
+  const input = page.getByRole('textbox', { name: 'Datasource name' });
+  await input.fill('Existing');
+  await input.press('Enter');
+  await expect(page.getByText('Name already taken.')).toBeVisible();
+  await expect(input).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+});

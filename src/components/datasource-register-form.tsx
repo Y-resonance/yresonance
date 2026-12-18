@@ -1,3 +1,4 @@
+import { actionFailed } from '#/components/action-feedback';
 import { useMutation } from '@tanstack/react-query';
 import { uploadFile, UploadCancelledError } from '#/api/upload';
 import { DatasourceCacheFields } from './datasource-cache-fields';
@@ -114,6 +115,7 @@ export function DatasourceRegisterForm({
         });
         onRegistered(registered);
       } catch (caught) {
+        actionFailed("Couldn't connect datasource.", caught);
         setFormError(caught instanceof Error ? caught.message : String(caught));
       } finally {
         setPhase('idle');
@@ -154,6 +156,7 @@ export function DatasourceRegisterForm({
       setProgress(0);
       uploadRequest.current = undefined;
       const cancelled = caught instanceof UploadCancelledError;
+      if (!cancelled) actionFailed("Couldn't upload file.", caught);
       trackUpload(
         callApi,
         cancelled ? 'cancelled' : 'failed',
@@ -196,6 +199,7 @@ export function DatasourceRegisterForm({
       setPhase('idle');
       onRegistered(registered);
     } catch (caught) {
+      actionFailed("Couldn't register datasource.", caught);
       setPhase('idle');
       const inspectionFailed =
         caught instanceof ApiClientError && caught.code === 'datasource_inspection_failed';
@@ -257,6 +261,7 @@ export function DatasourceRegisterForm({
       setFormError(undefined);
       setMessage('File removed.');
     } catch (caught) {
+      actionFailed("Couldn't remove upload.", caught);
       setFormError(caught instanceof Error ? caught.message : String(caught));
     } finally {
       setPhase('idle');

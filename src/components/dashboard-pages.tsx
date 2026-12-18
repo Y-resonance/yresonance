@@ -1,3 +1,4 @@
+import { actionFailed } from '#/components/action-feedback';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { DashboardDocument } from '#/domain/schema';
 import { activeDashboardPage } from '#/domain/dashboard-pages';
@@ -107,6 +108,7 @@ export function usePageEditor({
         onPageChange(updated.pages[0]!.id);
       setDialog(undefined);
     } catch (caught) {
+      actionFailed("Couldn't update dashboard pages.", caught);
       setError(caught instanceof Error ? caught.message : String(caught));
     } finally {
       setSaving(false);

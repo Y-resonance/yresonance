@@ -1,3 +1,5 @@
+import { actionFailed, confirmAction } from '#/components/action-feedback';
+import { useNavigate } from '@tanstack/react-router';
 import { CopyIcon } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useApi } from '#/api/query';
@@ -33,6 +35,7 @@ export function DuplicateDashboard({
   disabled?: boolean;
 }) {
   const callApi = useApi();
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [mapping, setMapping] = useState<Record<string, string>>({});
@@ -59,8 +62,10 @@ export function DuplicateDashboard({
         name: name.trim(),
         dataSourceMapping: mapping,
       });
-      window.location.assign(`/dashboards/${copy.id}`);
+      confirmAction('Dashboard duplicated.');
+      void navigate({ to: '/dashboards/$dashboardId', params: { dashboardId: copy.id } });
     } catch (caught) {
+      actionFailed("Couldn't duplicate dashboard.", caught);
       setError(caught instanceof Error ? caught.message : String(caught));
       setPending(false);
     }

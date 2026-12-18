@@ -1,4 +1,5 @@
 import { McpUrl } from '#/platform/ui';
+import { ActionFeedback } from '#/components/action-feedback';
 import {
   HeadContent,
   Link,
@@ -92,6 +93,7 @@ function RootDocument({ children }: { children: ReactNode }) {
             </ApiSessionBoundary>
           </AnalyticsProvider>
         </AuthProvider>
+        <ActionFeedback />
         <Scripts />
       </body>
     </html>

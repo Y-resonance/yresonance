@@ -1,3 +1,4 @@
+import { actionFailed } from '#/components/action-feedback';
 import { useEffect, useState } from 'react';
 import { EllipsisIcon } from 'lucide-react';
 import { GoogleIcon } from './icons/google-icon';
@@ -91,6 +92,7 @@ export function DatasourceConnectionFields({
       });
       window.location.assign(result.authorizationUrl);
     } catch (caught) {
+      actionFailed("Couldn't connect account.", caught);
       setError(caught instanceof Error ? caught.message : 'Could not connect.');
       setBusy(false);
     }
@@ -109,6 +111,7 @@ export function DatasourceConnectionFields({
       await callApi({ action: 'disconnectDatasourceConnection', connectionId: selectedId });
       await query.refetch();
     } catch (caught) {
+      actionFailed("Couldn't disconnect account.", caught);
       setError(caught instanceof Error ? caught.message : 'Could not disconnect.');
     } finally {
       setBusy(false);

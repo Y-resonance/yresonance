@@ -1,3 +1,4 @@
+import { unsavedText } from './text-drafts';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
   EditorContent,
@@ -91,10 +92,6 @@ const literalMarkdown = [
 const SAVE_AFTER_PAUSE_MS = 2_000;
 const SAVE_WHILE_TYPING_MS = 10_000;
 
-// The latest save of each widget's text, until it succeeds. A save can fail after the editor has
-// closed, such as when clicking another widget saves on blur, so this outlives it. Reopening the
-// widget restores the text, and its next blur or close retries.
-const unsavedText = new Map<string, { markdown: string; failed: boolean }>();
 const warnAboutUnsavedText = (event: BeforeUnloadEvent) => {
   if (unsavedText.size > 0) event.preventDefault();
 };

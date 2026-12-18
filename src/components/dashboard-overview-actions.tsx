@@ -1,3 +1,4 @@
+import { actionFailed } from '#/components/action-feedback';
 import { PencilIcon, Trash2Icon } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useApi } from '#/api/query';
@@ -65,6 +66,10 @@ export function DashboardOverviewActions({
       setAction(undefined);
       await onMutation();
     } catch (caught) {
+      actionFailed(
+        action === 'rename' ? "Couldn't rename dashboard." : "Couldn't delete dashboard.",
+        caught,
+      );
       setError(caught instanceof Error ? caught.message : String(caught));
     } finally {
       setPending(false);

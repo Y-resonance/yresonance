@@ -1,3 +1,4 @@
+import { actionFailed } from '#/components/action-feedback';
 import { createColumnHelper, useTable } from '@tanstack/react-table';
 import { useCallback, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useApi } from '#/api/query';
@@ -299,6 +300,7 @@ function RawFieldDialog({
       await onSaved();
       onOpenChange(false);
     } catch (caught) {
+      actionFailed("Couldn't save field settings.", caught);
       setSaveError(caught instanceof Error ? caught.message : String(caught));
     } finally {
       setSaving(false);

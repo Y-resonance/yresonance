@@ -13,6 +13,7 @@ test('duplicating from the list swaps the datasource and opens the copy', async 
   await dialog.getByRole('button', { name: 'Duplicate' }).click();
 
   await expect(page).toHaveURL(/\/dashboards\/dash_copy$/);
+  await expect(page.locator('[data-sonner-toast]')).toHaveText('Dashboard duplicated.');
   expect(state.duplicateRequests).toEqual([
     {
       action: 'duplicateDashboard',

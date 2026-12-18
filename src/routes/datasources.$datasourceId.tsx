@@ -58,7 +58,10 @@ function DatasourceContent() {
   const description = sourceQuery.data;
   const isAdmin = bootstrapQuery.data?.isAdmin ?? false;
   const isEditor = bootstrapQuery.data?.isEditor ?? false;
-  const error = (sourceQuery.error ?? bootstrapQuery.error)?.message;
+  const error = (
+    (!sourceQuery.data && sourceQuery.error) ||
+    (!bootstrapQuery.data ? bootstrapQuery.error : null)
+  )?.message;
   const fieldDialog = useFieldDialog();
   const { refetch: refetchSource } = sourceQuery;
   const { refetch: refetchBootstrap } = bootstrapQuery;
