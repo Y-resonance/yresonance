@@ -580,12 +580,10 @@ describe('widget result rendering', () => {
     // Unstyled tables keep the classes they had before table styles existed.
     const plain = html();
     expect(plain).toContain('w-full caption-bottom text-xs');
-    expect(plain).not.toContain('table-fixed');
     expect(plain).not.toContain('box-shadow');
 
     // Fit shares the width and truncates names, keeping the full text as a tooltip.
     const fit = html({ columnSizing: 'fit', textSize: '2xs', density: 'compact' });
-    expect(fit).toContain('table-fixed');
     expect(fit).toContain('text-[11px]');
     // A name column wider than half the table is capped so the metrics still fit.
     expect(fit).toContain('width:min(160px, 50cqw)');

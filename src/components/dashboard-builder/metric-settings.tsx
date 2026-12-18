@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router';
+import { NumberSetting } from './appearance-settings';
 import { FieldList } from './field-list';
 import { type SourceDescription, aggregations } from './shared';
 import {
@@ -372,6 +373,18 @@ export function MetricSettings({
                   </PanelSetting>
                 ) : null}
                 {open && definition.type === 'table' ? (
+                  <PanelSetting label="Min width px">
+                    <NumberSetting
+                      label={`Minimum width for metric ${index + 1}`}
+                      value={metric.columnWidth}
+                      inherited="Auto"
+                      min={48}
+                      max={640}
+                      onChange={(columnWidth) => void update(index, { ...metric, columnWidth })}
+                    />
+                  </PanelSetting>
+                ) : null}
+                {open && definition.type === 'table' ? (
                   <ConditionalFormatSettings
                     metric={metric}
                     metricLabel={`metric ${index + 1}`}
@@ -456,9 +469,9 @@ function ComboMetricSettings({
 type ConditionalFormat = NonNullable<WidgetMetric['conditionalFormat']>;
 type ColorScale = NonNullable<WidgetMetric['colorScale']>;
 
-// Rules, a scale or own decimals change how a table shows the metric's values.
 function formatted(metric: WidgetMetric) {
   return Boolean(
+    metric.columnWidth ||
     metric.conditionalFormat?.length ||
     metric.colorScale ||
     metric.displayFormat?.radix !== undefined ||
