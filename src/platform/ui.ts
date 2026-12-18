@@ -1,4 +1,6 @@
-import type { ComponentType, ReactNode } from 'react';
+import { createContext, type ComponentType, type ReactNode } from 'react';
+
+export const McpUrl = createContext<string | null>(null);
 
 export interface AuthUser {
   name: string | null;

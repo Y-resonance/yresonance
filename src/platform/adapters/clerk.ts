@@ -1,10 +1,51 @@
+import { tokenCheck } from './token-check';
+import { parsePublishableKey } from '@clerk/shared/keys';
+import { getEnvVariable } from '@clerk/shared/getEnvVariable';
+import { decodeJwt } from 'jose';
 import { auth, clerkClient, clerkMiddleware } from '@clerk/tanstack-react-start/server';
 import { z } from 'zod';
 import type { PlatformConfig } from '../config';
 
 /** Server half of the Clerk adapter. A workspace is a Clerk organization. */
 export function clerk(): PlatformConfig['auth'] {
+  const membership = tokenCheck<{ orgSlug: string | null; isAdmin: boolean } | null>();
   return {
+    issuer,
+    requiredScopes: ['user:org:read'],
+    async verifyAccessToken(token, audience) {
+      const client = clerkClient();
+      const state = await client.authenticateRequest(
+        new Request(audience, { headers: { Authorization: 'Bearer ' + token } }),
+        { acceptsToken: 'oauth_token', audience },
+      );
+      const grant = state.toAuth();
+      if (!grant?.isAuthenticated || !grant.userId) return null;
+      const orgId = grant.grantedOrgs ? grant.grantedOrgs[0]?.id : grant.orgId;
+      if (!orgId) return null;
+      const claims = decodeJwt(token);
+      if (
+        claims.iss !== issuer() ||
+        !claims.exp ||
+        claims.exp * 1000 <= Date.now() ||
+        claims.sub !== grant.userId
+      )
+        return null;
+      const { userId, scopes } = grant;
+      const role = await membership(token, claims.exp, async () => {
+        const memberships = await client.organizations.getOrganizationMembershipList({
+          organizationId: orgId,
+          userId: [userId],
+          limit: 1,
+        });
+        const member = memberships.data.find(
+          (m) => m.publicUserData?.userId === userId && m.organization.id === orgId,
+        );
+        return member
+          ? { orgSlug: member.organization.slug, isAdmin: member.role === 'org:admin' }
+          : null;
+      });
+      return role ? { userId, orgId, scopes, ...role } : null;
+    },
     async requestIdentity() {
       const session = await auth();
       return {
@@ -46,4 +87,10 @@ export function clerk(): PlatformConfig['auth'] {
     },
     middleware: () => clerkMiddleware(),
   };
+}
+
+function issuer() {
+  const key =
+    getEnvVariable('VITE_CLERK_PUBLISHABLE_KEY') || getEnvVariable('CLERK_PUBLISHABLE_KEY');
+  return 'https://' + parsePublishableKey(key, { fatal: true }).frontendApi;
 }
