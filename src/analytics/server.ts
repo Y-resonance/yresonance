@@ -20,6 +20,8 @@ export function trackApiRequest(options: Parameters<typeof exportApiRequest>[0])
 }
 
 function exportApiRequest({
+  source,
+  action,
   request,
   input,
   output,
@@ -31,6 +33,8 @@ function exportApiRequest({
   orgId,
 }: {
   request: Request;
+  source?: 'mcp';
+  action?: string;
   input?: ApiRequest;
   // The successful response, for actions whose outcome is not in the request (see outcomeProperties).
   output?: unknown;
@@ -66,12 +70,14 @@ function exportApiRequest({
   const sessionId = request.headers.get('X-POSTHOG-SESSION-ID')?.slice(0, 200);
   const properties = {
     action:
-      input?.action ?? (errorCode === 'invalid_request' ? 'invalid_request' : 'server_request'),
+      input?.action ??
+      action ??
+      (errorCode === 'invalid_request' ? 'invalid_request' : 'server_request'),
     result: status < 400 ? 'success' : 'error',
     status,
     duration_ms: durationMs,
     error_code: errorCode,
-    source: request.headers.get('X-YRESONANCE-SOURCE') === 'webmcp' ? 'webmcp' : 'gui',
+    source: source ?? (request.headers.get('X-YRESONANCE-SOURCE') === 'webmcp' ? 'webmcp' : 'gui'),
     // Autosaves would otherwise inflate `updateWidget` counts as if each were a deliberate edit.
     ...(request.headers.get('X-YRESONANCE-TRIGGER') === 'autosave' ? { trigger: 'autosave' } : {}),
     environment: config.environment,

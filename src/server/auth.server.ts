@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+import type { McpIdentity } from '#/platform/config';
 import { platform } from '#/platform/index.server';
 import { eq } from 'drizzle-orm';
 import { database } from '#/server/database.server';
@@ -12,8 +14,10 @@ export interface SessionContext {
   workspace: typeof workspaces.$inferSelect;
 }
 
+export const mcpIdentity = new AsyncLocalStorage<McpIdentity>();
+
 export async function requireIdentity() {
-  const session = await platform.auth.requestIdentity();
+  const session = mcpIdentity.getStore() ?? (await platform.auth.requestIdentity());
   if (!session.userId) throw new ApiError(401, 'unauthenticated', 'Sign in to continue.');
   if (!session.orgId)
     throw new ApiError(
