@@ -9,7 +9,6 @@ export const getShellData = createServerFn({ method: 'GET' }).handler(async () =
   setResponseHeader('Cache-Control', 'private, no-store');
   const config = analyticsConfig();
   return {
-    mcpUrl: platform.mcp?.resourceUrl() ?? null,
     analytics: config ? { ...config, host: ANALYTICS_PROXY_PATH } : null,
     session: (await platform.auth.browserSession?.()) ?? null,
     sidebarOpen: getCookie('sidebar_state') !== 'false',

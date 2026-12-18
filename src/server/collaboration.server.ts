@@ -21,7 +21,7 @@ import {
   persistDashboard,
 } from './dashboard-records.server';
 import { database } from './database.server';
-import { editSessionId, requireEditSession } from './edit-session.server';
+import { requireEditSession } from './edit-session.server';
 import { ApiError } from './errors';
 
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
@@ -275,7 +275,7 @@ export async function getVersion(request: Extract<ApiRequest, { action: 'getVers
  */
 export async function restoreVersion(request: Extract<ApiRequest, { action: 'restoreVersion' }>) {
   const access = await authorizeDashboard(request.dashboardId, 'editor');
-  const session = { sessionId: editSessionId(), userId: access.session!.userId };
+  const session = { sessionId: requireEditSession(), userId: access.session!.userId };
   const version = await loadVersion(request.dashboardId, request.versionId);
   const restored = {
     ...version.document,

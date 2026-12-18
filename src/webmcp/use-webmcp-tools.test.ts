@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inputSchemaFor } from './catalog';
+import { inputSchemaFor } from './use-webmcp-tools';
 
 describe('WebMCP input schemas', () => {
   it('keeps the dashboard editor tool schemas below the WebMCP descriptor budget', () => {
