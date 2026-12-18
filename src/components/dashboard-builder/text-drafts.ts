@@ -1,7 +1,8 @@
 import { dashboardWidgets, type DashboardDocument } from '#/domain/schema';
 import { useEffect, useSyncExternalStore } from 'react';
 import { toast } from 'sonner';
-import { actionFailed } from '#/components/action-feedback';
+import { ApiClientError } from '#/api/client';
+import { actionFailed, showActionError } from '#/components/action-feedback';
 
 // The editor, builder and dashboard route can all unmount while a draft is waiting for retry.
 export const unsavedText = new Map<string, { markdown: string; failed: boolean }>();
@@ -31,7 +32,14 @@ export function useFailedText(dashboardId: string, dashboard?: DashboardDocument
 
 export function reportDraftFailure(dashboardId: string, id: string, error: unknown) {
   if (failures.has(id)) return;
-  const toastId = actionFailed("Couldn't save text. Your draft is still in the editor.", error);
+  // Autosave can finish after the editor closes, with no field left to show the rejection.
+  const toastId =
+    error instanceof ApiClientError && error.code === 'invalid_request'
+      ? showActionError(
+          'The server rejected the text update. Your draft is still in the editor.',
+          error,
+        )
+      : actionFailed("Couldn't save text. Your draft is still in the editor.", error);
   failures.set(id, { dashboardId, toastId });
   changes.dispatchEvent(new Event('change'));
 }

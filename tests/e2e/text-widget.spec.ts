@@ -852,15 +852,22 @@ test('a failed draft survives a viewer sort and returning from the dashboard lis
     const { action, widgetId } = route.request().postDataJSON();
     if (action !== 'updateWidget' || widgetId !== 'w_notes') return route.fallback();
     return route.fulfill({
-      status: 409,
-      json: { ok: false, error: { code: 'dashboard_conflict', message: 'Save conflict.' } },
+      status: 400,
+      headers: { 'cf-ray': '0123456789abcdef-FRA' },
+      json: { ok: false, error: { code: 'invalid_request', message: 'The request is invalid.' } },
     });
   });
   await page.keyboard.type(' draft');
-  await editor.blur();
+  // Let the pause timer autosave while the editor is still open.
   const failed = page.getByRole('status', { name: 'Changes could not be saved' });
   await expect(failed).toBeVisible();
-  await page.locator('[data-sonner-toast]').getByText('Details').click();
+  const toast = page.locator('[data-sonner-toast]');
+  await expect(toast).toContainText('The server rejected the text update.');
+  await toast.getByText('Details').click();
+  await expect(toast.getByText('HTTP 400')).toBeVisible();
+  await expect(
+    toast.getByRole('button', { name: 'Copy reference 0123456789abcdef-FRA' }),
+  ).toBeVisible();
   await page.getByRole('switch', { name: 'Viewer mode' }).click();
   const card = page.locator('[data-slot="card"]', { hasText: 'Campaigns' });
   await card.getByRole('columnheader', { name: 'Campaign' }).getByRole('button').click();

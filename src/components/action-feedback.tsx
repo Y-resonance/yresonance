@@ -36,8 +36,7 @@ export async function copyText(value: string, title: string) {
 }
 
 export function actionFailed(title: string, error: unknown, retry?: () => void) {
-  if (error instanceof DOMException && error.name === 'AbortError') return;
-  // Never forward a server message or request payload to Sonner.
+  // These errors already have feedback beside the field or formula.
   if (
     error instanceof ApiClientError &&
     [
@@ -50,6 +49,12 @@ export function actionFailed(title: string, error: unknown, retry?: () => void) 
     ].includes(error.code)
   )
     return;
+  return showActionError(title, error, retry);
+}
+
+// Never forward a server message or request payload to Sonner.
+export function showActionError(title: string, error: unknown, retry?: () => void) {
+  if (error instanceof DOMException && error.name === 'AbortError') return;
   const reference = error instanceof ApiClientError ? error.reference : undefined;
   const detail =
     error instanceof ApiClientError
