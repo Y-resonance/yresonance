@@ -64,7 +64,16 @@ export interface Database {
    */
   pool?: boolean;
 }
+export interface McpIdentity {
+  userId: string;
+  orgId: string;
+  orgSlug: string | null;
+  isAdmin: boolean;
+  scopes: string[];
+}
+
 export interface PlatformConfig {
+  mcp?: { resourceUrl(): string; scopes?: { read?: string; write?: string } };
   database: Database;
   storage: Storage;
   cache: Cache;
@@ -78,6 +87,13 @@ export interface PlatformConfig {
     writeDataPoint(point: { blobs: string[]; doubles?: number[]; indexes?: string[] }): void;
   };
   auth: {
+    issuer?(): string;
+    requiredScopes?: string[];
+    verifyAccessToken?(
+      token: string,
+      audience: string,
+      readScope: string,
+    ): Promise<McpIdentity | null>;
     // A signed-out request has no userId. A signed-in user without a workspace has no orgId.
     requestIdentity(): Promise<{
       userId: string | null;

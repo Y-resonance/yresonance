@@ -1,3 +1,5 @@
+import { tokenCheck } from './token-check';
+import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import * as client from 'openid-client';
 import { z } from 'zod';
@@ -68,7 +70,7 @@ const rolesSchema = z.object({
   roles: z.array(z.string()).optional(),
 });
 
-function oidcSettings() {
+export function oidcSettings() {
   const env = settings();
   const required = {
     issuer: env.OIDC_ISSUER_URL,
@@ -441,4 +443,62 @@ export async function directoryMembers(userIds: string[]) {
     .from(users)
     .where(inArray(users.id, userIds));
   return rows.map((row) => row.id);
+}
+
+const activeToken = tokenCheck<boolean>();
+let signingKeys: ReturnType<typeof createRemoteJWKSet> | undefined;
+export async function verifyAccessToken(token: string, audience: string, readScope: string) {
+  const config = await configuration();
+  const { issuer, jwks_uri, introspection_endpoint } = config.serverMetadata();
+  if (!jwks_uri) return null;
+  signingKeys ??= createRemoteJWKSet(new URL(jwks_uri));
+  const { payload, protectedHeader } = await jwtVerify(token, signingKeys, {
+    issuer,
+    audience,
+    requiredClaims: ['exp', 'sub'],
+  });
+  // Keycloak uses a payload marker. RFC 9068 uses the protected header.
+  if (
+    payload.typ !== 'Bearer' &&
+    !['at+jwt', 'application/at+jwt'].includes(protectedHeader.typ?.toLowerCase() ?? '')
+  )
+    return null;
+  const profile = profileSchema.parse(payload);
+  const scopes = z.string().parse(payload.scope).split(' ');
+  const { clientId, adminRole } = oidcSettings();
+  if (payload.azp === clientId || payload.client_id === clientId) return null;
+  if (
+    introspection_endpoint &&
+    !(await activeToken(
+      token,
+      payload.exp!,
+      async () => (await client.tokenIntrospection(config, token)).active,
+    ))
+  )
+    return null;
+  if (scopes.includes(readScope)) {
+    // A bearer token can outlive an email reassignment. Only an interactive
+    // login may change an existing profile or take over an address.
+    const user = {
+      id: profile.sub,
+      name: profile.name ?? profile.preferred_username,
+      imageUrl: profile.picture,
+      lastSeenAt: new Date().toISOString(),
+    };
+    const email = profile.email?.toLowerCase();
+    const db = database();
+    const inserted = await db
+      .insert(users)
+      .values({ ...user, email })
+      .onConflictDoNothing()
+      .returning({ id: users.id });
+    if (email && !inserted.length) await db.insert(users).values(user).onConflictDoNothing();
+  }
+  return {
+    userId: profile.sub,
+    orgId: OIDC_ORG_ID,
+    orgSlug: null,
+    isAdmin: tokenRoles(token, clientId).includes(adminRole),
+    scopes,
+  };
 }
