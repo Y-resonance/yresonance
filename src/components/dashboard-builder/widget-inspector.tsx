@@ -78,7 +78,7 @@ import {
 } from '#/components/ui/select';
 import { FieldPicker, fieldChoices, axisLabel, formulaFieldId } from './field-picker';
 import { MetricSettings } from './metric-settings';
-import { AppearanceSettings, TableStyleSettings } from './appearance-settings';
+import { AppearanceSettings, NumberSetting, TableStyleSettings } from './appearance-settings';
 import { resolveAppearance } from '#/domain/appearance';
 import { ImageSettings } from './image-asset-picker';
 
@@ -641,7 +641,11 @@ function DimensionRow({
               tone: 'dimension',
               open,
               onToggle,
-              customized: Boolean(dimension.userDefinedName || dateGranularity !== granularity),
+              customized: Boolean(
+                dimension.columnWidth ||
+                dimension.userDefinedName ||
+                dateGranularity !== granularity,
+              ),
             }
           : undefined
       }
@@ -656,6 +660,18 @@ function DimensionRow({
           role="dimension"
           onCommit={(userDefinedName) => onChange({ ...dimension, userDefinedName })}
         />
+      ) : null}
+      {open && chartType === 'table' ? (
+        <PanelSetting label="Width px">
+          <NumberSetting
+            label={`Width for ${name}`}
+            value={dimension.columnWidth}
+            inherited="Default"
+            min={48}
+            max={640}
+            onChange={(columnWidth) => onChange({ ...dimension, columnWidth })}
+          />
+        </PanelSetting>
       ) : null}
       {open && dateGranularity ? (
         <DateGranularitySetting

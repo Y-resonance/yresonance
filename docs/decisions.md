@@ -166,8 +166,8 @@ explain. Update it when a decision changes, not when an implementation detail do
   workspace theme should be copied into new dashboards, never inherited live, so finished client
   reports never restyle silently.
 - Tables resolve their `tableStyle` the same way, over the theme's `tableDefaults`. Compact reports
-  fit wide tables by sharing the widget width and truncating, with the full value as a tooltip,
-  instead of scrolling sideways. Decimal places drop trailing zeroes unless a metric sets
+  fit wide tables by shrinking names first, with full text in tooltips. When formatted metrics
+  still need more room, the table scrolls horizontally. Decimal places drop trailing zeroes unless a metric sets
   `fixedDecimals`, so existing dashboards render unchanged. Currency always keeps its cents.
 - The report header (logo and tagline) is part of the theme rather than a widget, so every page,
   including new ones, shows the same header without copies to keep in sync. Images can carry a

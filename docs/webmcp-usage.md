@@ -88,10 +88,13 @@ stored one (`{}` clears it): `brandColor`, `canvasBackground`, `chartPalette` (`
 series colours from `brandColor`), `widgetDefaults`, `tableDefaults`, and `header`. Every widget
 definition takes an optional `appearance` with the same fields as `widgetDefaults`, and each field it
 sets wins over the theme. Tables take a `tableStyle` with the same fields as `tableDefaults`:
-`density` (`comfortable`, `compact`), `textSize` (`2xs`, `xs`, `sm`), `columnSizing` (`fit` shares
-the widget width and truncates instead of scrolling sideways), `dimensionColumnWidth` in pixels (in fit, name columns never take more than half the table),
+`density` (`comfortable`, `compact`), `textSize` (`2xs`, `xs`, `sm`), `columnSizing` (`fit` shrinks names
+before scrolling to preserve numbers), `dimensionColumnWidth` in pixels,
 `headerSeparatorColor`, and `headerSeparatorWidth` for a line under the headings. A colour alone
-draws a 2px line; a weight alone uses the brand colour. Metric `displayFormat` takes `radix` and
+draws a 2px line; a weight alone uses the brand colour. Each table dimension or metric accepts `columnWidth`
+(48 to 640 px). For dimensions this overrides the shared width, preferred in fit mode and a
+maximum in content mode. For metrics it sets a minimum, repeated across pivot groups.
+Metric `displayFormat` takes `radix` and
 `fixedDecimals: true` to keep trailing zeroes. Text and table widgets take `autoHeight: true`, so
 viewers see them as tall as their content and widgets below move with them; the builder keeps the
 stored height. `theme.header` shows a `logo` (`assetId`, optional `darkAssetId`, `alt`) and a

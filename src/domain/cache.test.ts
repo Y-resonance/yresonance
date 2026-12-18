@@ -125,7 +125,7 @@ describe('widget dependency cache state', () => {
     expect(formatted).toBe(before);
   });
 
-  it('keeps cached results when a chart renames its columns', async () => {
+  it('keeps cached results when columns are renamed or resized', async () => {
     const metadata = { fields: [baseField], calculatedFields: [], libraryMetrics: [] };
     const metric = {
       source: { kind: 'field' as const, fieldId: 'cost', aggregation: 'sum' as const },
@@ -167,9 +167,9 @@ describe('widget dependency cache state', () => {
         widgetDependencyState(
           {
             ...table,
-            dimensions: [{ fieldId: 'campaign', userDefinedName: 'Kampagne' }],
-            pivotDimension: { fieldId: 'platform', userDefinedName: 'Kanal' },
-            metrics: [renamedMetric],
+            dimensions: [{ fieldId: 'campaign', userDefinedName: 'Kampagne', columnWidth: 120 }],
+            pivotDimension: { fieldId: 'platform', userDefinedName: 'Kanal', columnWidth: 96 },
+            metrics: [{ ...renamedMetric, columnWidth: 80 }],
           },
           metadata,
         ),
