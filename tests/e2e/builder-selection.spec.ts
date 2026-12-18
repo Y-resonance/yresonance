@@ -475,3 +475,31 @@ test('a widget dragged over others can be layered behind them and stays selectab
   );
   expect(topmost).toContain('Media spend');
 });
+
+test('a rejected move explains the rollback and offers a safe error reference', async ({
+  page,
+}) => {
+  await mockYresonanceApi(page, { role: 'editor' });
+  await page.route('**/api/yresonance', (route) =>
+    route.request().postDataJSON().action === 'updateLayout'
+      ? route.fulfill({
+          status: 400,
+          headers: { 'cf-ray': '0123456789abcdef-FRA' },
+          json: {
+            ok: false,
+            error: { code: 'invalid_layout', message: 'Layout rejected for Media spend.' },
+          },
+        })
+      : route.fallback(),
+  );
+  await page.goto('/dashboards/dash_demo');
+  await page.getByRole('button', { name: 'Edit Media spend' }).click();
+  await page.keyboard.press('ArrowDown');
+  const toast = page.locator('[data-sonner-toast]');
+  await expect(toast).toContainText('Previous layout restored.');
+  await toast.getByText('Details').click();
+  await expect(
+    toast.getByRole('button', { name: 'Copy reference 0123456789abcdef-FRA' }),
+  ).toBeVisible();
+  await expect(toast).not.toContainText('Media spend');
+});

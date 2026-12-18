@@ -1,3 +1,4 @@
+import { copyText } from '#/components/action-feedback';
 import { useContext, useState } from 'react';
 import { McpUrl } from '#/platform/ui';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '#/components/ui/dialog';
@@ -96,12 +97,9 @@ export function UserMenu() {
               <Button
                 size="sm"
                 onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(endpoint);
-                    setCopy('Copied');
-                  } catch {
-                    setCopy('Copy manually');
-                  }
+                  setCopy(
+                    (await copyText(endpoint, 'Endpoint copied.')) ? 'Copied' : 'Copy manually',
+                  );
                 }}
               >
                 {copy}

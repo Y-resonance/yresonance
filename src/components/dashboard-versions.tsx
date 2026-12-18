@@ -1,3 +1,4 @@
+import { actionFailed, confirmAction } from '#/components/action-feedback';
 import { useState } from 'react';
 import { useApi, useApiQuery } from '#/api/query';
 import type { DashboardDocument } from '#/domain/schema';
@@ -54,10 +55,12 @@ export function DashboardVersions({
     setError(undefined);
     try {
       await callApi({ action: 'restoreVersion', dashboardId, versionId: version.id });
+      confirmAction('Version restored.');
       setPreviewing(undefined);
       onRestored();
       await versions.refetch();
     } catch (caught) {
+      actionFailed("Couldn't restore version.", caught);
       setError(caught instanceof Error ? caught.message : String(caught));
     } finally {
       setRestoring(undefined);

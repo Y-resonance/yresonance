@@ -1,3 +1,4 @@
+import { actionFailed } from '#/components/action-feedback';
 import { DashboardSession, ExportButton } from '#/components/export/actions';
 import { DashboardRefreshButton } from '#/components/dashboard-query-refresh';
 import { setPageNavigationLocked, useTrackPageView } from '#/components/dashboard-pages';
@@ -95,7 +96,7 @@ function DashboardContent() {
   const loadQueue = useRef(createSerialQueue());
   const loadDashboard = useCallback(
     // isCurrent lets the builder drop a response that a newer edit has already outdated.
-    async (includeSharing = true, isCurrent?: () => boolean) => {
+    async (includeSharing = true, isCurrent?: () => boolean, background = false) => {
       try {
         const loaded = await loadQueue.current(() =>
           callApi<DashboardPayload>({
@@ -117,7 +118,8 @@ function DashboardContent() {
         }));
         setError(undefined);
       } catch (caught) {
-        setError(caught instanceof Error ? caught.message : String(caught));
+        if (!background && isCurrent?.() !== false)
+          setError(caught instanceof Error ? caught.message : String(caught));
         throw caught;
       }
     },
@@ -175,9 +177,11 @@ function DashboardContent() {
       // A local edit started meanwhile owns what is shown; its own refresh follows.
       const isCurrent = () =>
         saveStatusRef.current !== 'saving' && shownUpdatedAt.current === shown;
-      void refresh(isCurrent).finally(() => {
-        if (reloadingFor.current === updatedAt) reloadingFor.current = undefined;
-      });
+      void loadDashboard(false, isCurrent, true)
+        .catch(() => undefined)
+        .finally(() => {
+          if (reloadingFor.current === updatedAt) reloadingFor.current = undefined;
+        });
     },
   });
   const displayedDashboard =
@@ -186,7 +190,7 @@ function DashboardContent() {
       ? { ...payload.dashboard, pages: payload.dashboard.pages.filter((page) => !page.hidden) }
       : payload.dashboard);
   const activePage = displayedDashboard && activeDashboardPage(displayedDashboard, search.page);
-  const loadError = error ?? dashboardQuery.error?.message;
+  const loadError = error ?? (payload ? undefined : dashboardQuery.error?.message);
   // The sidebar lists the pages and offers their actions, so this route only reports to it.
   useTrackPageView(payload?.dashboard.id, activePage?.id);
   const building = editing && !agentMode.enabled;
@@ -226,6 +230,7 @@ function DashboardContent() {
       });
       setSaveStatus('saved');
     } catch (caught) {
+      actionFailed("Couldn't save table sort.", caught);
       setSaveStatus('error');
       throw caught;
     }

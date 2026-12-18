@@ -1,3 +1,5 @@
+import { toast } from 'sonner';
+import { actionFailed } from '#/components/action-feedback';
 import { useExportControls } from './export/actions';
 import {
   DashboardAssetsProvider,
@@ -149,6 +151,13 @@ function Builder({
   selectedIdsRef.current = selectedIds;
   const claimRef = useRef(claim);
   claimRef.current = claim;
+  // Other edits may save successfully while a text draft is still waiting for a retry.
+  const failedText = useRef(new Map<string, string | undefined>());
+  function clearDraftFailure(id: string) {
+    const toastId = failedText.current.get(id);
+    if (toastId) toast.dismiss(toastId);
+    failedText.current.delete(id);
+  }
   const saving = pendingOperations > 0;
   // Style controls save on every press or blur, so locking the inspector for those saves would drop
   // the next press and take focus from the next field. Their saves are queued and never change a
@@ -183,7 +192,7 @@ function Builder({
     setMobileOpen(false);
   }, [pageId]);
   useEffect(() => {
-    onSaveStatusChange(saving ? 'saving' : error ? 'error' : 'saved');
+    onSaveStatusChange(saving ? 'saving' : error || failedText.current.size ? 'error' : 'saved');
   }, [error, onSaveStatusChange, saving]);
   useEffect(() => {
     const query = window.matchMedia('(min-width: 48rem)');
@@ -402,7 +411,8 @@ function Builder({
         await refreshUnlessOutdated(revision);
       }
     } catch (caught) {
-      if (revision === mutationRevisionRef.current)
+      if (revision === mutationRevisionRef.current) {
+        actionFailed("Couldn't save the layout. Previous layout restored.", caught);
         updateDashboard((current) => ({
           ...current,
           ...rollbackFailedLayoutState(
@@ -411,7 +421,8 @@ function Builder({
             { placements: optimisticLayouts, canvasRows },
           ),
         }));
-      if (revision === mutationRevisionRef.current) setError(message(caught));
+        setError(message(caught));
+      }
       void refreshUnlessOutdated(revision);
     } finally {
       finishSaving();
@@ -475,6 +486,7 @@ function Builder({
         await refreshUnlessOutdated(revision);
       }
     } catch (caught) {
+      actionFailed("Couldn't add widget.", caught);
       if (revision === undefined || revision === mutationRevisionRef.current)
         setError(message(caught));
       if (revision !== undefined) void refreshUnlessOutdated(revision);
@@ -488,7 +500,7 @@ function Builder({
     widget: DashboardWidget,
     definition: WidgetDefinition,
     libraryMetric?: LibraryMetricDraft,
-    trigger?: 'autosave',
+    trigger?: 'autosave' | 'blur',
   ) {
     const revision = ++mutationRevisionRef.current;
     let saveFailed = false;
@@ -529,7 +541,7 @@ function Builder({
             definition,
             libraryMetric,
           },
-          { trigger },
+          { trigger: trigger === 'blur' ? undefined : trigger },
         ),
       );
       updateDashboard((current) => ({
@@ -548,8 +560,18 @@ function Builder({
         setError(undefined);
         await refreshUnlessOutdated(revision);
       }
+      if (trigger) clearDraftFailure(widget.id);
       return true;
     } catch (caught) {
+      if (trigger) {
+        if (!failedText.current.has(widget.id)) {
+          failedText.current.set(
+            widget.id,
+            actionFailed("Couldn't save text. Your draft is still in the editor.", caught),
+          );
+        }
+      } else actionFailed("Couldn't save widget.", caught);
+
       if (
         controlFieldChanged &&
         dashboardRef.current.widgets.find((item) => item.id === widget.id)?.definition ===
@@ -624,8 +646,10 @@ function Builder({
         setError(undefined);
         await refreshUnlessOutdated(revision);
       }
+      clearDraftFailure(widget.id);
       return true;
     } catch (caught) {
+      actionFailed("Couldn't remove widget.", caught);
       if (revision === mutationRevisionRef.current) setError(message(caught));
       void refreshUnlessOutdated(revision);
       return false;
@@ -652,6 +676,10 @@ function Builder({
       else if (result.message) setNotice(result.message);
       await refreshUnlessOutdated(revision);
     } catch (caught) {
+      actionFailed(
+        direction === 'undo' ? "Couldn't undo change." : "Couldn't redo change.",
+        caught,
+      );
       if (revision === mutationRevisionRef.current) setError(message(caught));
       // Queued saves this undo superseded skip their own rollback, so show the stored document.
       void refreshUnlessOutdated(revision);
@@ -679,6 +707,7 @@ function Builder({
       );
       await refreshUnlessOutdated(revision);
     } catch (caught) {
+      actionFailed("Couldn't move widget to another page.", caught);
       setError(message(caught));
     } finally {
       finishSaving();

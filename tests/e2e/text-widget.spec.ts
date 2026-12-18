@@ -268,6 +268,17 @@ test('a failed save keeps the text, warns before leaving, and retries', async ({
   await editor.blur();
   await expect(page.getByText('This dashboard changed while saving.')).toBeVisible();
   await expect(editor).toContainText('Old written');
+  const toast = page.locator('[data-sonner-toast]');
+  await expect(toast).toContainText("Couldn't save text");
+  await toast.getByText('Details').click();
+  await expect(toast.getByText('HTTP 409')).toBeVisible();
+  await expect(toast).not.toContainText('This dashboard changed while saving.');
+  const retry = page.waitForResponse((response) => response.status() === 409);
+  await editor.focus();
+  await editor.blur();
+  await retry;
+  await expect(page.getByRole('status', { name: 'Changes could not be saved' })).toBeAttached();
+  await expect(toast).toHaveCount(1);
   await expect(widget).not.toContainText('written');
   const leavingIsCancelled = () =>
     page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
@@ -280,6 +291,7 @@ test('a failed save keeps the text, warns before leaving, and retries', async ({
   await expect(page.getByText('This dashboard changed while saving.')).toBeHidden();
   await expect(editor).toContainText('Old written');
   await expect.poll(leavingIsCancelled).toBe(false);
+  await expect(toast).toHaveCount(0);
 });
 
 test('a refresh landing during a newer save does not undo it, even if the next refresh fails', async ({

@@ -5,6 +5,8 @@ export class ApiClientError extends Error {
   constructor(
     public readonly code: string,
     message: string,
+    public readonly status: number,
+    public readonly reference?: string,
   ) {
     super(message);
   }
@@ -45,7 +47,13 @@ export async function callApi<T>(
         error_code: body.error.code,
         status: response.status,
       });
-      throw new ApiClientError(body.error.code, body.error.message);
+      const ray = response.headers.get('cf-ray');
+      throw new ApiClientError(
+        body.error.code,
+        body.error.message,
+        response.status,
+        ray && /^[a-f0-9]{16}(-[A-Z]{3})?$/i.test(ray) ? ray : undefined,
+      );
     }
     return body.data as T;
   } catch (error) {

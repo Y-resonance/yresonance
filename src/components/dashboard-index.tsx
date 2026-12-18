@@ -1,3 +1,4 @@
+import { actionFailed } from '#/components/action-feedback';
 import { createColumnHelper, sortFn_alphanumeric, useTable } from '@tanstack/react-table';
 import { Link } from '@tanstack/react-router';
 import { PlusIcon, StarIcon } from 'lucide-react';
@@ -72,7 +73,7 @@ export default function DashboardIndex() {
     setData,
     cancel,
   } = useApiQuery<Bootstrap>({ action: 'bootstrap' });
-  const error = queryError?.message;
+  const error = data ? undefined : queryError?.message;
   const [createError, setCreateError] = useState<string>();
   const [createOpen, setCreateOpen] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -112,7 +113,9 @@ export default function DashboardIndex() {
     );
     const settled = favoriteSaves.current
       .then(() => apiClient.callApi({ action: 'setDashboardFavorite', dashboardId, favorite }))
-      .catch(() => undefined);
+      .catch((caught) => {
+        actionFailed("Couldn't update favorite.", caught);
+      });
     favoriteSaves.current = settled;
     await settled;
     if (favoriteSaves.current === settled) await refresh();
@@ -131,6 +134,7 @@ export default function DashboardIndex() {
       });
       window.location.assign(`/dashboards/${dashboard.id}`);
     } catch (caught) {
+      actionFailed("Couldn't create dashboard.", caught);
       setCreateError(caught instanceof Error ? caught.message : String(caught));
       setCreating(false);
     }

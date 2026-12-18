@@ -1,3 +1,4 @@
+import { actionFailed } from '#/components/action-feedback';
 import { useDebouncedValue } from '#/lib/use-debounced-value';
 import { FormulaModeSelect } from '#/components/formula-mode';
 import {
@@ -138,19 +139,16 @@ function MetricsContent() {
       setForm({ name: '', expression: '', semanticType: 'ratio', description: '' });
       await refresh();
     } catch (caught) {
+      actionFailed("Couldn't save metric.", caught);
       setError(caught instanceof Error ? caught.message : String(caught));
     }
   }
+  const loadError =
+    (!metrics && metricsQuery.error) || (!bootstrapQuery.data && bootstrapQuery.error);
   return (
     <main className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6">
-      {error || metricsQuery.error || bootstrapQuery.error ? (
-        <ErrorState
-          error={
-            error ??
-            (metricsQuery.error ?? bootstrapQuery.error)?.message ??
-            'Failed to load metrics.'
-          }
-        />
+      {loadError ? (
+        <ErrorState error={loadError.message} />
       ) : !metrics ? (
         <LoadingState />
       ) : (
@@ -232,6 +230,11 @@ function MetricsContent() {
                       </div>
                     </>
                   ) : null}
+                  {error && (
+                    <p role="alert" className="text-sm text-destructive">
+                      {error}
+                    </p>
+                  )}
                   {validation && !validation.valid ? (
                     <p className="text-sm text-destructive">{validation.error.message}</p>
                   ) : null}
