@@ -18,7 +18,12 @@ function trackSavedDocuments(page: Page) {
 }
 
 // Opens the builder on a text widget holding `document`, and returns the widget and its editor.
-async function openTextWidget(page: Page, document: string, entry = '/dashboards/dash_demo') {
+async function openTextWidget(
+  page: Page,
+  document: string,
+  entry = '/dashboards/dash_demo',
+  secondPage = false,
+) {
   const state = await mockYresonanceApi(page, { role: 'editor' });
   state.dashboard.pages[0]!.widgets.push({
     id: 'w_notes',
@@ -26,6 +31,14 @@ async function openTextWidget(page: Page, document: string, entry = '/dashboards
     definition: { type: 'text', content: { schemaVersion: 'markdown-v1', document } },
     definitionHash: 'hash_notes',
   });
+  if (secondPage)
+    state.dashboard.pages.push({
+      id: 'channels',
+      name: 'Channels',
+      hidden: false,
+      canvasRows: 10,
+      widgets: [],
+    });
   await page.goto(entry);
   // Entering from the list leaves a history entry to go back to without reloading the app.
   if (entry === '/') await page.getByRole('link', { name: 'Client weekly', exact: true }).click();
@@ -249,7 +262,7 @@ test('text saves during long typing that never pauses', async ({ page }) => {
 });
 
 test('a failed save keeps the text, warns before leaving, and retries', async ({ page }) => {
-  const { widget, editor } = await openTextWidget(page, 'Old');
+  const { widget, editor } = await openTextWidget(page, 'Old', '/dashboards/dash_demo', true);
   let failing = true;
   await page.route('**/api/yresonance', (route) =>
     failing && route.request().postDataJSON().action === 'updateWidget'
@@ -273,6 +286,13 @@ test('a failed save keeps the text, warns before leaving, and retries', async ({
   await toast.getByText('Details').click();
   await expect(toast.getByText('HTTP 409')).toBeVisible();
   await expect(toast).not.toContainText('This dashboard changed while saving.');
+  const pages = page.getByRole('list', { name: 'Dashboard pages' });
+  await pages.getByRole('link', { name: 'Channels' }).click();
+  await expect(widget).toBeHidden();
+  await expect(page.getByRole('status', { name: 'Changes could not be saved' })).toBeVisible();
+  await pages.getByRole('link', { name: 'Overview' }).click();
+  await widget.click({ position: { x: 40, y: 20 } });
+  await expect(editor).toContainText('Old written');
   const retry = page.waitForResponse((response) => response.status() === 409);
   await editor.focus();
   await editor.blur();

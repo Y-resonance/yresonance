@@ -68,7 +68,9 @@ export function DashboardSharing({
     try {
       await action();
       confirmAction(success);
-      await refresh().catch(() => setMessage('Sharing changed. Reopen to refresh access.'));
+      await refresh().catch(() =>
+        setMessage('Sharing changed. Reload the page to see current access.'),
+      );
       return true;
     } catch (caught) {
       actionFailed("Couldn't change dashboard access.", caught);

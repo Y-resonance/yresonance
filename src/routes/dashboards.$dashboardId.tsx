@@ -73,7 +73,7 @@ function DashboardPage() {
   const { data } = useDashboardPayload(dashboardId);
   return (
     <AppShell requireWorkspace title={data?.dashboard.name}>
-      <DashboardContent />
+      <DashboardContent key={dashboardId} />
     </AppShell>
   );
 }
@@ -88,6 +88,8 @@ function DashboardContent() {
   const [builderControlState, setBuilderControlState] = useState<ControlState>({});
   const controlDashboardIdRef = useRef<string>(undefined);
   const [error, setError] = useState<string>();
+  // Text drafts survive page switches and viewer preview, both of which unmount the builder.
+  const failedText = useRef(new Map<string, string | undefined>());
   const [saveStatus, setSaveStatus] = useState<DashboardSaveStatus>('saved');
   const [agentMode, setAgentMode] = useState(initialAgentModeState);
   const [queryInputsRevision, setQueryInputsRevision] = useState(0);
@@ -362,6 +364,7 @@ function DashboardContent() {
                   dataSources={payload.dataSources}
                   assets={payload.assets}
                   refresh={refresh}
+                  failedText={failedText}
                   onSaveStatusChange={setSaveStatus}
                   locks={presence.locks}
                   claim={presence.claim}

@@ -152,11 +152,11 @@ export function DatasourceRegisterForm({
       setPhase('inspecting');
       trackUpload(callApi, 'completed', file, uploadFormat, Date.now() - uploadStartedAt.current);
     } catch (caught) {
-      actionFailed("Couldn't upload file.", caught);
       setPhase('idle');
       setProgress(0);
       uploadRequest.current = undefined;
       const cancelled = caught instanceof UploadCancelledError;
+      if (!cancelled) actionFailed("Couldn't upload file.", caught);
       trackUpload(
         callApi,
         cancelled ? 'cancelled' : 'failed',

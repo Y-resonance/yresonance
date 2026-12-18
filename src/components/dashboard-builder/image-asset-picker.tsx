@@ -81,8 +81,8 @@ export function ImageAssetPicker({
       void assetsQuery.refetch();
       latestOnSelect.current(JSON.parse(body) as ImageAsset);
     } catch (caught) {
-      actionFailed("Couldn't upload image.", caught);
       const cancelled = caught instanceof UploadCancelledError;
+      if (!cancelled) actionFailed("Couldn't upload image.", caught);
       track(cancelled ? 'cancelled' : 'failed');
       setError(cancelled ? undefined : caught instanceof Error ? caught.message : String(caught));
     } finally {

@@ -44,6 +44,7 @@ export function actionFailed(title: string, error: unknown, retry?: () => void) 
       'invalid_request',
       'invalid_query',
       'user_not_found',
+      'datasource_name_taken',
       'calculated_field_name_invalid',
       'metric_not_applicable',
     ].includes(error.code)

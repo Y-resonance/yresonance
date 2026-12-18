@@ -18,7 +18,15 @@ import {
   type WidgetDefinition,
   type WidgetSort,
 } from '#/domain/schema';
-import { useState, useRef, useEffect, useMemo, type Dispatch, type SetStateAction } from 'react';
+import {
+  useState,
+  useRef,
+  useEffect,
+  useMemo,
+  type Dispatch,
+  type RefObject,
+  type SetStateAction,
+} from 'react';
 import { IDLE_RELEASE_MS } from '#/domain/collaboration';
 import { lockHolderLabel, type WidgetLock } from '#/components/dashboard-presence';
 import { createSerialQueue } from '#/domain/serial-queue';
@@ -102,6 +110,7 @@ function Builder({
   dataSources,
   refresh,
   onSaveStatusChange,
+  failedText,
   locks = [],
   claim,
 }: {
@@ -111,6 +120,7 @@ function Builder({
   setControlState: Dispatch<SetStateAction<ControlState>>;
   dataSources: BuilderDataSource[];
   refresh: (isCurrent?: () => boolean) => Promise<void>;
+  failedText: RefObject<Map<string, string | undefined>>;
   onSaveStatusChange: (status: DashboardSaveStatus) => void;
   // Widgets held by any session, and how this tab holds its selection (see useDashboardPresence).
   locks?: WidgetLock[];
@@ -151,8 +161,6 @@ function Builder({
   selectedIdsRef.current = selectedIds;
   const claimRef = useRef(claim);
   claimRef.current = claim;
-  // Other edits may save successfully while a text draft is still waiting for a retry.
-  const failedText = useRef(new Map<string, string | undefined>());
   function clearDraftFailure(id: string) {
     const toastId = failedText.current.get(id);
     if (toastId) toast.dismiss(toastId);
@@ -193,7 +201,7 @@ function Builder({
   }, [pageId]);
   useEffect(() => {
     onSaveStatusChange(saving ? 'saving' : error || failedText.current.size ? 'error' : 'saved');
-  }, [error, onSaveStatusChange, saving]);
+  }, [error, failedText, onSaveStatusChange, saving]);
   useEffect(() => {
     const query = window.matchMedia('(min-width: 48rem)');
     const update = () => setDesktop(query.matches);
