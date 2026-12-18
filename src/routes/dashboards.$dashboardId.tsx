@@ -1,3 +1,4 @@
+import { useFailedText } from '#/components/dashboard-builder/text-drafts';
 import { actionFailed } from '#/components/action-feedback';
 import { DashboardSession, ExportButton } from '#/components/export/actions';
 import { DashboardRefreshButton } from '#/components/dashboard-query-refresh';
@@ -88,9 +89,9 @@ function DashboardContent() {
   const [builderControlState, setBuilderControlState] = useState<ControlState>({});
   const controlDashboardIdRef = useRef<string>(undefined);
   const [error, setError] = useState<string>();
-  // Text drafts survive page switches and viewer preview, both of which unmount the builder.
-  const failedText = useRef(new Map<string, string | undefined>());
-  const [saveStatus, setSaveStatus] = useState<DashboardSaveStatus>('saved');
+  const failedText = useFailedText(dashboardId, payload?.dashboard);
+  const [actionStatus, setSaveStatus] = useState<DashboardSaveStatus>('saved');
+  const saveStatus = failedText && actionStatus === 'saved' ? 'error' : actionStatus;
   const [agentMode, setAgentMode] = useState(initialAgentModeState);
   const [queryInputsRevision, setQueryInputsRevision] = useState(0);
   // Reads join an identical one already running, but that one can predate the save asking for this
@@ -364,7 +365,6 @@ function DashboardContent() {
                   dataSources={payload.dataSources}
                   assets={payload.assets}
                   refresh={refresh}
-                  failedText={failedText}
                   onSaveStatusChange={setSaveStatus}
                   locks={presence.locks}
                   claim={presence.claim}

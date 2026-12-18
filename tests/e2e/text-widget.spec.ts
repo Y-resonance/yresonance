@@ -837,4 +837,39 @@ test('a late refresh keeps a newer failure until the widget is removed', async (
   await expect(widget).toBeHidden();
   await expect(toast).toHaveCount(0);
   await expect(page.getByRole('status', { name: 'Changes saved' })).toBeVisible();
+  expect(
+    await page.evaluate(() =>
+      window.dispatchEvent(new Event('beforeunload', { cancelable: true })),
+    ),
+  ).toBe(true);
+});
+
+test('a failed draft survives a viewer sort and returning from the dashboard list', async ({
+  page,
+}) => {
+  const { editor, widget } = await openTextWidget(page, 'Old');
+  await page.route('**/api/yresonance', (route) => {
+    const { action, widgetId } = route.request().postDataJSON();
+    if (action !== 'updateWidget' || widgetId !== 'w_notes') return route.fallback();
+    return route.fulfill({
+      status: 409,
+      json: { ok: false, error: { code: 'dashboard_conflict', message: 'Save conflict.' } },
+    });
+  });
+  await page.keyboard.type(' draft');
+  await editor.blur();
+  const failed = page.getByRole('status', { name: 'Changes could not be saved' });
+  await expect(failed).toBeVisible();
+  await page.locator('[data-sonner-toast]').getByText('Details').click();
+  await page.getByRole('switch', { name: 'Viewer mode' }).click();
+  const card = page.locator('[data-slot="card"]', { hasText: 'Campaigns' });
+  await card.getByRole('columnheader', { name: 'Campaign' }).getByRole('button').click();
+  await expect(card.getByText('Saved as default sort')).toBeVisible();
+  await expect(failed).toBeVisible();
+  await page.getByRole('link', { name: 'Dashboards', exact: true }).click();
+  await page.getByRole('link', { name: 'Client weekly', exact: true }).click();
+  await expect(failed).toBeVisible();
+  await widget.click({ position: { x: 40, y: 20 } });
+  await expect(editor).toContainText('Old draft');
+  await expect(page.locator('[data-sonner-toast]')).toHaveCount(1);
 });

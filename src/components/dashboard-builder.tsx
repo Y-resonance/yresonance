@@ -1,4 +1,8 @@
-import { toast } from 'sonner';
+import {
+  clearDraftFailure,
+  reportDraftFailure,
+  discardDraft,
+} from './dashboard-builder/text-drafts';
 import { actionFailed } from '#/components/action-feedback';
 import { useExportControls } from './export/actions';
 import {
@@ -18,15 +22,7 @@ import {
   type WidgetDefinition,
   type WidgetSort,
 } from '#/domain/schema';
-import {
-  useState,
-  useRef,
-  useEffect,
-  useMemo,
-  type Dispatch,
-  type RefObject,
-  type SetStateAction,
-} from 'react';
+import { useState, useRef, useEffect, useMemo, type Dispatch, type SetStateAction } from 'react';
 import { IDLE_RELEASE_MS } from '#/domain/collaboration';
 import { lockHolderLabel, type WidgetLock } from '#/components/dashboard-presence';
 import { createSerialQueue } from '#/domain/serial-queue';
@@ -110,7 +106,6 @@ function Builder({
   dataSources,
   refresh,
   onSaveStatusChange,
-  failedText,
   locks = [],
   claim,
 }: {
@@ -120,7 +115,6 @@ function Builder({
   setControlState: Dispatch<SetStateAction<ControlState>>;
   dataSources: BuilderDataSource[];
   refresh: (isCurrent?: () => boolean) => Promise<void>;
-  failedText: RefObject<Map<string, string | undefined>>;
   onSaveStatusChange: (status: DashboardSaveStatus) => void;
   // Widgets held by any session, and how this tab holds its selection (see useDashboardPresence).
   locks?: WidgetLock[];
@@ -161,11 +155,6 @@ function Builder({
   selectedIdsRef.current = selectedIds;
   const claimRef = useRef(claim);
   claimRef.current = claim;
-  function clearDraftFailure(id: string) {
-    const toastId = failedText.current.get(id);
-    if (toastId) toast.dismiss(toastId);
-    failedText.current.delete(id);
-  }
   const saving = pendingOperations > 0;
   // Style controls save on every press or blur, so locking the inspector for those saves would drop
   // the next press and take focus from the next field. Their saves are queued and never change a
@@ -200,16 +189,15 @@ function Builder({
     setMobileOpen(false);
   }, [pageId]);
   useEffect(() => {
-    // A collaborator can remove a failed draft's widget on any page.
-    if (failedText.current.size) {
-      const ids = new Set(dashboardWidgets(initialDashboard).map((widget) => widget.id));
-      for (const id of failedText.current.keys()) {
-        if (!ids.has(id)) clearDraftFailure(id);
-      }
-      if (typeof error === 'object' && !ids.has(error.widgetId)) setError(undefined);
-    }
-    onSaveStatusChange(saving ? 'saving' : error || failedText.current.size ? 'error' : 'saved');
-  }, [error, failedText, initialDashboard, onSaveStatusChange, saving]);
+    if (
+      typeof error === 'object' &&
+      !dashboardWidgets(initialDashboard).some((widget) => widget.id === error.widgetId)
+    )
+      setError(undefined);
+  }, [error, initialDashboard]);
+  useEffect(() => {
+    onSaveStatusChange(saving ? 'saving' : error ? 'error' : 'saved');
+  }, [error, onSaveStatusChange, saving]);
   useEffect(() => {
     const query = window.matchMedia('(min-width: 48rem)');
     const update = () => setDesktop(query.matches);
@@ -580,14 +568,8 @@ function Builder({
       }
       return true;
     } catch (caught) {
-      if (trigger) {
-        if (!failedText.current.has(widget.id)) {
-          failedText.current.set(
-            widget.id,
-            actionFailed("Couldn't save text. Your draft is still in the editor.", caught),
-          );
-        }
-      } else actionFailed("Couldn't save widget.", caught);
+      if (trigger) reportDraftFailure(initialDashboard.id, widget.id, caught);
+      else actionFailed("Couldn't save widget.", caught);
 
       if (
         controlFieldChanged &&
@@ -664,7 +646,7 @@ function Builder({
         setError(undefined);
         await refreshUnlessOutdated(revision);
       }
-      clearDraftFailure(widget.id);
+      discardDraft(widget.id);
       return true;
     } catch (caught) {
       actionFailed("Couldn't remove widget.", caught);
