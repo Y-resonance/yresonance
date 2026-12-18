@@ -1,3 +1,4 @@
+import { actionFailed } from '#/components/action-feedback';
 import { useCallback, useState, type FormEvent } from 'react';
 import { useApi } from '#/api/query';
 import type { DatasourceProviderDefinition } from '#/data/providers/catalog';
@@ -64,6 +65,7 @@ export function BigQueryRegisterForm({
       });
       onRegistered(registered);
     } catch (caught) {
+      actionFailed("Couldn't connect datasource.", caught);
       setError(caught instanceof Error ? caught.message : String(caught));
     } finally {
       setSubmitting(false);

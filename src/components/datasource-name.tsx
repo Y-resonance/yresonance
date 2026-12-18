@@ -1,3 +1,4 @@
+import { actionFailed } from '#/components/action-feedback';
 import { PencilIcon } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
 import { useApi } from '#/api/query';
@@ -41,6 +42,7 @@ export function DatasourceName({
       await onSaved();
       close();
     } catch (caught) {
+      actionFailed("Couldn't rename datasource.", caught);
       setError(caught instanceof Error ? caught.message : String(caught));
     } finally {
       setBusy(false);

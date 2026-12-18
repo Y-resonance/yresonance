@@ -1,3 +1,4 @@
+import { actionFailed } from '#/components/action-feedback';
 import { FieldList } from './field-list';
 import { useApi, useApiQuery } from '#/api/query';
 import {
@@ -107,7 +108,7 @@ export function WidgetSettings({
   onChange: (
     definition: WidgetDefinition,
     libraryMetric?: LibraryMetricDraft,
-    trigger?: 'autosave',
+    trigger?: 'autosave' | 'blur',
   ) => Promise<boolean>;
   onRemoveEmptyRowAbove?: () => void;
   onRemoveEmptyRowBelow?: () => void;
@@ -166,7 +167,10 @@ export function WidgetSettings({
       );
       if (request === sourceRequestRef.current) await commit(next);
     } catch (caught) {
-      if (request === sourceRequestRef.current) setSettingsError(message(caught));
+      if (request === sourceRequestRef.current) {
+        actionFailed("Couldn't change datasource.", caught);
+        setSettingsError(message(caught));
+      }
     }
   }
 
@@ -241,7 +245,7 @@ export function WidgetSettings({
               onCommit={(document, trigger) => {
                 const next = { ...definition, content: { ...definition.content, document } };
                 setLocalDefinition(next);
-                return onChange(next, undefined, trigger);
+                return onChange(next, undefined, trigger ?? 'blur');
               }}
             />
           </Suspense>

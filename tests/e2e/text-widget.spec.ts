@@ -18,7 +18,12 @@ function trackSavedDocuments(page: Page) {
 }
 
 // Opens the builder on a text widget holding `document`, and returns the widget and its editor.
-async function openTextWidget(page: Page, document: string, entry = '/dashboards/dash_demo') {
+async function openTextWidget(
+  page: Page,
+  document: string,
+  entry = '/dashboards/dash_demo',
+  secondPage = false,
+) {
   const state = await mockYresonanceApi(page, { role: 'editor' });
   state.dashboard.pages[0]!.widgets.push({
     id: 'w_notes',
@@ -26,6 +31,14 @@ async function openTextWidget(page: Page, document: string, entry = '/dashboards
     definition: { type: 'text', content: { schemaVersion: 'markdown-v1', document } },
     definitionHash: 'hash_notes',
   });
+  if (secondPage)
+    state.dashboard.pages.push({
+      id: 'channels',
+      name: 'Channels',
+      hidden: false,
+      canvasRows: 10,
+      widgets: [],
+    });
   await page.goto(entry);
   // Entering from the list leaves a history entry to go back to without reloading the app.
   if (entry === '/') await page.getByRole('link', { name: 'Client weekly', exact: true }).click();
@@ -249,7 +262,7 @@ test('text saves during long typing that never pauses', async ({ page }) => {
 });
 
 test('a failed save keeps the text, warns before leaving, and retries', async ({ page }) => {
-  const { widget, editor } = await openTextWidget(page, 'Old');
+  const { widget, editor } = await openTextWidget(page, 'Old', '/dashboards/dash_demo', true);
   let failing = true;
   await page.route('**/api/yresonance', (route) =>
     failing && route.request().postDataJSON().action === 'updateWidget'
@@ -268,6 +281,24 @@ test('a failed save keeps the text, warns before leaving, and retries', async ({
   await editor.blur();
   await expect(page.getByText('This dashboard changed while saving.')).toBeVisible();
   await expect(editor).toContainText('Old written');
+  const toast = page.locator('[data-sonner-toast]');
+  await expect(toast).toContainText("Couldn't save text");
+  await toast.getByText('Details').click();
+  await expect(toast.getByText('HTTP 409')).toBeVisible();
+  await expect(toast).not.toContainText('This dashboard changed while saving.');
+  const pages = page.getByRole('list', { name: 'Dashboard pages' });
+  await pages.getByRole('link', { name: 'Channels' }).click();
+  await expect(widget).toBeHidden();
+  await expect(page.getByRole('status', { name: 'Changes could not be saved' })).toBeVisible();
+  await pages.getByRole('link', { name: 'Overview' }).click();
+  await widget.click({ position: { x: 40, y: 20 } });
+  await expect(editor).toContainText('Old written');
+  const retry = page.waitForResponse((response) => response.status() === 409);
+  await editor.focus();
+  await editor.blur();
+  await retry;
+  await expect(page.getByRole('status', { name: 'Changes could not be saved' })).toBeAttached();
+  await expect(toast).toHaveCount(1);
   await expect(widget).not.toContainText('written');
   const leavingIsCancelled = () =>
     page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
@@ -280,6 +311,7 @@ test('a failed save keeps the text, warns before leaving, and retries', async ({
   await expect(page.getByText('This dashboard changed while saving.')).toBeHidden();
   await expect(editor).toContainText('Old written');
   await expect.poll(leavingIsCancelled).toBe(false);
+  await expect(toast).toHaveCount(0);
 });
 
 test('a refresh landing during a newer save does not undo it, even if the next refresh fails', async ({
@@ -761,4 +793,90 @@ test('the editor pops out into a dialog and keeps its text, cursor and undo', as
   await expect.poll(() => documents.at(-1)).toContain('Old abc def typed **here**');
   await expect(editor).toContainText(/after$/);
   await expect(widget).toContainText('after');
+});
+
+test('a late refresh keeps a newer failure until the widget is removed', async ({ page }) => {
+  const { state, widget, editor } = await openTextWidget(page, 'Old');
+  const held = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  let saves = 0;
+  await page.route('**/api/yresonance', async (route) => {
+    const { action } = route.request().postDataJSON();
+    if (action === 'getDashboard' && saves === 1) {
+      held.resolve();
+      await release.promise;
+    }
+    if (action === 'updateWidget' && ++saves > 1 && saves !== 3) {
+      return route.fulfill({
+        status: 409,
+        json: { ok: false, error: { code: 'dashboard_conflict', message: 'Save conflict.' } },
+      });
+    }
+    return route.fallback();
+  });
+  await page.keyboard.type(' one');
+  await held.promise;
+  await page.keyboard.type(' two');
+  await editor.blur();
+  const toast = page.locator('[data-sonner-toast]');
+  await expect(toast).toContainText("Couldn't save text");
+  await toast.getByText('Details').click();
+  release.resolve();
+  await expect(page.getByRole('status', { name: 'Changes could not be saved' })).toBeVisible();
+  // A successful style edit clears the general error but cannot save the failed text.
+  await saveWidgetAppearance(page);
+  await expect.poll(() => saves).toBe(3);
+  await expect(page.getByText('Save conflict.')).toBeHidden();
+  await expect(page.getByRole('status', { name: 'Changes could not be saved' })).toBeVisible();
+  await expect(toast.getByText('HTTP 409')).toBeVisible();
+
+  const overview = state.dashboard.pages[0];
+  overview.widgets = overview.widgets.filter((item) => item.id !== 'w_notes');
+  await editor.focus();
+  await editor.blur();
+  await expect(widget).toBeHidden();
+  await expect(toast).toHaveCount(0);
+  await expect(page.getByRole('status', { name: 'Changes saved' })).toBeVisible();
+  expect(
+    await page.evaluate(() =>
+      window.dispatchEvent(new Event('beforeunload', { cancelable: true })),
+    ),
+  ).toBe(true);
+});
+
+test('a failed draft survives a viewer sort and returning from the dashboard list', async ({
+  page,
+}) => {
+  const { editor, widget } = await openTextWidget(page, 'Old');
+  await page.route('**/api/yresonance', (route) => {
+    const { action, widgetId } = route.request().postDataJSON();
+    if (action !== 'updateWidget' || widgetId !== 'w_notes') return route.fallback();
+    return route.fulfill({
+      status: 400,
+      headers: { 'cf-ray': '0123456789abcdef-FRA' },
+      json: { ok: false, error: { code: 'invalid_request', message: 'The request is invalid.' } },
+    });
+  });
+  await page.keyboard.type(' draft');
+  // Let the pause timer autosave while the editor is still open.
+  const failed = page.getByRole('status', { name: 'Changes could not be saved' });
+  await expect(failed).toBeVisible();
+  const toast = page.locator('[data-sonner-toast]');
+  await expect(toast).toContainText('The server rejected the text update.');
+  await toast.getByText('Details').click();
+  await expect(toast.getByText('HTTP 400')).toBeVisible();
+  await expect(
+    toast.getByRole('button', { name: 'Copy reference 0123456789abcdef-FRA' }),
+  ).toBeVisible();
+  await page.getByRole('switch', { name: 'Viewer mode' }).click();
+  const card = page.locator('[data-slot="card"]', { hasText: 'Campaigns' });
+  await card.getByRole('columnheader', { name: 'Campaign' }).getByRole('button').click();
+  await expect(card.getByText('Saved as default sort')).toBeVisible();
+  await expect(failed).toBeVisible();
+  await page.getByRole('link', { name: 'Dashboards', exact: true }).click();
+  await page.getByRole('link', { name: 'Client weekly', exact: true }).click();
+  await expect(failed).toBeVisible();
+  await widget.click({ position: { x: 40, y: 20 } });
+  await expect(editor).toContainText('Old draft');
+  await expect(page.locator('[data-sonner-toast]')).toHaveCount(1);
 });

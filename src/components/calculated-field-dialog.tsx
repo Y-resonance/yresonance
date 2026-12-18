@@ -1,3 +1,4 @@
+import { actionFailed } from '#/components/action-feedback';
 import { FormulaModeSelect } from './formula-mode';
 import { datasourceDialect, type SqlDialect } from '#/query/dialect';
 import { useDebouncedValue } from '#/lib/use-debounced-value';
@@ -231,6 +232,7 @@ export function CalculatedFieldDialog({
       allowClose.current = true;
       onOpenChange(false);
     } catch (error) {
+      actionFailed("Couldn't save calculated field.", error);
       setSaveError(error instanceof Error ? error.message : String(error));
     } finally {
       setSaving(false);

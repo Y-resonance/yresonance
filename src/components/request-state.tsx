@@ -17,6 +17,9 @@ export function ErrorState({ error }: { error: string }) {
     <Alert variant="destructive">
       <AlertTitle>Could not load {appName}</AlertTitle>
       <AlertDescription>{error}</AlertDescription>
+      <button className="w-fit underline" type="button" onClick={() => window.location.reload()}>
+        Retry
+      </button>
     </Alert>
   );
 }

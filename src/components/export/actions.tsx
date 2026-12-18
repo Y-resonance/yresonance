@@ -1,3 +1,4 @@
+import { actionFailed } from '#/components/action-feedback';
 import { DashboardQueryRefresh } from '../dashboard-query-refresh';
 import {
   createContext,
@@ -162,6 +163,7 @@ export function DashboardSession({
           : error instanceof Error
             ? error.message
             : 'Export failed. Try again.';
+      if (source === 'gui') actionFailed("Couldn't export dashboard data.", error);
       setStatus({ busy: false, error: true, message });
       throw new Error(message);
     } finally {

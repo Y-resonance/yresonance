@@ -1,3 +1,4 @@
+import { actionFailed } from '#/components/action-feedback';
 import { useState, type FormEvent } from 'react';
 import { useApi } from '#/api/query';
 import type { DatasourceCachePolicy } from '#/domain/schema';
@@ -47,6 +48,7 @@ export function DatasourceCacheSettings({
       await onSaved();
       setOpen(false);
     } catch (caught) {
+      actionFailed("Couldn't save cache settings.", caught);
       setError(caught instanceof Error ? caught.message : String(caught));
     } finally {
       setBusy(false);

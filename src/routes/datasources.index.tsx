@@ -78,7 +78,10 @@ function DatasourcesContent() {
   const entries = sourcesQuery.data;
   const isAdmin = bootstrapQuery.data?.isAdmin ?? false;
   const isEditor = bootstrapQuery.data?.isEditor ?? false;
-  const error = (sourcesQuery.error ?? bootstrapQuery.error)?.message;
+  const error = (
+    (!sourcesQuery.data && sourcesQuery.error) ||
+    (!bootstrapQuery.data ? bootstrapQuery.error : null)
+  )?.message;
   const [search, setSearch] = useState('');
   const { refetch: refetchSources } = sourcesQuery;
   const { refetch: refetchBootstrap } = bootstrapQuery;

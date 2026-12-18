@@ -1,3 +1,4 @@
+import { actionFailed } from '#/components/action-feedback';
 import { useEffect, useRef, useState } from 'react';
 import { CheckIcon, UploadIcon } from 'lucide-react';
 import { useApiQuery } from '#/api/query';
@@ -81,6 +82,7 @@ export function ImageAssetPicker({
       latestOnSelect.current(JSON.parse(body) as ImageAsset);
     } catch (caught) {
       const cancelled = caught instanceof UploadCancelledError;
+      if (!cancelled) actionFailed("Couldn't upload image.", caught);
       track(cancelled ? 'cancelled' : 'failed');
       setError(cancelled ? undefined : caught instanceof Error ? caught.message : String(caught));
     } finally {
