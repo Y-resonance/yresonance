@@ -131,7 +131,7 @@ function Builder({
   const [dashboard, setDashboard] = useState(() => dashboardCanvas(initialDashboard, pageId));
   // Shift, Cmd or Ctrl clicks select several widgets; the inspector edits one widget at a time.
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<string | { widgetId: string; message: string }>();
   // Short, non-failing messages: a held widget, a skipped undo step.
   const [notice, setNotice] = useState<string>();
   const [pendingOperations, setPendingOperations] = useState(0);
@@ -200,8 +200,16 @@ function Builder({
     setMobileOpen(false);
   }, [pageId]);
   useEffect(() => {
+    // A collaborator can remove a failed draft's widget on any page.
+    if (failedText.current.size) {
+      const ids = new Set(dashboardWidgets(initialDashboard).map((widget) => widget.id));
+      for (const id of failedText.current.keys()) {
+        if (!ids.has(id)) clearDraftFailure(id);
+      }
+      if (typeof error === 'object' && !ids.has(error.widgetId)) setError(undefined);
+    }
     onSaveStatusChange(saving ? 'saving' : error || failedText.current.size ? 'error' : 'saved');
-  }, [error, failedText, onSaveStatusChange, saving]);
+  }, [error, failedText, initialDashboard, onSaveStatusChange, saving]);
   useEffect(() => {
     const query = window.matchMedia('(min-width: 48rem)');
     const update = () => setDesktop(query.matches);
@@ -564,11 +572,12 @@ function Builder({
             : item,
         ),
       }));
+      // Saves are ordered, but a refresh can finish after the next save fails.
+      if (trigger) clearDraftFailure(widget.id);
       if (revision === mutationRevisionRef.current) {
         setError(undefined);
         await refreshUnlessOutdated(revision);
       }
-      if (trigger) clearDraftFailure(widget.id);
       return true;
     } catch (caught) {
       if (trigger) {
@@ -604,7 +613,8 @@ function Builder({
             : item,
         ),
       }));
-      if (revision === mutationRevisionRef.current) setError(message(caught));
+      if (revision === mutationRevisionRef.current)
+        setError(trigger ? { widgetId: widget.id, message: message(caught) } : message(caught));
       // The save may have failed because someone else changed the dashboard, and later saves send
       // whole definitions, so they need what the server has now.
       saveFailed = true;
@@ -715,7 +725,7 @@ function Builder({
       );
       await refreshUnlessOutdated(revision);
     } catch (caught) {
-      actionFailed("Couldn't move widget to another page.", caught);
+      actionFailed("Couldn't change widget layer.", caught);
       setError(message(caught));
     } finally {
       finishSaving();
@@ -895,7 +905,7 @@ function Builder({
       ) : null}
       {error ? (
         <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
+          <AlertDescription>{typeof error === 'string' ? error : error.message}</AlertDescription>
         </Alert>
       ) : null}
       {notice ? (

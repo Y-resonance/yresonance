@@ -794,3 +794,47 @@ test('the editor pops out into a dialog and keeps its text, cursor and undo', as
   await expect(editor).toContainText(/after$/);
   await expect(widget).toContainText('after');
 });
+
+test('a late refresh keeps a newer failure until the widget is removed', async ({ page }) => {
+  const { state, widget, editor } = await openTextWidget(page, 'Old');
+  const held = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  let saves = 0;
+  await page.route('**/api/yresonance', async (route) => {
+    const { action } = route.request().postDataJSON();
+    if (action === 'getDashboard' && saves === 1) {
+      held.resolve();
+      await release.promise;
+    }
+    if (action === 'updateWidget' && ++saves > 1 && saves !== 3) {
+      return route.fulfill({
+        status: 409,
+        json: { ok: false, error: { code: 'dashboard_conflict', message: 'Save conflict.' } },
+      });
+    }
+    return route.fallback();
+  });
+  await page.keyboard.type(' one');
+  await held.promise;
+  await page.keyboard.type(' two');
+  await editor.blur();
+  const toast = page.locator('[data-sonner-toast]');
+  await expect(toast).toContainText("Couldn't save text");
+  await toast.getByText('Details').click();
+  release.resolve();
+  await expect(page.getByRole('status', { name: 'Changes could not be saved' })).toBeVisible();
+  // A successful style edit clears the general error but cannot save the failed text.
+  await saveWidgetAppearance(page);
+  await expect.poll(() => saves).toBe(3);
+  await expect(page.getByText('Save conflict.')).toBeHidden();
+  await expect(page.getByRole('status', { name: 'Changes could not be saved' })).toBeVisible();
+  await expect(toast.getByText('HTTP 409')).toBeVisible();
+
+  const overview = state.dashboard.pages[0];
+  overview.widgets = overview.widgets.filter((item) => item.id !== 'w_notes');
+  await editor.focus();
+  await editor.blur();
+  await expect(widget).toBeHidden();
+  await expect(toast).toHaveCount(0);
+  await expect(page.getByRole('status', { name: 'Changes saved' })).toBeVisible();
+});
