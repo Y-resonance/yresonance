@@ -1,4 +1,3 @@
-import { mcpIdentity } from './auth.server';
 import { platform } from '#/platform/index.server';
 import { settings } from '#/platform/settings';
 import {
@@ -45,9 +44,7 @@ import {
 
 export async function listDatasourceProviders() {
   await requireSession();
-  return platform.datasources
-    .filter((provider) => !mcpIdentity.getStore() || provider.definition.id !== 'bigquery')
-    .map((provider) => provider.definition);
+  return platform.datasources.map((provider) => provider.definition);
 }
 
 export async function listDataSources() {

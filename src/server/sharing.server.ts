@@ -1,4 +1,3 @@
-import { mcpIdentity } from './auth.server';
 import { platform } from '#/platform/index.server';
 import { type ApiRequest } from '#/api/contracts';
 import { ApiError } from './errors';
@@ -21,7 +20,7 @@ export async function shareDashboard(request: Extract<ApiRequest, { action: 'sha
       revokedAt: null,
     };
     await db.insert(shareLinks).values(link);
-    return { ...link, url: shareUrl(token) };
+    return { ...link, url: `/share/${token}` };
   }
   if (request.operation.kind === 'revokeLink') {
     await db
@@ -85,7 +84,7 @@ export async function sharingState(dashboardId: string) {
     database().select().from(dashboardGrants).where(eq(dashboardGrants.dashboardId, dashboardId)),
   ]);
   return {
-    links: links.map((link) => ({ ...link, url: shareUrl(link.token) })),
+    links: links.map((link) => ({ ...link, url: `/share/${link.token}` })),
     grants: await resolveCollaborators(grants),
   };
 }
@@ -141,11 +140,4 @@ function randomToken() {
     .replaceAll('+', '-')
     .replaceAll('/', '_')
     .replaceAll('=', '');
-}
-
-function shareUrl(token: string) {
-  const path = '/share/' + token;
-  return mcpIdentity.getStore() && platform.mcp
-    ? new URL(path, platform.mcp.resourceUrl()).href
-    : path;
 }

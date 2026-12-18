@@ -11,13 +11,6 @@ export const articles = [
     title: 'Scorecards',
     description: 'Choose how to summarize a metric in a single number.',
   },
-  {
-    slug: 'integrations/mcp',
-    file: 'mcp',
-    title: 'Connect AI clients with MCP',
-    description:
-      'Use Claude, ChatGPT, Codex or Cursor with one workspace, even when your browser is closed.',
-  },
 ];
 
 // Plain level-two headings define the same sections for links, search and rendering.

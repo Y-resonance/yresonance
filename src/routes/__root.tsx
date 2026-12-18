@@ -1,5 +1,4 @@
 import { ActionFeedback } from '#/components/action-feedback';
-import { McpUrl } from '#/platform/ui';
 import {
   HeadContent,
   Link,
@@ -86,9 +85,7 @@ function RootDocument({ children }: { children: ReactNode }) {
           <AnalyticsProvider config={data?.analytics ?? null}>
             <ApiSessionBoundary publicPage={docs}>
               <SidebarPreference value={data?.sidebarOpen ?? true}>
-                <McpUrl value={data?.mcpUrl ?? null}>
-                  <TooltipProvider>{children}</TooltipProvider>
-                </McpUrl>
+                <TooltipProvider>{children}</TooltipProvider>
               </SidebarPreference>
             </ApiSessionBoundary>
           </AnalyticsProvider>

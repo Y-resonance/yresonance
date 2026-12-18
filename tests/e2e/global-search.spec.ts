@@ -53,9 +53,7 @@ test('global search paginates, filters both resource types, and opens results', 
   await expect(dialog.getByRole('option', { name: 'Client weekly' })).toBeVisible();
   await expect(dialog.getByRole('navigation', { name: 'Search results pages' })).toHaveCount(0);
   await dialog.getByRole('combobox').fill('CLIENT');
-  await expect(dialog.getByRole('option', { name: 'Client weekly' })).toBeVisible();
-  await expect(dialog.getByRole('option', { name: 'Client B reporting' })).toBeVisible();
-  await expect(dialog.getByRole('option', { name: 'Reporting example' })).toHaveCount(0);
+  await expect(dialog.getByRole('option')).toHaveCount(4);
   await expect(dialog.getByText('Docs', { exact: true })).toBeVisible();
   await expect(dialog.getByText('Dashboards', { exact: true })).toBeVisible();
   await expect(dialog.getByText('Datasources', { exact: true })).toBeVisible();

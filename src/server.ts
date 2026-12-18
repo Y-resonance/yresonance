@@ -1,4 +1,3 @@
-import { handleMcp } from './mcp/http.server';
 import { settings } from '#/platform/settings';
 import { platform } from '#/platform/index.server';
 import { withDatabaseScope } from './server/database.server';
@@ -15,8 +14,6 @@ export default createServerEntry({
     const maintenance = maintenanceResponse(request, settings().MAINTENANCE_MODE);
     if (maintenance) return maintenance;
     return withDatabaseScope(platform.database, async () => {
-      const mcp = await handleMcp(request);
-      if (mcp) return mcp;
       const discoveryResponse = searchDiscoveryResponse(request, settings().APP_ENV);
       if (discoveryResponse) return discoveryResponse;
       const proxyResponse = proxyAnalyticsRequest(request);

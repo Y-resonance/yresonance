@@ -125,16 +125,16 @@ export const appearanceSchema = z.object({
 });
 const optionalAppearance = appearanceSchema.optional();
 
+const columnWidth = z.number().int().min(48).max(640).optional();
+
 // How a table is drawn. Used on a table widget and as the dashboard theme's table defaults;
 // resolveTableStyle in ./appearance merges the two field by field.
 export const tableStyleSchema = z.object({
   density: z.enum(['comfortable', 'compact']).optional(),
   textSize: z.enum(['2xs', 'xs', 'sm']).optional(),
-  // 'fit' shares the widget width between the columns and truncates what does not fit, so wide
-  // tables never scroll sideways. 'content' sizes columns to their values and scrolls instead.
+  // Fit shrinks names before scrolling. Metrics always keep their formatted values.
   columnSizing: z.enum(['content', 'fit']).optional(),
-  // Pixel width of each dimension column: fixed with 'fit', a maximum with 'content'.
-  dimensionColumnWidth: z.number().int().min(48).max(640).optional(),
+  dimensionColumnWidth: columnWidth,
   headerSeparatorColor: colorSchema.optional(),
   headerSeparatorWidth: z.number().int().min(0).max(8).optional(),
 });
@@ -261,6 +261,8 @@ const metricSchema = z
     conditionalFormat: z.array(conditionalFormatSchema).optional(),
     colorScale: colorScaleSchema.optional(),
     styling: stylingSchema,
+    // Table columns only.
+    columnWidth,
   })
   .refine((metric) => !(metric.colorScale && metric.conditionalFormat?.length), {
     message: 'A metric uses either conditionalFormat threshold rules or a colorScale, not both.',
@@ -279,6 +281,8 @@ const dimensionSchema = z.object({
   userDefinedName: z.string().trim().min(1).optional(),
   dateGranularity: dateGranularitySchema.optional(),
   styling: stylingSchema,
+  // Table columns only.
+  columnWidth,
 });
 
 // Recharts paints a colour per series, so a bar chart with a single series draws every bar in the

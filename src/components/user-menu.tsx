@@ -1,9 +1,4 @@
-import { copyText } from '#/components/action-feedback';
-import { useContext, useState } from 'react';
-import { McpUrl } from '#/platform/ui';
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from '#/components/ui/dialog';
-import { Button } from '#/components/ui/button';
-import { PlugIcon, LogOutIcon, SettingsIcon } from 'lucide-react';
+import { LogOutIcon, SettingsIcon } from 'lucide-react';
 import { browserAnalytics } from '#/analytics/browser';
 import { Avatar, AvatarFallback, AvatarImage } from '#/components/ui/avatar';
 import {
@@ -16,10 +11,7 @@ import { useAuth, useAuthActions } from '#/platform/index.ui';
 
 /** Account menu of the signed-in user. The same for every auth provider. */
 export function UserMenu() {
-  const endpoint = useContext(McpUrl);
-  const [open, setOpen] = useState(false);
-  const [copy, setCopy] = useState('Copy');
-  const { user, orgId } = useAuth();
+  const { user } = useAuth();
   const { signOut, manageAccount } = useAuthActions();
   const name = user?.name || user?.email;
   const initials =
@@ -36,101 +28,34 @@ export function UserMenu() {
   }
 
   return (
-    <>
-      {' '}
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          aria-label="Account"
-          className="rounded-full outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring"
-        >
-          <Avatar>
-            <AvatarImage src={user?.imageUrl ?? undefined} alt="" />
-            <AvatarFallback>{initials}</AvatarFallback>
-          </Avatar>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-64">
-          <div className="px-1.5 py-1">
-            {user?.name ? <p className="truncate text-sm font-medium">{user.name}</p> : null}
-            {user?.email ? (
-              <p className="truncate text-xs text-muted-foreground">{user.email}</p>
-            ) : null}
-          </div>
-          {manageAccount ? (
-            <DropdownMenuItem onClick={() => run('manage_account', manageAccount)}>
-              <SettingsIcon />
-              Manage account
-            </DropdownMenuItem>
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label="Account"
+        className="rounded-full outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        <Avatar>
+          <AvatarImage src={user?.imageUrl ?? undefined} alt="" />
+          <AvatarFallback>{initials}</AvatarFallback>
+        </Avatar>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-64">
+        <div className="px-1.5 py-1">
+          {user?.name ? <p className="truncate text-sm font-medium">{user.name}</p> : null}
+          {user?.email ? (
+            <p className="truncate text-xs text-muted-foreground">{user.email}</p>
           ) : null}
-          {endpoint && (
-            <DropdownMenuItem
-              onClick={() => {
-                setCopy('Copy');
-                setOpen(true);
-              }}
-            >
-              <PlugIcon />
-              Connect via MCP
-            </DropdownMenuItem>
-          )}
-          <DropdownMenuItem onClick={() => run('sign_out', signOut)}>
-            <LogOutIcon />
-            Sign out
+        </div>
+        {manageAccount ? (
+          <DropdownMenuItem onClick={() => run('manage_account', manageAccount)}>
+            <SettingsIcon />
+            Manage account
           </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      {endpoint && (
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogContent className="max-h-[90vh] overflow-auto">
-            <DialogTitle>Connect via MCP</DialogTitle>
-            <DialogDescription>
-              Current workspace: {orgId}. Choose the same workspace when signing in to your AI
-              client.
-            </DialogDescription>
-            <div className="flex items-center gap-2">
-              <input
-                aria-label="MCP endpoint"
-                className="min-w-0 flex-1 select-all font-mono text-sm"
-                value={endpoint}
-                readOnly
-                onFocus={(event) => event.target.select()}
-              />
-              <Button
-                size="sm"
-                onClick={async () => {
-                  setCopy(
-                    (await copyText(endpoint, 'Endpoint copied.')) ? 'Copied' : 'Copy manually',
-                  );
-                }}
-              >
-                {copy}
-              </Button>
-            </div>
-            <div className="space-y-2 text-sm">
-              <p>
-                <strong>Claude</strong> Add a custom connector in Settings → Connectors.
-              </p>
-              <p>
-                <strong>ChatGPT</strong> Enable developer mode in Apps, then create an OAuth app.
-              </p>
-              <p>
-                <strong>Codex</strong> Run{' '}
-                <code>codex mcp add yresonance --url &lt;endpoint&gt;</code> and sign in.
-              </p>
-              <p>
-                <strong>Cursor</strong> Add a remote server in MCP settings using the endpoint as
-                its URL.
-              </p>
-            </div>
-            <p className="text-sm">
-              Read-only lets the client inspect and query. Read/write also allows edits, sharing and
-              deletion within your permissions. Check the scopes before approving.
-            </p>
-            <a className="text-sm underline" href="/docs/integrations/mcp">
-              Setup and troubleshooting
-            </a>
-          </DialogContent>
-        </Dialog>
-      )}
-    </>
+        ) : null}
+        <DropdownMenuItem onClick={() => run('sign_out', signOut)}>
+          <LogOutIcon />
+          Sign out
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
