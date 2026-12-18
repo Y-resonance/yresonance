@@ -1,6 +1,19 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { parseSync, Visitor } from 'vite';
+import { type ESTree, parseSync, Visitor } from 'vite';
+
+function unwrap(node: ESTree.Node): ESTree.Node {
+  switch (node.type) {
+    case 'ParenthesizedExpression':
+    case 'TSAsExpression':
+    case 'TSSatisfiesExpression':
+    case 'TSTypeAssertion':
+    case 'TSNonNullExpression':
+      return unwrap(node.expression);
+    default:
+      return node;
+  }
+}
 
 /** Name of the adapter in the config's `auth` entry, ignoring commented-out entries. */
 export function selectedAuthAdapter(configSource: string) {
@@ -8,15 +21,11 @@ export function selectedAuthAdapter(configSource: string) {
   const adapters: string[] = [];
   new Visitor({
     Property({ key, value, computed }) {
-      if (
-        !computed &&
-        key.type === 'Identifier' &&
-        key.name === 'auth' &&
-        value.type === 'CallExpression' &&
-        value.callee.type === 'Identifier'
-      ) {
-        adapters.push(value.callee.name);
-      }
+      if (computed || key.type !== 'Identifier' || key.name !== 'auth') return;
+      const adapter = unwrap(value);
+      if (adapter.type !== 'CallExpression') return;
+      const callee = unwrap(adapter.callee);
+      if (callee.type === 'Identifier') adapters.push(callee.name);
     },
   }).visit(program);
   if (adapters.length !== 1)

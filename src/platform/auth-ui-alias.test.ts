@@ -35,3 +35,12 @@ test('ignores quotes in regex literals before the auth adapter', () => {
   `),
   ).toBe('oidc');
 });
+
+test.each([
+  'oidc() as AuthAdapter',
+  'oidc() satisfies AuthAdapter',
+  '(oidc as AuthFactory)()',
+  '(<AuthAdapter>oidc())!',
+])('selects the adapter through TypeScript syntax in %s', (expression) => {
+  expect(selectedAuthAdapter(`defineConfig({ auth: ${expression} })`)).toBe('oidc');
+});
