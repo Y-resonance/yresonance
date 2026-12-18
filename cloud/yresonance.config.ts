@@ -16,6 +16,10 @@ export default defineConfig({
   images: cloudflareImages(),
   productAnalytics: analyticsEngine(),
   auth: clerk(),
+  get mcp() {
+    const url = process.env.MCP_RESOURCE_URL;
+    return process.env.APP_ENV === 'preview' && url ? { resourceUrl: () => url } : undefined;
+  },
   datasources: currentDatasources(),
   queryEngine: duckdb(),
   background: workersBackground(),

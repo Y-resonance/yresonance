@@ -13,6 +13,7 @@ import * as entrypoint from './server.ts' with { type: 'cf-worker' };
 type Target = {
   name: string;
   appEnv: string;
+  mcpResourceUrl?: string;
   clickhouseDatabase: string;
   queryCacheName: string;
   bucket: string;
@@ -70,6 +71,11 @@ function branchPreview(): Target {
   return {
     name: workerName,
     appEnv: 'preview',
+    // Pin OAuth to the stable branch alias, never to an incoming Host header.
+    mcpResourceUrl:
+      process.env.WORKERS_CI_BRANCH === 'mcp-preview'
+        ? 'https://mcp-preview-yresonance.rundown.workers.dev/mcp'
+        : undefined,
     clickhouseDatabase: resources.clickhouseDatabase,
     queryCacheName: resources.resourceName,
     bucket: resources.resourceName,
@@ -105,6 +111,9 @@ function config(target: Target) {
       },
       env: {
         APP_ENV: bindings.text(target.appEnv),
+        ...(target.mcpResourceUrl
+          ? { MCP_RESOURCE_URL: bindings.text(target.mcpResourceUrl) }
+          : {}),
         POSTHOG_ENABLED: bindings.text('false'),
         POSTHOG_PROJECT_TOKEN: bindings.text(''),
         POSTHOG_HOST: bindings.text('https://eu.i.posthog.com'),
