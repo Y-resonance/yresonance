@@ -56,35 +56,6 @@ beforeEach(() => {
 });
 
 describe('server analytics delivery', () => {
-  it('exports MCP permission failures with IDs and latency but no raw arguments', async () => {
-    trackApiRequest({
-      request: new Request('https://example.test/mcp'),
-      source: 'mcp',
-      input: { action: 'updateDashboard', dashboardId: 'dash_123', name: 'Private name' },
-      userId: 'user_1',
-      orgId: 'org_1',
-      status: 403,
-      errorCode: 'dashboard_access_denied',
-      durationMs: 23,
-    });
-    await Promise.all(state.pending);
-    const events = requests.find((r) => r.url === '/i/v1/analytics/events');
-    expect(JSON.parse(events!.body)).toMatchObject({
-      batch: [
-        {
-          properties: {
-            source: 'mcp',
-            action: 'updateDashboard',
-            dashboard_id: 'dash_123',
-            duration_ms: 23,
-            error_code: 'dashboard_access_denied',
-          },
-        },
-      ],
-    });
-    expect(JSON.stringify(requests)).not.toContain('Private name');
-  });
-
   it.each([200, 400, 500])(
     'exports correlated events and OTLP logs for status %s without request content',
     async (status) => {

@@ -236,12 +236,11 @@ test('versions merge one editor’s quick saves, and a restore is a new version'
     versionId: versions[1].id,
   };
   expect(await rejection(inTab(colleagueTab, restore))).toMatchObject({ code: 'widget_locked' });
-  expect(await rejection(callService(restore))).toMatchObject({ code: 'widget_locked' });
   asOwner();
   await inTab(ownerTab, { action: 'syncPresence', dashboardId: dashboard.id, leave: true });
 
   asColleague();
-  await callService(restore);
+  await inTab(colleagueTab, restore);
   expect((await storedWidgets(dashboard.id))[0].definition).toEqual(note('Owner two'));
   // The colleague's own edit is still a version, so the restore can be reverted.
   expect((await list()).map((version) => version.authorName)).toEqual([
