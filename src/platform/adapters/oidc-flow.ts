@@ -1,3 +1,4 @@
+import { tokenCheck } from './token-check';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import * as client from 'openid-client';
@@ -444,6 +445,7 @@ export async function directoryMembers(userIds: string[]) {
   return rows.map((row) => row.id);
 }
 
+const activeToken = tokenCheck<boolean>();
 let signingKeys: ReturnType<typeof createRemoteJWKSet> | undefined;
 export async function verifyAccessToken(token: string, audience: string, readScope: string) {
   const config = await configuration();
@@ -465,7 +467,14 @@ export async function verifyAccessToken(token: string, audience: string, readSco
   const scopes = z.string().parse(payload.scope).split(' ');
   const { clientId, adminRole } = oidcSettings();
   if (payload.azp === clientId || payload.client_id === clientId) return null;
-  if (introspection_endpoint && !(await client.tokenIntrospection(config, token)).active)
+  if (
+    introspection_endpoint &&
+    !(await activeToken(
+      token,
+      payload.exp!,
+      async () => (await client.tokenIntrospection(config, token)).active,
+    ))
+  )
     return null;
   if (scopes.includes(readScope)) {
     // A bearer token can outlive an email reassignment. Only an interactive

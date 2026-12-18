@@ -125,24 +125,6 @@ export async function handleMcp(request: Request) {
     track(status >= 400 ? status : 400, 'rpc_error');
     return Response.json({ jsonrpc: '2.0', id, error: { code, message, data } }, { status });
   }
-  function success(payload: object, status = 200, errorCode?: string) {
-    track(status, errorCode);
-    const result =
-      version === modern
-        ? {
-            ...payload,
-            resultType: 'complete',
-            ...(method === 'server/discover' || method === 'tools/list'
-              ? { ttlMs: 0, cacheScope: 'private' }
-              : {}),
-            _meta: { 'io.modelcontextprotocol/serverInfo': serverInfo },
-          }
-        : payload;
-    return Response.json(
-      { jsonrpc: '2.0', id, result },
-      { headers: { 'Cache-Control': 'no-store' } },
-    );
-  }
   let body: unknown;
   try {
     body = JSON.parse(
@@ -182,6 +164,24 @@ export async function handleMcp(request: Request) {
     return method.startsWith('notifications/')
       ? new Response(null, { status: 202 })
       : error(-32600, 'Missing request id');
+  function success(payload: object, status = 200, errorCode?: string) {
+    track(status, errorCode);
+    const result =
+      version === modern
+        ? {
+            ...payload,
+            resultType: 'complete',
+            ...(method === 'server/discover' || method === 'tools/list'
+              ? { ttlMs: 0, cacheScope: 'private' }
+              : {}),
+            _meta: { 'io.modelcontextprotocol/serverInfo': serverInfo },
+          }
+        : payload;
+    return Response.json(
+      { jsonrpc: '2.0', id, result },
+      { headers: { 'Cache-Control': 'no-store' } },
+    );
+  }
   const instructions = `Workspace: ${identity.orgSlug ?? identity.orgId} (${identity.orgId}). Access: ${canWrite ? 'read/write' : 'read only'}. Use listDashboards for dashboard IDs and getDashboard for page and widget IDs.`;
   switch (method) {
     case 'server/discover':

@@ -14,7 +14,13 @@ vi.mock('@clerk/shared/getEnvVariable', () => ({
   getEnvVariable: () => 'pk_test_' + btoa('identity.example.test$'),
 }));
 
-test('checks current membership of the default granted organization on every call', async () => {
+test('refreshes the default organization role and rejects removed membership within 60 seconds', async ({
+  onTestFinished,
+}) => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   const audience = 'https://app.test/mcp';
   const verify = clerk().verifyAccessToken!;
   const token =
@@ -45,6 +51,9 @@ test('checks current membership of the default granted organization on every cal
     audience,
     acceptsToken: 'oauth_token',
   });
+  expect(await verify(token, audience, 'read')).toMatchObject({ isAdmin: true });
+  vi.advanceTimersByTime(30_000);
   expect(await verify(token, audience, 'read')).toMatchObject({ isAdmin: false });
+  vi.advanceTimersByTime(30_000);
   expect(await verify(token, audience, 'read')).toBeNull();
 });

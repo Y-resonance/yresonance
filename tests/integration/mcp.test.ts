@@ -209,8 +209,19 @@ test('accepts only active signed access tokens and preserves omitted profile fie
   await verify({ sub: nextOwner, email });
   await verify({ email });
   expect(await directoryUsers({ emails: [email] })).toMatchObject([{ id: nextOwner }]);
+  const current = await token({});
+  const check = () => verifyAccessToken(current, resource, 'read');
+  expect(await check()).toMatchObject({ userId: sub });
   active = false;
-  expect(await verify({})).toBeNull();
+  expect(await check()).toMatchObject({ userId: sub });
+  expect(await verify({ jti: 'another' })).toBeNull();
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    vi.advanceTimersByTime(30_000);
+    expect(await check()).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test('verification outages do not challenge clients to log in again', async () => {

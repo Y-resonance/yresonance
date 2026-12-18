@@ -1,3 +1,4 @@
+import { tokenCheck } from './token-check';
 import { parsePublishableKey } from '@clerk/shared/keys';
 import { getEnvVariable } from '@clerk/shared/getEnvVariable';
 import { decodeJwt } from 'jose';
@@ -7,6 +8,7 @@ import type { PlatformConfig } from '../config';
 
 /** Server half of the Clerk adapter. A workspace is a Clerk organization. */
 export function clerk(): PlatformConfig['auth'] {
+  const membership = tokenCheck<{ orgSlug: string | null; isAdmin: boolean } | null>();
   return {
     issuer,
     requiredScopes: ['user:org:read'],
@@ -29,22 +31,20 @@ export function clerk(): PlatformConfig['auth'] {
       )
         return null;
       const { userId, scopes } = grant;
-      const memberships = await client.organizations.getOrganizationMembershipList({
-        organizationId: orgId,
-        userId: [userId],
-        limit: 1,
+      const role = await membership(token, claims.exp, async () => {
+        const memberships = await client.organizations.getOrganizationMembershipList({
+          organizationId: orgId,
+          userId: [userId],
+          limit: 1,
+        });
+        const member = memberships.data.find(
+          (m) => m.publicUserData?.userId === userId && m.organization.id === orgId,
+        );
+        return member
+          ? { orgSlug: member.organization.slug, isAdmin: member.role === 'org:admin' }
+          : null;
       });
-      const member = memberships.data.find(
-        (m) => m.publicUserData?.userId === userId && m.organization.id === orgId,
-      );
-      if (!member) return null;
-      return {
-        userId,
-        orgId,
-        orgSlug: member.organization.slug,
-        isAdmin: member.role === 'org:admin',
-        scopes,
-      };
+      return role ? { userId, orgId, scopes, ...role } : null;
     },
     async requestIdentity() {
       const session = await auth();
