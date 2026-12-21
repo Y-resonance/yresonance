@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { loadAndParseConfig } from '@cloudflare/config';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { branchResourcesPath } from './resources';
 
 // Evaluates the real config the way the Vite plugin and `cf deploy` do.
@@ -21,6 +21,7 @@ describe('hosted Cloudflare config', () => {
     rmSync(branchResourcesPath, { force: true });
   });
   afterEach(() => {
+    vi.unstubAllEnvs();
     if (preparedResources === undefined) rmSync(branchResourcesPath, { force: true });
     else writeFileSync(branchResourcesPath, preparedResources);
   });
@@ -30,6 +31,7 @@ describe('hosted Cloudflare config', () => {
 
     expect(worker.name).toBe('yresonance');
     expect(worker.domains).toEqual(['yresonance.com']);
+    expect(worker.env).not.toHaveProperty('MCP_RESOURCE_URL');
     expect(containers).toEqual([
       expect.objectContaining({
         name: 'yresonance-queryenginecontainer',
@@ -58,7 +60,14 @@ describe('hosted Cloudflare config', () => {
       }),
     );
 
+    vi.stubEnv('WORKERS_CI_BRANCH', 'feature/report');
     const { worker, containers } = await load({ isPreview: true, mode: 'production' });
+    expect(worker.env).not.toHaveProperty('MCP_RESOURCE_URL');
+    vi.stubEnv('WORKERS_CI_BRANCH', 'mcp-preview');
+    const mcp = await load({ isPreview: true, mode: 'production' });
+    expect(mcp.worker.env).toMatchObject({
+      MCP_RESOURCE_URL: { value: 'https://mcp-preview-yresonance.rundown.workers.dev/mcp' },
+    });
 
     expect(worker.domains).toBeUndefined();
     expect(worker.env).toMatchObject({
