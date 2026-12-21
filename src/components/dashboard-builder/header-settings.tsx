@@ -26,61 +26,59 @@ export function HeaderSettings({
   // An empty header is stored as none, so viewers get no empty strip.
   const update = (next: DashboardHeader) => onChange(next.logo || next.tagline ? next : undefined);
   return (
-    <section aria-label="Report header" className="flex flex-col gap-4">
-      <div>
-        <h2 className="font-medium">Report header</h2>
-        <p className="text-sm text-muted-foreground">Shown above every page.</p>
-      </div>
-      <Field>
-        <div className="flex items-center justify-between gap-2">
-          <FieldLabel>Logo</FieldLabel>
-          {logo ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              onClick={() => update({ ...header, logo: undefined })}
-            >
-              Remove
-            </Button>
-          ) : null}
-        </div>
-        <ImageAssetPicker
-          label="Logo"
-          dashboardId={dashboardId}
-          selectedId={logo?.assetId}
-          onSelect={(asset) =>
-            update({
-              ...header,
-              logo: { ...logo, assetId: asset.id, alt: alt.trim() || defaultAlt(asset) },
-            })
-          }
-        />
-      </Field>
-      {logo ? (
-        <>
-          <DarkImageField
+    <section aria-label="Report header" className="grid items-start gap-6 @3xl:grid-cols-2">
+      <div className="flex min-w-0 flex-col gap-4">
+        <Field>
+          <div className="flex items-center justify-between gap-2">
+            <FieldLabel>Logo</FieldLabel>
+            {logo ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                onClick={() => update({ ...header, logo: undefined })}
+              >
+                Remove
+              </Button>
+            ) : null}
+          </div>
+          <ImageAssetPicker
+            label="Logo"
             dashboardId={dashboardId}
-            selectedId={logo.darkAssetId}
-            onChange={(darkAssetId) =>
-              update({ ...header, logo: { ...logo, darkAssetId, alt: alt.trim() || logo.alt } })
+            selectedId={logo?.assetId}
+            onSelect={(asset) =>
+              update({
+                ...header,
+                logo: { ...logo, assetId: asset.id, alt: alt.trim() || defaultAlt(asset) },
+              })
             }
           />
-          <Field>
-            <FieldLabel htmlFor="header-logo-alt">Logo alt text</FieldLabel>
-            <Input
-              id="header-logo-alt"
-              value={alt}
-              onChange={(event) => setAlt(event.target.value)}
-              onBlur={() => {
-                const next = alt.trim();
-                if (!next) setAlt(logo.alt);
-                else if (next !== logo.alt) update({ ...header, logo: { ...logo, alt: next } });
-              }}
+        </Field>
+        {logo ? (
+          <>
+            <DarkImageField
+              dashboardId={dashboardId}
+              selectedId={logo.darkAssetId}
+              onChange={(darkAssetId) =>
+                update({ ...header, logo: { ...logo, darkAssetId, alt: alt.trim() || logo.alt } })
+              }
             />
-          </Field>
-        </>
-      ) : null}
+            <Field>
+              <FieldLabel htmlFor="header-logo-alt">Logo alt text</FieldLabel>
+              <Input
+                id="header-logo-alt"
+                value={alt}
+                onChange={(event) => setAlt(event.target.value)}
+                onBlur={() => {
+                  const next = alt.trim();
+                  if (!next) setAlt(logo.alt);
+                  else if (next !== logo.alt) update({ ...header, logo: { ...logo, alt: next } });
+                }}
+              />
+            </Field>
+          </>
+        ) : null}
+      </div>
       <Field>
         <FieldLabel htmlFor="header-tagline">Tagline</FieldLabel>
         <Input
@@ -95,7 +93,7 @@ export function HeaderSettings({
             if (next !== header?.tagline) update({ ...header, tagline: next });
           }}
         />
-        <FieldDescription>Right-aligned beside the logo.</FieldDescription>
+        <FieldDescription>Right-aligned beside the logo on every page.</FieldDescription>
       </Field>
     </section>
   );

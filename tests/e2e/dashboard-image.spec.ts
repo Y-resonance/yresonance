@@ -354,7 +354,8 @@ test('the report header from the settings shows above every page, with its dark 
   });
 
   await page.goto('/dashboards/dash_demo/settings');
-  const settings = page.getByRole('region', { name: 'Report header' });
+  await page.getByRole('tab', { name: 'Report header' }).click();
+  const settings = page.getByRole('tabpanel', { name: 'Report header' });
   await settings
     .getByRole('list', { name: 'Workspace images for Logo' })
     .getByRole('button', { name: /^client-logo\.png/ })

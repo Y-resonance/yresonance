@@ -286,54 +286,56 @@ export function ThemeSettings({
     onChange(draft);
   }
   return (
-    <section aria-label="Dashboard theme" className="flex flex-col gap-4">
-      <h2 className="font-medium">Dashboard theme</h2>
-      <div className="grid grid-cols-2 gap-2">
-        <SettingRow
-          label="Brand color"
-          inherited={theme?.brandColor === undefined}
-          onReset={() => update('brandColor', undefined)}
-        >
-          <HexInput
+    <section aria-label="Dashboard theme" className="grid gap-6 @3xl:grid-cols-2 @5xl:grid-cols-3">
+      <Field>
+        <FieldLabel>Colors</FieldLabel>
+        <div className="grid grid-cols-2 gap-2">
+          <SettingRow
             label="Brand color"
-            value={theme?.brandColor}
-            placeholder="App primary"
-            onChange={(next) => update('brandColor', next)}
-          />
-        </SettingRow>
-        <SettingRow
-          label="Chart palette"
-          inherited={theme?.chartPalette === undefined}
-          onReset={() => update('chartPalette', undefined)}
-        >
-          <NativeSelect
-            aria-label="Chart palette"
-            className={cn('w-full', theme?.chartPalette === undefined && 'text-muted-foreground')}
-            value={theme?.chartPalette ?? 'default'}
-            onChange={(event) =>
-              update('chartPalette', event.target.value === 'brand' ? 'brand' : 'default')
-            }
+            inherited={theme?.brandColor === undefined}
+            onReset={() => update('brandColor', undefined)}
           >
-            <NativeSelectOption value="default">Default</NativeSelectOption>
-            <NativeSelectOption value="brand" disabled={!theme?.brandColor}>
-              Brand
-            </NativeSelectOption>
-          </NativeSelect>
-        </SettingRow>
-        <SettingRow
-          label="Canvas"
-          inherited={theme?.canvasBackground === undefined}
-          onReset={() => update('canvasBackground', undefined)}
-        >
-          <ColorPicker
-            label="Canvas background"
-            value={theme?.canvasBackground}
-            inherited={undefined}
-            theme={theme}
-            onChange={(next) => update('canvasBackground', next)}
-          />
-        </SettingRow>
-      </div>
+            <HexInput
+              label="Brand color"
+              value={theme?.brandColor}
+              placeholder="App primary"
+              onChange={(next) => update('brandColor', next)}
+            />
+          </SettingRow>
+          <SettingRow
+            label="Chart palette"
+            inherited={theme?.chartPalette === undefined}
+            onReset={() => update('chartPalette', undefined)}
+          >
+            <NativeSelect
+              aria-label="Chart palette"
+              className={cn('w-full', theme?.chartPalette === undefined && 'text-muted-foreground')}
+              value={theme?.chartPalette ?? 'default'}
+              onChange={(event) =>
+                update('chartPalette', event.target.value === 'brand' ? 'brand' : 'default')
+              }
+            >
+              <NativeSelectOption value="default">Default</NativeSelectOption>
+              <NativeSelectOption value="brand" disabled={!theme?.brandColor}>
+                Brand
+              </NativeSelectOption>
+            </NativeSelect>
+          </SettingRow>
+          <SettingRow
+            label="Canvas"
+            inherited={theme?.canvasBackground === undefined}
+            onReset={() => update('canvasBackground', undefined)}
+          >
+            <ColorPicker
+              label="Canvas background"
+              value={theme?.canvasBackground}
+              inherited={undefined}
+              theme={theme}
+              onChange={(next) => update('canvasBackground', next)}
+            />
+          </SettingRow>
+        </div>
+      </Field>
       <AppearanceSettings
         value={theme?.widgetDefaults}
         inherited={defaultAppearance}

@@ -13,6 +13,7 @@ import { ErrorState, LoadingState } from '#/components/request-state';
 import { SaveStatusIndicator } from '#/components/save-status-indicator';
 import { Alert, AlertDescription } from '#/components/ui/alert';
 import { buttonVariants } from '#/components/ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '#/components/ui/tabs';
 import type { DashboardTheme } from '#/domain/schema';
 import { createSerialQueue } from '#/domain/serial-queue';
 import { pageTitle, usePageTitle } from '#/lib/page-title';
@@ -124,7 +125,7 @@ function DashboardSettingsContent() {
     );
   if (!canEdit) return <Navigate to="/dashboards/$dashboardId" params={{ dashboardId }} replace />;
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 py-8 sm:px-6">
+    <main className="mx-auto flex w-full max-w-[100rem] flex-col gap-5 px-4 py-6 sm:px-6">
       <div>
         <Link
           className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), '-ml-2 max-w-full')}
@@ -145,19 +146,32 @@ function DashboardSettingsContent() {
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
-      <HeaderSettings
-        dashboardId={dashboardId}
-        header={payload.dashboard.theme?.header}
-        onChange={(header) => {
-          const { header: _previous, ...theme } = payload.dashboard.theme ?? {};
-          void updateTheme(header ? { ...theme, header } : theme);
-        }}
-      />
-      <ThemeSettings
-        theme={payload.dashboard.theme}
-        onChange={(theme) => void updateTheme(theme)}
-      />
-      <DashboardVersions dashboardId={dashboardId} onRestored={refreshAfterTool} />
+      <Tabs defaultValue="theme" className="@container gap-5">
+        <TabsList variant="line" aria-label="Dashboard settings">
+          <TabsTrigger value="theme">Theme</TabsTrigger>
+          <TabsTrigger value="header">Report header</TabsTrigger>
+          <TabsTrigger value="versions">Versions</TabsTrigger>
+        </TabsList>
+        <TabsContent value="theme">
+          <ThemeSettings
+            theme={payload.dashboard.theme}
+            onChange={(theme) => void updateTheme(theme)}
+          />
+        </TabsContent>
+        <TabsContent value="header">
+          <HeaderSettings
+            dashboardId={dashboardId}
+            header={payload.dashboard.theme?.header}
+            onChange={(header) => {
+              const { header: _previous, ...theme } = payload.dashboard.theme ?? {};
+              void updateTheme(header ? { ...theme, header } : theme);
+            }}
+          />
+        </TabsContent>
+        <TabsContent value="versions">
+          <DashboardVersions dashboardId={dashboardId} onRestored={refreshAfterTool} />
+        </TabsContent>
+      </Tabs>
     </main>
   );
 }
