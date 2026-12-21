@@ -169,7 +169,7 @@ function DashboardSettingsContent() {
             }}
           />
         </TabsContent>
-        <TabsContent value="versions">
+        <TabsContent value="versions" keepMounted>
           <DashboardVersions dashboardId={dashboardId} onRestored={refreshAfterTool} />
         </TabsContent>
       </Tabs>
