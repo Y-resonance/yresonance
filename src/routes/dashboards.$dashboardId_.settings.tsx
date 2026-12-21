@@ -158,7 +158,8 @@ function DashboardSettingsContent() {
             onChange={(theme) => void updateTheme(theme)}
           />
         </TabsContent>
-        <TabsContent value="header">
+        {/* Keep logo uploads running while the editor changes tabs. */}
+        <TabsContent value="header" keepMounted>
           <HeaderSettings
             dashboardId={dashboardId}
             header={payload.dashboard.theme?.header}
