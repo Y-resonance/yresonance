@@ -338,6 +338,29 @@ test('an invalid link stays a draft and does not block other image settings', as
     });
 });
 
+test('a logo upload survives switching tabs and keeps theme edits', async ({ page }) => {
+  const state = await mockYresonanceApi(page, { role: 'editor' });
+  await mockAssetRoutes(page, state.assets);
+  const finishUpload = await holdUploads(page);
+  await page.goto('/dashboards/dash_demo/settings');
+  await page.getByRole('tab', { name: 'Report header' }).click();
+  await page
+    .getByLabel('Logo file', { exact: true })
+    .setInputFiles({ name: 'client-logo.png', mimeType: 'image/png', buffer: png });
+  await expect(page.getByRole('button', { name: 'Cancel' })).toBeVisible();
+
+  await page.getByRole('tab', { name: 'Theme' }).click();
+  await page.getByRole('switch', { name: 'Style: shadow' }).click();
+  await expect.poll(() => state.dashboard.theme?.widgetDefaults?.shadow).toBe(true);
+  finishUpload();
+  await expect
+    .poll(() => state.dashboard.theme)
+    .toMatchObject({
+      header: { logo: { assetId: logo.id } },
+      widgetDefaults: { shadow: true },
+    });
+});
+
 test('the report header from the settings shows above every page, with its dark logo in dark mode', async ({
   page,
 }) => {
@@ -354,7 +377,8 @@ test('the report header from the settings shows above every page, with its dark 
   });
 
   await page.goto('/dashboards/dash_demo/settings');
-  const settings = page.getByRole('region', { name: 'Report header' });
+  await page.getByRole('tab', { name: 'Report header' }).click();
+  const settings = page.getByRole('tabpanel', { name: 'Report header' });
   await settings
     .getByRole('list', { name: 'Workspace images for Logo' })
     .getByRole('button', { name: /^client-logo\.png/ })

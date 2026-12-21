@@ -69,10 +69,7 @@ export function DashboardVersions({
 
   const list = versions.data?.versions ?? [];
   return (
-    <section className="flex flex-col gap-3" aria-labelledby="versions-heading">
-      <h2 id="versions-heading" className="text-lg font-semibold">
-        Versions
-      </h2>
+    <div className="flex flex-col gap-3">
       {error ? (
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
@@ -134,7 +131,7 @@ export function DashboardVersions({
           </DialogContent>
         ) : null}
       </Dialog>
-    </section>
+    </div>
   );
 }
 

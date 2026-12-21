@@ -1032,3 +1032,37 @@ test('a widget with a fixed background keeps the brand chart palette', async ({ 
     .poll(() => card.evaluate((element) => getComputedStyle(element).getPropertyValue('--chart-1')))
     .toMatch(/^oklch\(/);
 });
+
+test('a pending restore stays locked across settings tabs', async ({ page }) => {
+  await mockYresonanceApi(page, { role: 'editor' });
+  const restore = Promise.withResolvers<void>();
+  await page.route('**/api/yresonance', async (route) => {
+    const { action } = route.request().postDataJSON();
+    if (action === 'listVersions') {
+      const versions = ['Anna', 'Ben'].map((name) => ({
+        id: name,
+        createdBy: name,
+        authorName: name,
+        current: false,
+        updatedAt: '2026-01-01T12:00:00Z',
+      }));
+      return route.fulfill({ json: { ok: true, data: { versions } } });
+    }
+    if (action !== 'restoreVersion') return route.fallback();
+    await restore.promise;
+    return route.fulfill({ json: { ok: true, data: {} } });
+  });
+
+  await page.goto('/dashboards/dash_demo/settings');
+  const versions = page.getByRole('tab', { name: 'Versions' });
+  const otherRestore = page.getByRole('button', { name: /^Restore Ben/ });
+  await versions.click();
+  await page.getByRole('button', { name: /^Restore Anna/ }).click();
+  await expect(otherRestore).toBeDisabled();
+  await page.getByRole('tab', { name: 'Theme' }).click();
+  await expect(otherRestore).toBeHidden();
+  await versions.click();
+  await expect(otherRestore).toBeDisabled();
+  restore.resolve();
+  await expect(otherRestore).toBeEnabled();
+});
