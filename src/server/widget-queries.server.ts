@@ -1,3 +1,4 @@
+import type { WidgetQueryResult } from '#/domain/export-data';
 import { platform } from '#/platform/index.server';
 import { dashboardControlWidgets, dashboardWidgets } from '#/domain/schema';
 import { type ApiRequest } from '#/api/contracts';
@@ -63,10 +64,24 @@ export async function queryWidget(
   sort?: WidgetSort,
 ) {
   const access = await authorizeDashboard(dashboardId, 'viewer', shareToken);
-  const widget = widgetById(access.document, widgetId);
+  return queryDashboardWidget(access.document, widgetId, state, page, refresh, drillPath, sort);
+}
+
+// Excel reads every page against the same authorized dashboard revision.
+export async function queryDashboardWidget(
+  dashboard: DashboardDocument,
+  widgetId: string,
+  state: ControlState | undefined,
+  page: number,
+  refresh: boolean,
+  drillPath: DrillPath = [],
+  sort?: WidgetSort,
+) {
+  const dashboardId = dashboard.id;
+  const widget = widgetById(dashboard, widgetId);
   const definition = viewerSortedDefinition(widget.definition, sort);
   const { controlState, query } = await prepareWidgetQuery(
-    access.document,
+    dashboard,
     definition,
     state,
     widget.layout.width,
@@ -86,7 +101,7 @@ export async function queryWidget(
       index: dashboardId,
     });
   }
-  if (!query) return { rows: [], controlState };
+  if (!query) return { rows: [], columns: [], controlState };
   const {
     dataSource,
     connector,
@@ -118,17 +133,14 @@ export async function queryWidget(
       drillPath,
       dataSourceConnector: connector.type,
       dataSourceVersion: dataSource.version,
-      timezone: access.document.timezone,
+      timezone: dashboard.timezone,
       dateBucketTarget: bucketTarget,
     }),
     page: pageSize === undefined ? 0 : page,
   });
   const cached =
     ttlSeconds > 0 && !refresh
-      ? await platform.cache.get<{ cachedAt: number; result: Record<string, unknown> }>(
-          cacheKey,
-          'json',
-        )
+      ? await platform.cache.get<{ cachedAt: number; result: WidgetQueryResult }>(cacheKey, 'json')
       : null;
   if (cached && Date.now() - cached.cachedAt < ttlSeconds * 1000) {
     console.info('yresonance.query_cache', { dashboardId, widgetId, outcome: 'hit' });

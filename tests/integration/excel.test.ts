@@ -1,0 +1,131 @@
+import { strFromU8, unzipSync } from 'fflate';
+import { expect, test } from 'vitest';
+import type { DashboardDocument } from '#/domain/schema';
+import { queryEngine } from './doubles/query-engine';
+import {
+  addWidget,
+  callService,
+  createDashboard,
+  postApiRequest,
+  seedDataSource,
+  scorecardDefinition,
+  signInToNewWorkspace,
+} from './fixtures';
+
+test('Excel uses the saved revision, published order and every table page', async () => {
+  const source = await seedDataSource(await signInToNewWorkspace());
+  const { id: dashboardId, updatedAt } = await createDashboard();
+  const table = await addWidget(dashboardId, {
+    type: 'table',
+    title: 'Revenue',
+    dataSourceId: source.id,
+    dateRangeFieldId: source.fieldIds.day,
+    dimensions: [{ fieldId: source.fieldIds.region }],
+    metrics: [
+      {
+        source: { kind: 'field', fieldId: source.fieldIds.revenue, aggregation: 'sum' },
+        dataType: 'currency',
+      },
+    ],
+    resultLimit: { mode: 'pagination', amount: 1 },
+  });
+  const request = {
+    action: 'exportExcel',
+    dashboardId,
+    updatedAt,
+    controlState: {
+      dateRange: { startDate: { fixed: '2025-01-01' }, endDate: { fixed: '2025-01-31' } },
+    },
+  };
+  expect((await postApiRequest(request)).status).toBe(409);
+  for (const name of ['Draft', 'Notes/Context']) {
+    const doc = (await callService({
+      action: 'addPage',
+      dashboardId,
+      name,
+      hidden: name === 'Draft',
+    })) as DashboardDocument;
+    for (let i = 0; i < 2; i++)
+      await callService({
+        action: 'addWidget',
+        dashboardId,
+        pageId: doc.pages.at(-1)!.id,
+        width: 4,
+        height: 3,
+        definition: { type: 'text', content: { schemaVersion: 'markdown-v1', document: name } },
+      });
+  }
+  const { dashboard } = (await callService({ action: 'getDashboard', dashboardId })) as {
+    dashboard: DashboardDocument;
+  };
+  request.updatedAt = dashboard.updatedAt;
+  const rows = [
+    { dimension_1: 'North', metric_1: 10, secret: 'never export' },
+    { dimension_1: 'South', metric_1: 125.25 },
+  ];
+  queryEngine.answerWith((req) => ({
+    body: {
+      ok: true,
+      data: req.operation === 'query' && req.sql.includes('OFFSET 1') ? rows.slice(1) : rows,
+      metrics: { queryDurationMs: 1, queueDurationMs: 0, resultBytes: 2 },
+    },
+  }));
+  const response = await postApiRequest(request);
+  expect(response.status).toBe(200);
+  expect(response.headers.get('content-type')).toContain('spreadsheetml.sheet');
+  const files = unzipSync(new Uint8Array(await response.arrayBuffer()));
+  const workbook = strFromU8(files['xl/workbook.xml']!);
+  expect([...workbook.matchAll(/<sheet .*?name="([^"]+)"/g)].map((m) => m[1])).toEqual([
+    dashboard.pages[0]!.name + ' - Revenue',
+    'Notes Context - Text',
+    'Notes Context - Text (2)',
+  ]);
+  const strings = strFromU8(files['xl/sharedStrings.xml']!);
+  expect(strings).toContain('2025-01-01 – 2025-01-31');
+  expect(strings).toContain('North');
+  expect(strings).toContain('South');
+  expect(strings).not.toContain('never export');
+  expect(strFromU8(files['xl/worksheets/sheet1.xml']!)).toContain('<v>125.25</v>');
+  const single = await postApiRequest({ ...request, widgetId: table.id });
+  const singleFiles = unzipSync(new Uint8Array(await single.arrayBuffer()));
+  expect(strFromU8(singleFiles['xl/workbook.xml']!).match(/<sheet /g)).toHaveLength(1);
+  expect(strFromU8(singleFiles['xl/sharedStrings.xml']!)).toContain('South');
+});
+
+test('revoking a link while a query runs prevents the workbook download', async () => {
+  const source = await seedDataSource(await signInToNewWorkspace());
+  const { id: dashboardId } = await createDashboard();
+  await addWidget(dashboardId, scorecardDefinition(source));
+  const { token } = (await callService({
+    action: 'shareDashboard',
+    dashboardId,
+    operation: { kind: 'createLink' },
+  })) as { token: string };
+  const { dashboard } = (await callService({
+    action: 'getSharedDashboard',
+    shareToken: token,
+  })) as { dashboard: DashboardDocument };
+  queryEngine.answerWith(async () => {
+    await callService({
+      action: 'shareDashboard',
+      dashboardId,
+      operation: { kind: 'revokeLink', token },
+    });
+    return {
+      body: {
+        ok: true,
+        data: [{ metric_1: 100 }],
+        metrics: { queryDurationMs: 1, queueDurationMs: 0, resultBytes: 2 },
+      },
+    };
+  });
+  const response = await postApiRequest({
+    action: 'exportExcel',
+    dashboardId,
+    shareToken: token,
+    updatedAt: dashboard.updatedAt,
+    controlState: {},
+  });
+  expect(response.status).toBe(403);
+  expect(await response.json()).toMatchObject({ ok: false, error: { code: 'invalid_share_link' } });
+});

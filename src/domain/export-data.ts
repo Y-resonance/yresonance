@@ -1,8 +1,16 @@
-import type { Cell } from 'write-excel-file/browser';
+import type { Cell } from 'write-excel-file/universal-single-thread';
 import { numericValue, type QueryResultColumn } from '#/domain/query-result';
-import type { WidgetDefinition } from '#/domain/schema';
+import type { DashboardWidget, WidgetDefinition } from '#/domain/schema';
 import { pivotTableRows, type ScaleBounds } from '#/domain/widget-results';
 import { stableStringify } from '#/domain/hash';
+
+export function exportable({ definition: d }: DashboardWidget) {
+  return d.type !== 'dateControl' && d.type !== 'control' && (d.type !== 'image' || !!d.assetId);
+}
+
+export function hasData({ definition: d }: DashboardWidget) {
+  return 'dataSourceId' in d && d.type !== 'control';
+}
 
 export interface WidgetQueryResult {
   rows: Record<string, unknown>[];
@@ -14,7 +22,7 @@ export interface WidgetQueryResult {
 }
 
 export const sizeError = 'Export too large. Narrow the date range or filters and try again.';
-const maxCells = 500_000;
+export const maxCells = 500_000;
 
 export async function collectPages(
   definition: WidgetDefinition,

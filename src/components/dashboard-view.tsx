@@ -1,5 +1,5 @@
 import { WidgetMenu, useExportControls, useExportSnapshot } from './export/actions';
-import type { WidgetQueryResult } from './export/data';
+import type { WidgetQueryResult } from '#/domain/export-data';
 import { browserAnalytics } from '#/analytics/browser';
 import { callApi as requestApi } from '#/api/client';
 import { useDebouncedValue } from '#/lib/use-debounced-value';

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { WidgetDefinition } from '#/domain/schema';
-import { collectPages, delimited, sheet, excelCell, type WidgetQueryResult } from './data';
+import { collectPages, delimited, sheet, excelCell, type WidgetQueryResult } from './export-data';
 const table = {
   type: 'table',
   title: 'Revenue',

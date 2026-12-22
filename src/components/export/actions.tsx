@@ -32,7 +32,14 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuSubContent,
 } from '../ui/dropdown-menu';
-import { collectPages, delimited, sheet, type WidgetQueryResult } from './data';
+import {
+  collectPages,
+  delimited,
+  exportable,
+  hasData,
+  sheet,
+  type WidgetQueryResult,
+} from '#/domain/export-data';
 
 const input = z.object({
   widgetId: z.string().optional(),
@@ -73,14 +80,6 @@ export function useExportSnapshot(id: string, snapshot: Snapshot) {
       context.state.snapshots.delete(id);
     };
   });
-}
-
-export function exportable({ definition: d }: DashboardWidget) {
-  return d.type !== 'dateControl' && d.type !== 'control' && (d.type !== 'image' || !!d.assetId);
-}
-
-export function hasData({ definition: d }: DashboardWidget) {
-  return 'dataSourceId' in d && d.type !== 'control';
 }
 
 export function DashboardSession({
@@ -327,6 +326,25 @@ export async function readWidget(report: Report, widget: DashboardWidget, page?:
 }
 
 async function makeFile(report: Report, format: Action['format'], widget?: DashboardWidget) {
+  if (format === 'xlsx') {
+    return callApi<Blob>(
+      {
+        action: 'exportExcel',
+        dashboardId: report.dashboard.id,
+        updatedAt: report.dashboard.updatedAt,
+        shareToken: report.shareToken,
+        widgetId: widget?.id,
+        controlState: report.controls,
+        sorts: report.sorts,
+        drillPaths: Object.fromEntries(
+          [...report.snapshots].flatMap(([id, snapshot]) =>
+            snapshot.drillPath?.length ? [[id, snapshot.drillPath]] : [],
+          ),
+        ),
+      },
+      { source: report.source },
+    );
+  }
   await verifyAccess(report, widget);
   const blob = await renderFile(report, format, widget);
   // Recheck long-running exports in case a link or definition changed between pages.
@@ -354,10 +372,6 @@ async function renderFile(report: Report, format: Action['format'], widget?: Das
   if (format === 'pdf' || format === 'png') {
     const { visual } = await import('./visual');
     return visual(report, format, widget);
-  }
-  if (format === 'xlsx') {
-    const { workbook } = await import('./workbook');
-    return workbook(report, widget);
   }
   if (!widget) throw new Error('Choose a widget.');
   const result =

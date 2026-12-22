@@ -1,7 +1,6 @@
 import { test } from './support/ui-test';
 import { expect } from '@playwright/test';
 import { mockYresonanceApi } from './support/yresonance-api';
-import { unzipSync, strFromU8 } from 'fflate';
 import { PDFDocument } from 'pdf-lib';
 import { readFile } from 'node:fs/promises';
 
@@ -27,9 +26,17 @@ test('shared exports keep the visible table page and read every authorized file 
     { ...first, id: 'draft', hidden: true, widgets: [{ ...table, id: 'private' }] },
   );
   const requests: number[] = [];
+  const exports: unknown[] = [];
   let changeDuringExport = false;
   await page.route('**/api/yresonance', async (route) => {
     const req = route.request().postDataJSON();
+    if (req.action === 'exportExcel') {
+      exports.push(req);
+      return route.fulfill({
+        contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        body: 'mock workbook',
+      });
+    }
     if (req.action !== 'queryWidget') return route.fallback();
     expect(req.shareToken).toBe('token_demo');
     expect(req.widgetId).not.toBe('private');
@@ -78,8 +85,12 @@ test('shared exports keep the visible table page and read every authorized file 
     const download = page.waitForEvent('download');
     await select(format);
     const file = await download;
-    expect(requests.slice(-3)).toEqual([0, 1, 2]);
-    if (format !== 'Excel') {
+    if (format === 'Excel') {
+      expect(exports).toEqual([
+        expect.objectContaining({ widgetId: table.id, shareToken: 'token_demo' }),
+      ]);
+    } else {
+      expect(requests.slice(-3)).toEqual([0, 1, 2]);
       expect(file.suggestedFilename()).toMatch(/\.csv$/);
       const csv = await readFile(await file.path(), 'utf8');
       expect(csv.split('\r\n')).toHaveLength(126);
@@ -96,23 +107,21 @@ test('shared exports keep the visible table page and read every authorized file 
   expect(pdf.getPage(0).getWidth()).toBeCloseTo(841.89);
   await expect(page.getByText('Row 51', { exact: true })).toBeVisible();
 
+  requests.length = 0;
   const excel = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export to Excel' }).click();
   const file = await excel;
   expect(file.suggestedFilename()).toBe('Client weekly.xlsx');
-  expect(requests.slice(-3)).toEqual([0, 1, 2]);
-  const files = unzipSync(await readFile(await file.path()));
-  const workbook = strFromU8(files['xl/workbook.xml']!);
-  expect([...workbook.matchAll(/<sheet .*?name="([^"]+)"/g)].map((match) => match[1])).toEqual([
-    'Overview - Media spend',
-    'Overview - Campaigns',
-    'Details - Media spend',
-  ]);
-  const strings = strFromU8(files['xl/sharedStrings.xml']!);
-  expect(strings).toContain('2026-08-01 – 2026-08-31');
-  expect(strings).toContain('Row 125');
-  expect(strings).not.toContain('never export');
-  expect(strFromU8(files['xl/worksheets/sheet2.xml']!)).toContain('<v>125.25</v>');
+  expect(requests).toEqual([]);
+  expect(exports).toHaveLength(2);
+  expect(exports[1]).toMatchObject({
+    dashboardId: state.dashboard.id,
+    shareToken: 'token_demo',
+    updatedAt: state.dashboard.updatedAt,
+    controlState: { dateRange: state.dashboard.defaultDateRange },
+  });
+  expect(exports[1]).not.toHaveProperty('widgetId');
+  expect(await readFile(await file.path(), 'utf8')).toBe('mock workbook');
   await expect(page.getByText('Row 51', { exact: true })).toBeVisible();
 
   changeDuringExport = true;
@@ -153,69 +162,6 @@ test('editor preview exports unvisited tables with valid URL sorts only', async 
   expect(sorts).toHaveProperty('stale', undefined);
 });
 
-test('Excel embeds unvisited notes and images for offline use', async ({ page }) => {
-  const { dashboard } = await mockYresonanceApi(page);
-  const first = dashboard.pages[0]!;
-  const layout = first.widgets[0]!.layout;
-  dashboard.pages.push({
-    ...first,
-    id: 'notes',
-    name: 'Notes/Context',
-    widgets: [
-      {
-        id: 'intro',
-        definitionHash: 'hash_intro',
-        layout,
-        definition: {
-          type: 'text',
-          content: { schemaVersion: 'markdown-v1', document: '## Results\n**Sales** rose.' },
-        },
-      },
-      {
-        id: 'logo',
-        definitionHash: 'hash_logo',
-        layout: { ...layout, y: 3 },
-        definition: { type: 'image', fit: 'contain', assetId: 'logo', alt: 'Results' },
-      },
-      {
-        id: 'end',
-        definitionHash: 'hash_end',
-        layout: { ...layout, y: 6 },
-        definition: {
-          type: 'text',
-          content: {
-            schemaVersion: 'markdown-v1',
-            document: '- Final notes\n\n3. Review\n4. Publish',
-          },
-        },
-      },
-    ],
-  });
-  await page.route('**/assets/logo?share=token_demo', (route) =>
-    route.fulfill({
-      contentType: 'image/png',
-      body: Buffer.from(
-        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
-        'base64',
-      ),
-    }),
-  );
-  await page.goto('/share/token_demo');
-  const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export to Excel' }).click();
-  const files = unzipSync(await readFile(await (await download).path()));
-  expect(strFromU8(files['xl/workbook.xml']!)).toContain('Notes Context - Text (2)');
-  const notes = strFromU8(files['xl/sharedStrings.xml']!);
-  expect(notes).toContain('Sales rose.');
-  expect(notes).toContain('• Final notes');
-  expect(notes).toContain('3. Review');
-  expect(notes).toContain('4. Publish');
-  expect(strFromU8(files['xl/drawings/_rels/drawing4.xml.rels']!)).toContain(
-    '../media/sheet4-image1.png',
-  );
-  expect(files['xl/media/sheet4-image1.png']!.length).toBeGreaterThan(0);
-});
-
 test('WebMCP exports published sheets or only the requested widget', async ({ page }) => {
   type Tool = {
     name: string;
@@ -230,13 +176,17 @@ test('WebMCP exports published sheets or only the requested widget', async ({ pa
       },
     });
   });
-  const { dashboard } = await mockYresonanceApi(page, { role: 'editor' });
-  const first = dashboard.pages[0]!;
-  dashboard.pages.push({
-    ...first,
-    id: 'draft',
-    hidden: true,
-    widgets: [{ ...first.widgets[2]!, id: 'hidden' }],
+  await mockYresonanceApi(page, { role: 'editor' });
+  const targets: (string | undefined)[] = [];
+  await page.route('**/api/yresonance', (route) => {
+    const req = route.request().postDataJSON();
+    if (req.action !== 'exportExcel') return route.fallback();
+    expect(route.request().headers()['x-yresonance-source']).toBe('webmcp');
+    targets.push(req.widgetId);
+    return route.fulfill({
+      contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      body: 'mock workbook',
+    });
   });
   await page.goto('/dashboards/dash_demo');
   await expect(page.getByRole('button', { name: 'Export to Excel' })).toBeEnabled();
@@ -250,8 +200,9 @@ test('WebMCP exports published sheets or only the requested widget', async ({ pa
         }),
       widgetId,
     );
-    const files = unzipSync(await readFile(await (await download).path()));
-    expect(strFromU8(files['xl/workbook.xml']!).match(/<sheet /g)).toHaveLength(widgetId ? 1 : 2);
-    expect(strFromU8(files['xl/sharedStrings.xml']!)).toContain('Spring sale');
+    expect((await download).suggestedFilename()).toBe(
+      widgetId ? 'Campaigns.xlsx' : 'Client weekly.xlsx',
+    );
   }
+  expect(targets).toEqual([undefined, 'w_campaigns']);
 });

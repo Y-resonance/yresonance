@@ -64,6 +64,14 @@ export const Route = createFileRoute('/api/yresonance')({
             userId: session.userId,
             orgId: session.orgId,
           });
+          if (data instanceof Blob)
+            return new Response(data, {
+              headers: {
+                'Cache-Control': 'private, no-store',
+                'Content-Disposition': 'attachment; filename="dashboard.xlsx"',
+                'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+              },
+            });
           return Response.json(body, { headers: { 'Cache-Control': 'no-store' } });
         } catch (error) {
           const status =

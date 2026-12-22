@@ -150,6 +150,10 @@ async function dispatchRequest(request: ApiRequest): Promise<unknown> {
       return copyWidget(request);
     case 'previewWidget':
       return previewWidget(request);
+    case 'exportExcel': {
+      const { exportExcel } = await import('./workbook.server');
+      return exportExcel(request);
+    }
     case 'queryWidget':
       return queryWidget(
         request.dashboardId,
