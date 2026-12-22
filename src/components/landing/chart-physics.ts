@@ -35,7 +35,7 @@ export function startChartPhysics(layer: HTMLDivElement) {
   let released = false;
   let gutter = 0;
   let deckTop = 0;
-  let deadline = 0;
+  let remainingMs = 0;
   let drag: { body: Matter.Body; target: Matter.Vector; offset: Matter.Vector } | undefined;
   let impact: Animation | undefined;
 
@@ -233,6 +233,8 @@ export function startChartPhysics(layer: HTMLDivElement) {
     while (elapsed >= timestep) {
       tick();
       elapsed -= timestep;
+      // Background tabs can suspend frames. Only simulated time counts toward the cutoff.
+      remainingMs -= timestep;
     }
     let active = !!drag;
     for (const { element, body, home, angle: rest } of marks) {
@@ -251,12 +253,12 @@ export function startChartPhysics(layer: HTMLDivElement) {
         active = true;
     }
     // A spinning ring can stay awake long after it looks stationary.
-    frame = active && (drag || now < deadline) ? requestAnimationFrame(draw) : 0;
+    frame = active && (drag || remainingMs > 0) ? requestAnimationFrame(draw) : 0;
     if (!active && !falling)
       for (const { element } of marks) element.style.translate = element.style.transform = '';
   }
   function wake() {
-    deadline = performance.now() + 7000;
+    remainingMs = 7000;
     if (frame) return;
     previous = performance.now();
     frame = requestAnimationFrame(draw);
