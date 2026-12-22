@@ -1,6 +1,7 @@
 import { test } from './support/ui-test';
 import { expect } from '@playwright/test';
 import { mockYresonanceApi } from './support/yresonance-api';
+import { unzipSync, strFromU8 } from 'fflate';
 import { PDFDocument } from 'pdf-lib';
 import { readFile } from 'node:fs/promises';
 
@@ -91,6 +92,25 @@ test('shared exports keep the visible table page and read every authorized file 
   expect(pdf.getPage(0).getWidth()).toBeCloseTo(841.89);
   await expect(page.getByText('Row 51', { exact: true })).toBeVisible();
 
+  const excel = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export to Excel' }).click();
+  const file = await excel;
+  expect(file.suggestedFilename()).toBe('Client weekly.xlsx');
+  expect(requests.slice(-3)).toEqual([0, 1, 2]);
+  const files = unzipSync(await readFile(await file.path()));
+  const workbook = strFromU8(files['xl/workbook.xml']!);
+  expect([...workbook.matchAll(/<sheet .*?name="([^"]+)"/g)].map((match) => match[1])).toEqual([
+    'Overview - Media spend',
+    'Overview - Campaigns',
+    'Details - Media spend',
+  ]);
+  const strings = strFromU8(files['xl/sharedStrings.xml']!);
+  expect(strings).toContain('2026-08-01 – 2026-08-31');
+  expect(strings).toContain('Row 125');
+  expect(strings).not.toContain('never export');
+  expect(strFromU8(files['xl/worksheets/sheet2.xml']!)).toContain('<v>125.25</v>');
+  await expect(page.getByText('Row 51', { exact: true })).toBeVisible();
+
   changeDuringExport = true;
   await open();
   await item('Export').click();
@@ -127,4 +147,100 @@ test('editor preview exports unvisited tables with valid URL sorts only', async 
   await download;
   expect(sorts.sorted).toEqual({ target: { kind: 'metric', index: 0 }, direction: 'desc' });
   expect(sorts).toHaveProperty('stale', undefined);
+});
+
+test('Excel embeds unvisited notes and images for offline use', async ({ page }) => {
+  const { dashboard } = await mockYresonanceApi(page);
+  const first = dashboard.pages[0]!;
+  const layout = first.widgets[0]!.layout;
+  dashboard.pages.push({
+    ...first,
+    id: 'notes',
+    name: 'Notes/Context',
+    widgets: [
+      {
+        id: 'intro',
+        definitionHash: 'hash_intro',
+        layout,
+        definition: {
+          type: 'text',
+          content: { schemaVersion: 'markdown-v1', document: '## Results\n**Sales** rose.' },
+        },
+      },
+      {
+        id: 'logo',
+        definitionHash: 'hash_logo',
+        layout: { ...layout, y: 3 },
+        definition: { type: 'image', fit: 'contain', assetId: 'logo', alt: 'Results' },
+      },
+      {
+        id: 'end',
+        definitionHash: 'hash_end',
+        layout: { ...layout, y: 6 },
+        definition: {
+          type: 'text',
+          content: { schemaVersion: 'markdown-v1', document: 'Final notes' },
+        },
+      },
+    ],
+  });
+  await page.route('**/assets/logo?share=token_demo', (route) =>
+    route.fulfill({
+      contentType: 'image/png',
+      body: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+        'base64',
+      ),
+    }),
+  );
+  await page.goto('/share/token_demo');
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export to Excel' }).click();
+  const files = unzipSync(await readFile(await (await download).path()));
+  expect(strFromU8(files['xl/workbook.xml']!)).toContain('Notes Context - Text (2)');
+  expect(strFromU8(files['xl/sharedStrings.xml']!)).toContain('Sales rose.');
+  expect(strFromU8(files['xl/drawings/_rels/drawing4.xml.rels']!)).toContain(
+    '../media/sheet4-image1.png',
+  );
+  expect(files['xl/media/sheet4-image1.png']!.length).toBeGreaterThan(0);
+});
+
+test('WebMCP exports published sheets or only the requested widget', async ({ page }) => {
+  type Tool = {
+    name: string;
+    execute: (args: { format: string; widgetId?: string }) => Promise<unknown>;
+  };
+  await page.addInitScript(() => {
+    Object.defineProperty(document, 'modelContext', {
+      value: {
+        registerTool: async (tool: Tool) => {
+          if (tool.name === 'exportDashboard') Object.assign(window, { exportTool: tool });
+        },
+      },
+    });
+  });
+  const { dashboard } = await mockYresonanceApi(page, { role: 'editor' });
+  const first = dashboard.pages[0]!;
+  dashboard.pages.push({
+    ...first,
+    id: 'draft',
+    hidden: true,
+    widgets: [{ ...first.widgets[2]!, id: 'hidden' }],
+  });
+  await page.goto('/dashboards/dash_demo');
+  await expect(page.getByRole('button', { name: 'Export to Excel' })).toBeEnabled();
+  for (const widgetId of [undefined, 'w_campaigns']) {
+    const download = page.waitForEvent('download');
+    await page.evaluate(
+      (id) =>
+        (window as unknown as Window & { exportTool: Tool }).exportTool.execute({
+          format: 'xlsx',
+          widgetId: id,
+        }),
+      widgetId,
+    );
+    const files = unzipSync(await readFile(await (await download).path()));
+    expect(strFromU8(files['xl/workbook.xml']!).match(/<sheet /g)).toHaveLength(widgetId ? 1 : 2);
+    expect(strFromU8(files['xl/sharedStrings.xml']!)).toContain('Spring sale');
+  }
 });

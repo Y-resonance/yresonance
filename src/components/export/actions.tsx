@@ -32,7 +32,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuSubContent,
 } from '../ui/dropdown-menu';
-import { collectPages, delimited, excel, sheet, type WidgetQueryResult } from './data';
+import { collectPages, delimited, sheet, type WidgetQueryResult } from './data';
 
 const input = z.object({
   widgetId: z.string().optional(),
@@ -115,7 +115,7 @@ export function DashboardSession({
         : dashboardWidgets(dashboard).find((w) => w.id === widgetId && exportable(w));
     if (
       (widgetId !== undefined && !widget) ||
-      (!widget && format !== 'pdf') ||
+      (!widget && format !== 'pdf' && format !== 'xlsx') ||
       (widget && !hasData(widget) && format !== 'png' && format !== 'pdf')
     )
       throw new Error('Unavailable export.');
@@ -193,7 +193,7 @@ export function DashboardSession({
         {
           name: 'exportDashboard',
           description:
-            'Download all published pages as pdf, or supply widgetId to download pdf, xlsx, csv (decimal point, comma-separated) or csvDecimalComma (decimal comma, semicolon-separated), or copy png or tsv (browser decimal separator) to the clipboard. Text and images support pdf and png only. Uses current view and browser permissions. Returns the action status.',
+            'Download all published pages as pdf or xlsx, or supply widgetId to download pdf, xlsx, csv (decimal point, comma-separated) or csvDecimalComma (decimal comma, semicolon-separated), or copy png or tsv (browser decimal separator) to the clipboard. Individual text and image widgets support pdf and png only. Uses current view and browser permissions. Returns the action status.',
           annotations: { readOnlyHint: false },
           inputSchema: z.toJSONSchema(input),
           execute: async (args) => ({ message: await latest.current(input.parse(args), 'webmcp') }),
@@ -223,14 +223,19 @@ export function DashboardSession({
 export function ExportButton() {
   const context = useContext(Context);
   return (
-    <Button
-      variant="outline"
-      disabled={!context || context.busy}
-      onClick={() => void context?.run({ format: 'pdf' }).catch(() => {})}
-    >
-      <Download />
-      Export PDF
-    </Button>
+    <div className="flex flex-wrap gap-2">
+      {(['pdf', 'xlsx'] as const).map((format) => (
+        <Button
+          key={format}
+          variant="outline"
+          disabled={!context || context.busy}
+          onClick={() => void context?.run({ format }).catch(() => {})}
+        >
+          <Download />
+          {format === 'pdf' ? 'Export PDF' : 'Export to Excel'}
+        </Button>
+      ))}
+    </div>
   );
 }
 
@@ -350,13 +355,16 @@ async function renderFile(report: Report, format: Action['format'], widget?: Das
     const { visual } = await import('./visual');
     return visual(report, format, widget);
   }
+  if (format === 'xlsx') {
+    const { workbook } = await import('./workbook');
+    return workbook(report, widget);
+  }
   if (!widget) throw new Error('Choose a widget.');
   const result =
     format === 'tsv'
       ? await readWidget(report, widget)
       : await collectPages(widget.definition, (page) => readWidget(report, widget, page));
   const table = sheet(widget.definition, result);
-  if (format === 'xlsx') return excel(table);
   if (format === 'tsv') return new Blob([delimited(table, '\t')], { type: 'text/plain' });
   return new Blob(['\uFEFF', delimited(table, format === 'csvDecimalComma' ? ';' : ',')], {
     type: 'text/csv;charset=utf-8',

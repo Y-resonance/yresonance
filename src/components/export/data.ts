@@ -152,14 +152,13 @@ export function excelCell(value: string | number | null, column: QueryResultColu
   };
 }
 
-export async function excel({ columns, data }: Sheet) {
+export function excelSheet({ columns, data }: Sheet) {
   if (columns.some((c) => c.label.length > 32767)) throw new Error(sizeError);
-  const { default: write } = await import('write-excel-file/browser');
-  return write(
-    [
+  return {
+    data: [
       columns.map((c) => ({ fontWeight: 'bold' as const, value: c.label })),
       ...data.map((row) => row.map((v, i) => excelCell(v, columns[i]!))),
     ],
-    { columns: columns.map(() => ({ width: 22 })) },
-  ).toBlob();
+    columns: columns.map(() => ({ width: 22 })),
+  };
 }
