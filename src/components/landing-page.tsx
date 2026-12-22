@@ -156,10 +156,10 @@ export function LandingPage() {
   const [showDemo, setShowDemo] = useState(true);
   return (
     <main className="overflow-x-clip">
-      <section className={cn(section, 'pb-16 text-center')}>
-        <div className="relative isolate pt-20 lg:pt-16">
+      <section className={cn(section, 'relative isolate pb-16 text-center')}>
+        <div className="relative pt-20 lg:pt-16">
           <ChartMarks />
-          <h1 className="mx-auto text-[clamp(min(8.9vw,2.4rem),6.5vw,5.75rem)] leading-[.99] font-semibold tracking-[-.065em]">
+          <h1 className="mx-auto w-fit text-[clamp(min(8.9vw,2.4rem),6.5vw,5.75rem)] leading-[.99] font-semibold tracking-[-.065em]">
             Client dashboards.
             <br />
             Built with your agent.
@@ -168,7 +168,7 @@ export function LandingPage() {
             Turn a CSV, Parquet file or ClickHouse table into a report. Fine-tune the charts and
             share a link.
           </p>
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+          <div className="relative z-20 mx-auto mt-8 flex w-fit flex-wrap items-center justify-center gap-3">
             <GetAccessButton className="group h-11 px-5 text-sm">
               <ArrowRightIcon
                 data-icon="inline-end"
@@ -189,7 +189,7 @@ export function LandingPage() {
           )}
         </div>
         <div
-          className="mt-10 flex justify-center gap-1"
+          className="relative z-20 mx-auto mt-10 flex w-fit justify-center gap-1"
           role="group"
           aria-label="Dashboard preview"
         >
@@ -210,18 +210,20 @@ export function LandingPage() {
             Explore report
           </Button>
         </div>
-        {showDemo ? (
-          <div className="mt-4 perspective-[2000px]">
-            <BrowserFrame
-              className="hero-tilt shadow-2xl shadow-primary/15"
-              url="yresonance.com/dashboards/q1-delivery"
-            >
-              <BuildDemo />
-            </BrowserFrame>
-          </div>
-        ) : (
-          <ReportPreview />
-        )}
+        <div data-chart-stage className="mt-4">
+          {showDemo ? (
+            <div className="perspective-[2000px]">
+              <BrowserFrame
+                className="hero-tilt shadow-2xl shadow-primary/15"
+                url="yresonance.com/dashboards/q1-delivery"
+              >
+                <BuildDemo />
+              </BrowserFrame>
+            </div>
+          ) : (
+            <ReportPreview />
+          )}
+        </div>
       </section>
 
       <section id="agent-tools" className="py-20 sm:py-28">
@@ -270,7 +272,7 @@ export function LandingPage() {
             Widgets compile to SQL over CSV, Parquet or ClickHouse data. Inspect the formulas and
             choose how long query results stay cached.
           </p>
-          <ul className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-muted-foreground">
+          <ul className="relative z-20 mx-auto mt-8 flex w-fit flex-wrap items-center gap-x-6 gap-y-3 text-sm text-muted-foreground">
             <li>Runs on</li>
             {backends.map((backend) => (
               <li key={backend.name} className="flex items-center gap-2 text-foreground">

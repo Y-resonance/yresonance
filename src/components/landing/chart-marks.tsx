@@ -1,13 +1,39 @@
+import { useEffect, useRef } from 'react';
+import { usePrefersReducedMotion } from './motion';
+
 /** Oversized versions of the report's chart symbols. */
 export function ChartMarks() {
+  const layer = useRef<HTMLDivElement>(null);
+  const reduced = usePrefersReducedMotion();
+  useEffect(() => {
+    const node = layer.current;
+    if (!node || reduced) return;
+    let cancelled = false;
+    let stop: (() => void) | undefined;
+    async function load() {
+      if (cancelled || !node || window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+        return;
+      const { startChartPhysics } = await import('./chart-physics');
+      if (!cancelled) stop = startChartPhysics(node);
+    }
+    const start = () =>
+      void load().catch((error) => console.warn('Chart animation unavailable', error));
+    if ('requestIdleCallback' in window) window.requestIdleCallback(start, { timeout: 1200 });
+    else setTimeout(start, 250);
+    return () => {
+      cancelled = true;
+      stop?.();
+    };
+  }, [reduced]);
   return (
     <div
+      ref={layer}
       aria-hidden
-      className="pointer-events-none absolute inset-x-0 top-0 -z-10 mx-auto h-full max-w-[86rem]"
+      className="pointer-events-none absolute inset-x-0 top-0 z-10 mx-auto h-full max-w-[86rem]"
     >
       <svg
         viewBox="0 0 120 108"
-        className="absolute top-[15%] left-[1%] w-[10%] -rotate-12 drop-shadow-lg max-lg:top-4 max-lg:w-12 max-lg:mx-[12%]"
+        className="absolute top-[15%] left-[1%] w-[10%] -rotate-12 drop-shadow-lg max-lg:top-4 max-lg:w-12 max-lg:mx-[3%]"
       >
         <defs>
           <linearGradient id="bars" x2=".3" y2="1">
@@ -24,8 +50,9 @@ export function ChartMarks() {
         ))}
       </svg>
       <svg
+        data-round
         viewBox="0 0 112 112"
-        className="absolute top-[15%] right-[1%] w-[10%] rotate-12 drop-shadow-lg max-lg:top-4 max-lg:w-12 max-lg:mx-[12%]"
+        className="absolute top-[15%] right-[1%] w-[10%] rotate-12 drop-shadow-lg max-lg:top-4 max-lg:w-12 max-lg:mx-[3%]"
       >
         <defs>
           <linearGradient id="ring" x2=".4" y2="1">
@@ -44,7 +71,7 @@ export function ChartMarks() {
       </svg>
       <svg
         viewBox="0 0 134 84"
-        className="absolute bottom-[3%] left-[14%] hidden w-[9%] rotate-6 drop-shadow-lg lg:block"
+        className="absolute bottom-[3%] left-[14%] w-[9%] rotate-6 drop-shadow-lg max-lg:top-6 max-lg:left-[29%] max-lg:w-12"
       >
         {[6, 0].map((y) => (
           <path
@@ -61,7 +88,7 @@ export function ChartMarks() {
       </svg>
       <svg
         viewBox="0 0 100 80"
-        className="absolute right-[17%] bottom-0 hidden w-[7%] -rotate-12 drop-shadow-lg lg:block"
+        className="absolute right-[17%] bottom-0 w-[7%] -rotate-12 drop-shadow-lg max-lg:top-5 max-lg:right-[30%] max-lg:w-11"
       >
         {[6, 0].map((y) => (
           <path
