@@ -168,6 +168,15 @@ export const apiRequestSchema = z.discriminatedUnion('action', [
     drillPath: drillPathSchema.optional(),
   }),
   z.object({
+    action: z.literal('exportExcel'),
+    ...dashboardRef,
+    updatedAt: z.string().min(1),
+    widgetId: z.string().min(1).optional(),
+    controlState: controlStateSchema,
+    sorts: z.record(z.string(), sortSchema).optional(),
+    drillPaths: z.record(z.string(), drillPathSchema).optional(),
+  }),
+  z.object({
     action: z.literal('queryWidget'),
     ...dashboardRef,
     widgetId: z.string().min(1),

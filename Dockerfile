@@ -14,12 +14,18 @@ RUN apt-get update -qq \
     && strip --strip-unneeded node_modules/@duckdb/node-bindings-linux-*/*.so node_modules/@duckdb/node-bindings-linux-*/*.node
 
 COPY container/query-engine.ts container/query-executor.ts container/query-server.ts ./
+COPY src/excel /app/src/excel
+COPY src/server/errors.ts /app/src/server/errors.ts
+COPY src/domain/export-data.ts src/domain/hash.ts src/domain/query-result.ts src/domain/widget-results.ts /app/src/domain/
 COPY src/http/body.ts /app/src/http/body.ts
 # Precompile JS; keep the native binding external. Do not strip the signed httpfs extension.
-RUN bun build query-server.ts --target=bun --external @duckdb/node-bindings --minify --bytecode --format=cjs --outdir bundle \
+RUN ln -s /app/container/node_modules /app/node_modules \
+    && bun build ../src/excel/worker.ts --target=bun --minify --outdir bundle \
+    && bun build query-server.ts --target=bun --external @duckdb/node-bindings --minify --bytecode --format=cjs --outdir bundle \
     && mkdir licenses \
     && cp node_modules/zod/LICENSE licenses/zod.txt \
     && cp node_modules/@duckdb/node-api/LICENSE licenses/duckdb-node-api.txt \
+    && cp node_modules/fflate/LICENSE licenses/fflate.txt \
     && rm -rf node_modules/zod node_modules/@duckdb/node-api
 
 FROM oven/bun:1.4.5-distroless

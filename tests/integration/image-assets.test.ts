@@ -1,3 +1,4 @@
+import { strFromU8, unzipSync } from 'fflate';
 import { env } from 'cloudflare:workers';
 import { describe, expect, test } from 'vitest';
 import { Route as uploadRoute } from '#/routes/api.dashboards.$dashboardId.assets';
@@ -7,6 +8,7 @@ import type { DashboardDocument } from '#/domain/schema';
 import { setDirectory, signOut } from './doubles/auth';
 import {
   addWidget,
+  postApiRequest,
   callService,
   createDashboard,
   expectApiError,
@@ -303,4 +305,48 @@ describe('dashboard image serving', () => {
     const unrelated = await createDashboard();
     expect((await fetchAsset(unrelated.id, asset.id)).status).toBe(404);
   });
+});
+
+test('shared Excel downloads embed the authorized image and readable Markdown', async () => {
+  const {
+    dashboard: { id: dashboardId },
+  } = await dashboardWithImage();
+  await addWidget(dashboardId, {
+    type: 'text',
+    content: {
+      schemaVersion: 'markdown-v1',
+      document: '**Sales** rose.\n\n- Final notes\n\n3. Review\n4. Publish',
+    },
+  });
+  const { token } = (await callService({
+    action: 'shareDashboard',
+    dashboardId,
+    operation: { kind: 'createLink' },
+  })) as { token: string };
+  signOut();
+  const { dashboard } = (await callService({
+    action: 'getSharedDashboard',
+    shareToken: token,
+  })) as { dashboard: DashboardDocument };
+  const request = {
+    action: 'exportExcel',
+    dashboardId,
+    shareToken: token,
+    updatedAt: dashboard.updatedAt,
+    controlState: {},
+  };
+  expect((await postApiRequest({ ...request, shareToken: 'invalid' })).status).toBe(403);
+  const response = await postApiRequest(request);
+  expect(response.status).toBe(200);
+  expect(response.headers.get('cache-control')).toContain('no-store');
+  const files = unzipSync(new Uint8Array(await response.arrayBuffer()));
+  const notes = strFromU8(files['xl/worksheets/sheet2.xml']!);
+  expect(notes).toContain('Sales rose.');
+  expect(notes).toContain('• Final notes');
+  expect(notes).toContain('3. Review');
+  expect(notes).toContain('4. Publish');
+  expect(strFromU8(files['xl/drawings/_rels/drawing1.xml.rels']!)).toContain(
+    '../media/sheet1-image1.png',
+  );
+  expect(files['xl/media/sheet1-image1.png']).toEqual(png);
 });

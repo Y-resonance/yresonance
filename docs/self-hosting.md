@@ -74,6 +74,7 @@ adapters; values such as URLs and secrets come from environment variables at run
 | `auth` | Request identity, user directory, request middleware, sign-in UI | `clerk`, `oidc` |
 | `datasources` | Datasource providers offered to editors | `datasources` |
 | `queryEngine` | Reach the DuckDB query server | `duckdb` (Cloudflare Containers) |
+| `excelExporter` | Optional Excel generation override | Defaults to local worker threads on Bun and Node |
 | `background` | Work that outlives the response | `workers-background` |
 | `productAnalytics` | Optional usage data points | `analytics-engine` |
 
@@ -115,6 +116,18 @@ from `defineAuthUi` in `@yresonance-dev/core/ui`, named in the Vite config:
 middleware, so your project also needs `@tanstack/react-start` as a dependency. See
 [authentication](authentication.md) for both contracts and for the OIDC settings.
 
+## Excel exports
+
+Keep `@yresonance-dev/core` installed at runtime. It ships the compiled Excel worker. The default
+exporter starts a fresh worker per workbook, with at most two active per server process. A third
+concurrent request receives HTTP 503 and can be retried. Workers share the process memory budget.
+For a custom deployment, supply `excelExporter` to consume authorized sheets in order and return
+a completed XLSX Blob. Honor the supplied abort signal.
+
+Allow five minutes for Excel downloads in reverse proxies and server timeouts. The browser sends
+`X-YRESONANCE-EXPORT: xlsx` on these requests so the Bun example can exempt them from its shorter
+idle timeout. Access and dashboard revision are checked again before the response starts.
+
 ## Build and run
 
 ```sh
@@ -138,8 +151,15 @@ Bun.serve({
   port: Number(process.env.PORT ?? 3000),
   // Bun closes connections after 10 idle seconds by default; queries may take longer.
   idleTimeout: 60,
-  async fetch(request) {
+  async fetch(request, server) {
     const url = new URL(request.url);
+    // The API allows 60 seconds for the request body and five minutes for Excel generation.
+    if (
+      request.method === 'POST' &&
+      url.pathname === '/api/yresonance' &&
+      request.headers.get('X-YRESONANCE-EXPORT') === 'xlsx'
+    )
+      server.timeout(request, 0);
     // Docs are prerendered as flat HTML files with extensionless public URLs.
     const path = url.pathname;
     if (request.method === 'GET' && (path === '/docs' || path.startsWith('/docs/'))) {

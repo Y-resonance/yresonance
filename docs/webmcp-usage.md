@@ -40,7 +40,9 @@ dashboard editor, so an agent can set the theme from either page:
   metrics pages.
 
 The dashboard editor, viewer and shared link also expose the browser action `exportDashboard`.
-Use `format: "pdf"` for all published pages or pass a `widgetId` for one widget.
+Use `format: "pdf"` or `format: "xlsx"` for all published pages. The workbook includes one sheet
+per data, text or populated image widget in page order. Pass a `widgetId` for a single widget
+(PDF for any exportable widget, Excel for data widgets).
 Widgets support `png` for the clipboard. Data widgets also support `tsv` for the current page
 on the clipboard using the browser’s decimal separator. Downloads include all matching pages
 within the configured limit. Use `xlsx` for Excel, `csv` for decimal points and comma-separated

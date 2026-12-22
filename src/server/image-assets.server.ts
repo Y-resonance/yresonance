@@ -198,6 +198,22 @@ function trackUpload(event: {
   });
 }
 
+export async function referencedAsset(document: DashboardDocument, assetId: string) {
+  const notFound = new ApiError(404, 'asset_not_found', 'Image not found.');
+  if (!referencedAssetIds(document).has(assetId)) throw notFound;
+  const [asset] = await database()
+    .select({ ...assetColumns, prefix: workspaces.r2Prefix })
+    .from(dashboardAssets)
+    .innerJoin(workspaces, eq(workspaces.id, dashboardAssets.workspaceId))
+    .where(
+      and(eq(dashboardAssets.id, assetId), eq(dashboardAssets.workspaceId, document.workspaceId)),
+    )
+    .limit(1);
+  if (!asset) throw notFound;
+
+  return asset;
+}
+
 /**
  * Serves an image to anyone who can view the dashboard that shows it. Allowed widths get a
  * resized AVIF/WebP variant that is created once and stored next to the original; everything
@@ -210,21 +226,8 @@ export async function serveImageAsset(request: Request, dashboardId: string, ass
     'viewer',
     url.searchParams.get('share') ?? undefined,
   );
+  const asset = await referencedAsset(access.document, assetId);
   const notFound = new ApiError(404, 'asset_not_found', 'Image not found.');
-  if (!referencedAssetIds(access.document).has(assetId)) throw notFound;
-  const [asset] = await database()
-    .select({ ...assetColumns, prefix: workspaces.r2Prefix })
-    .from(dashboardAssets)
-    .innerJoin(workspaces, eq(workspaces.id, dashboardAssets.workspaceId))
-    .where(
-      and(
-        eq(dashboardAssets.id, assetId),
-        eq(dashboardAssets.workspaceId, access.document.workspaceId),
-      ),
-    )
-    .limit(1);
-  if (!asset) throw notFound;
-
   const requestedWidth = Number(url.searchParams.get('w') ?? 0);
   const log = (served: {
     variant: 'stored' | 'created' | 'original';

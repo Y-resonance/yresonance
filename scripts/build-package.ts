@@ -35,3 +35,10 @@ const plugin = await Bun.build({
   packages: 'external',
 });
 if (!plugin.success) throw new AggregateError(plugin.logs, 'Could not compile the Vite plugin.');
+
+const worker = await Bun.build({
+  entrypoints: [`${root}src/excel/worker.ts`],
+  outdir: `${root}dist/platform`,
+  target: 'node',
+});
+if (!worker.success) throw new AggregateError(worker.logs, 'Could not compile the Excel worker.');

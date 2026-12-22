@@ -54,8 +54,7 @@ const FEATURE_SAMPLE_LENGTH = 4_000;
 
 /**
  * Formatting a text widget uses, for adoption telemetry. Pattern based rather than a full parse,
- * which is precise enough to tell plain text from formatted text without shipping a parser to the
- * Worker.
+ * which is precise enough to distinguish formatted text without parsing each edit.
  */
 export function markdownFeatures(markdown: string) {
   // The patterns backtrack quadratically on hostile input (e.g. thousands of unclosed `[`), and

@@ -1,3 +1,4 @@
+import type { WidgetQueryResult } from '#/domain/export-data';
 import { platform } from '#/platform/index.server';
 import { dashboardControlWidgets, dashboardWidgets } from '#/domain/schema';
 import { type ApiRequest } from '#/api/contracts';
@@ -63,14 +64,30 @@ export async function queryWidget(
   sort?: WidgetSort,
 ) {
   const access = await authorizeDashboard(dashboardId, 'viewer', shareToken);
-  const widget = widgetById(access.document, widgetId);
+  return queryDashboardWidget(access.document, widgetId, state, page, refresh, drillPath, sort);
+}
+
+// Excel reads every page against the same authorized dashboard revision.
+export async function queryDashboardWidget(
+  dashboard: DashboardDocument,
+  widgetId: string,
+  state: ControlState | undefined,
+  page: number,
+  refresh: boolean,
+  drillPath: DrillPath = [],
+  sort?: WidgetSort,
+  asOf?: Date,
+) {
+  const dashboardId = dashboard.id;
+  const widget = widgetById(dashboard, widgetId);
   const definition = viewerSortedDefinition(widget.definition, sort);
   const { controlState, query } = await prepareWidgetQuery(
-    access.document,
+    dashboard,
     definition,
     state,
     widget.layout.width,
     drillPath,
+    asOf,
   );
   if (drillPath.length) {
     // Counted per query, so a control change while drilled counts again. Good enough to see which
@@ -86,7 +103,7 @@ export async function queryWidget(
       index: dashboardId,
     });
   }
-  if (!query) return { rows: [], controlState };
+  if (!query) return { rows: [], columns: [], controlState };
   const {
     dataSource,
     connector,
@@ -118,17 +135,14 @@ export async function queryWidget(
       drillPath,
       dataSourceConnector: connector.type,
       dataSourceVersion: dataSource.version,
-      timezone: access.document.timezone,
+      timezone: dashboard.timezone,
       dateBucketTarget: bucketTarget,
     }),
     page: pageSize === undefined ? 0 : page,
   });
   const cached =
     ttlSeconds > 0 && !refresh
-      ? await platform.cache.get<{ cachedAt: number; result: Record<string, unknown> }>(
-          cacheKey,
-          'json',
-        )
+      ? await platform.cache.get<{ cachedAt: number; result: WidgetQueryResult }>(cacheKey, 'json')
       : null;
   if (cached && Date.now() - cached.cachedAt < ttlSeconds * 1000) {
     console.info('yresonance.query_cache', { dashboardId, widgetId, outcome: 'hit' });
@@ -509,6 +523,7 @@ async function prepareWidgetQuery(
   state: ControlState | undefined,
   width: number,
   drillPath: DrillPath = [],
+  asOf = new Date(),
 ) {
   const defaults = defaultControlState(dashboard);
   const controlState = validateControlState(dashboard, mergeControlState(defaults, state));
@@ -537,10 +552,10 @@ async function prepareWidgetQuery(
     ...drilled.filters,
   ];
   const dateRange = controlState.dateRange ?? dashboard.defaultDateRange;
-  const resolvedDateRange = resolveDateRange(dateRange, dashboard.timezone);
+  const resolvedDateRange = resolveDateRange(dateRange, dashboard.timezone, asOf);
   // Ranges are cut off at yesterday, so "This month" on the 1st has no complete day yet. Such a
   // range returns no rows without asking the datasource. Any other reversed range is a bad request.
-  const latest = latestQueryableDate(dashboard.timezone);
+  const latest = latestQueryableDate(dashboard.timezone, asOf);
   const noCompleteDays = resolvedDateRange.start > latest && resolvedDateRange.end === latest;
   if (!noCompleteDays && resolvedDateRange.start > resolvedDateRange.end)
     throw new ApiError(400, 'invalid_date_range', invalidRangeMessage);
