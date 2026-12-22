@@ -8,6 +8,7 @@ import { readFile } from 'node:fs/promises';
 test('shared exports keep the visible table page and read every authorized file page', async ({
   page,
   context,
+  isMobile,
 }) => {
   test.slow();
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -59,9 +60,12 @@ test('shared exports keep the visible table page and read every authorized file 
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(page.getByText('Row 51', { exact: true })).toBeVisible();
   const open = () => page.getByRole('button', { name: 'Campaigns actions' }).click();
-  const item = (name: string) => page.getByRole('menuitem', { name, exact: true });
+  const select = (name: string) => {
+    const item = page.getByRole('menuitem', { name, exact: true });
+    return isMobile ? item.tap() : item.click();
+  };
   await open();
-  await item('Copy data').click();
+  await select('Copy data');
   await expect(page.getByText('Copied to clipboard.')).toBeVisible();
   const rows = (await page.evaluate(() => navigator.clipboard.readText())).split(/\r?\n/);
   expect(rows).toHaveLength(51);
@@ -70,9 +74,9 @@ test('shared exports keep the visible table page and read every authorized file 
   expect(rows.at(-1)).toBe('Row 100\t100.25');
   for (const format of ['CSV (123,456.789)', 'CSV (123.456,789)', 'Excel']) {
     await open();
-    await item('Export').click();
+    await select('Export');
     const download = page.waitForEvent('download');
-    await item(format).click();
+    await select(format);
     const file = await download;
     expect(requests.slice(-3)).toEqual([0, 1, 2]);
     if (format !== 'Excel') {
@@ -113,8 +117,8 @@ test('shared exports keep the visible table page and read every authorized file 
 
   changeDuringExport = true;
   await open();
-  await item('Export').click();
-  await item('CSV (123,456.789)').click();
+  await select('Export');
+  await select('CSV (123,456.789)');
   await expect(page.getByText('Dashboard changed. Reload and try again.')).toBeVisible();
 });
 
@@ -179,7 +183,10 @@ test('Excel embeds unvisited notes and images for offline use', async ({ page })
         layout: { ...layout, y: 6 },
         definition: {
           type: 'text',
-          content: { schemaVersion: 'markdown-v1', document: 'Final notes' },
+          content: {
+            schemaVersion: 'markdown-v1',
+            document: '- Final notes\n\n3. Review\n4. Publish',
+          },
         },
       },
     ],
@@ -198,7 +205,11 @@ test('Excel embeds unvisited notes and images for offline use', async ({ page })
   await page.getByRole('button', { name: 'Export to Excel' }).click();
   const files = unzipSync(await readFile(await (await download).path()));
   expect(strFromU8(files['xl/workbook.xml']!)).toContain('Notes Context - Text (2)');
-  expect(strFromU8(files['xl/sharedStrings.xml']!)).toContain('Sales rose.');
+  const notes = strFromU8(files['xl/sharedStrings.xml']!);
+  expect(notes).toContain('Sales rose.');
+  expect(notes).toContain('• Final notes');
+  expect(notes).toContain('3. Review');
+  expect(notes).toContain('4. Publish');
   expect(strFromU8(files['xl/drawings/_rels/drawing4.xml.rels']!)).toContain(
     '../media/sheet4-image1.png',
   );

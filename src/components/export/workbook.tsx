@@ -42,6 +42,14 @@ function textSheet(markdown: string) {
   const root = createRoot(host);
   try {
     flushSync(() => root.render(<RichText markdown={markdown} />));
+    // innerText omits the markers painted by the browser.
+    for (const list of host.querySelectorAll('ul, ol')) {
+      const start = list instanceof HTMLOListElement ? list.start : undefined;
+      Array.from(list.children).forEach((item, index) => {
+        const target = item.querySelector(':scope > p:first-child') ?? item;
+        target.prepend(start === undefined ? '• ' : start + index + '. ');
+      });
+    }
     const lines = host.innerText
       .split('\n')
       .flatMap((line) => line.match(/.{1,100}(?:\s|$)|.{1,100}/gu) ?? ['']);
