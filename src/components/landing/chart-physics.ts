@@ -2,11 +2,29 @@ import { browserAnalytics } from '#/analytics/browser';
 import Matter from 'matter-js';
 
 const { Engine, Bodies, Body, Composite, Events, Sleeping, Vector } = Matter;
+const heroObstacle = 2;
 const timestep = 1000 / 60;
+
+// Scroll reveals translate the headings while they enter. Use their resting
+// positions so a chart never settles across the first line of text.
+function pageTop(element: HTMLElement) {
+  let top = 0;
+  for (
+    let node: HTMLElement | null = element;
+    node;
+    node = node.offsetParent as HTMLElement | null
+  ) {
+    top += node.offsetTop;
+  }
+  return top;
+}
 
 export function startChartPhysics(layer: HTMLDivElement) {
   const hero = layer.closest('section')!;
   const stage = hero.querySelector<HTMLElement>('[data-chart-stage]')!;
+  const main = hero.closest('main')!;
+  const report = main.querySelector<HTMLElement>('[data-chart-floor]')!;
+  const headings = main.querySelectorAll<HTMLElement>('#agent-tools h2, #reports h2');
   const engine = Engine.create({ enableSleeping: true, gravity: { x: 0, y: 0, scale: 0.001 } });
   const events = new AbortController();
   const { signal } = events;
@@ -14,6 +32,9 @@ export function startChartPhysics(layer: HTMLDivElement) {
     previous = 0,
     elapsed = 0;
   let falling = false;
+  let released = false;
+  let gutter = 0;
+  let deckTop = 0;
   let deadline = 0;
   let drag: { body: Matter.Body; target: Matter.Vector; offset: Matter.Vector } | undefined;
   let impact: Animation | undefined;
@@ -66,29 +87,38 @@ export function startChartPhysics(layer: HTMLDivElement) {
     Composite.clear(engine.world, false);
     Engine.clear(engine);
     const width = document.documentElement.clientWidth;
-    const floor = stage.getBoundingClientRect().top + scrollY;
+    const floor = pageTop(report);
     const wall = (x: number, y: number, w: number, h: number) =>
       Bodies.rectangle(x, y, w, h, { isStatic: true });
-    const deck = wall(width / 2, floor + 50, width, 100);
+    const deckRect = stage.firstElementChild!.getBoundingClientRect();
+    gutter = deckRect.left;
+    deckTop = deckRect.top + scrollY;
+    const deck = wall(width / 2, deckTop + 40, deckRect.width, 80);
     deck.label = 'dashboard';
+    deck.collisionFilter.category = heroObstacle;
     Composite.add(engine.world, [
       deck,
       wall(-50, floor / 2, 100, floor + 200),
       wall(width + 50, floor / 2, 100, floor + 200),
       wall(width / 2, -50, width, 100),
+      wall(width / 2, floor + 50, width, 100),
     ]);
     for (const node of hero.querySelectorAll('h1,button:not([data-chart-stage] *)')) {
       const rect = node.getBoundingClientRect();
       if (!rect.width) continue;
-      Composite.add(
-        engine.world,
-        wall(
-          rect.left + rect.width / 2,
-          rect.top + scrollY + rect.height / 2,
-          rect.width,
-          rect.height,
-        ),
+      const block = wall(
+        rect.left + rect.width / 2,
+        rect.top + scrollY + rect.height / 2,
+        rect.width,
+        rect.height,
       );
+      block.collisionFilter.category = heroObstacle;
+      Composite.add(engine.world, block);
+    }
+    for (const heading of headings) {
+      const rect = heading.getBoundingClientRect();
+      const right = Math.max(rect.right, heading.nextElementSibling!.getBoundingClientRect().right);
+      Composite.add(engine.world, wall(right / 2, pageTop(heading) + 32, right, 80));
     }
     marks = elements.map((el) => {
       el.style.translate = el.style.transform = '';
@@ -112,6 +142,7 @@ export function startChartPhysics(layer: HTMLDivElement) {
     });
     engine.gravity.y = 0;
     falling = false;
+    released = false;
     updateScroll();
   }
   Events.on(engine, 'collisionStart', ({ pairs }) => {
@@ -135,24 +166,46 @@ export function startChartPhysics(layer: HTMLDivElement) {
     // A small scroll releases the marks. At the top, disable contacts so
     // they can pass through the headline on the way back to their anchors.
     const next = scrollY >= 24;
-    if (next === falling) return;
-    falling = next;
-    engine.gravity.y = falling ? 1.55 : 0;
-    for (const { body, home } of marks) {
-      Sleeping.set(body, false);
-      body.collisionFilter.mask = falling ? 0xffffffff : 0;
-      if (falling) {
-        const direction = home.x < innerWidth / 2 ? 1 : -1;
-        Body.setVelocity(body, { x: direction * (2 + Math.random() * 4), y: -2 });
-        Body.setAngularVelocity(body, direction * (0.045 + Math.random() * 0.09));
+    if (next !== falling) {
+      falling = next;
+      released = false;
+      engine.gravity.y = falling ? 1.55 : 0;
+      for (const { body, home } of marks) {
+        Sleeping.set(body, false);
+        body.collisionFilter.mask = falling ? 0xffffffff : 0;
+        if (falling) {
+          const direction = home.x < innerWidth / 2 ? 1 : -1;
+          Body.setVelocity(body, { x: direction * (2 + Math.random() * 4), y: -2 });
+          Body.setAngularVelocity(body, direction * (0.045 + Math.random() * 0.09));
+        }
       }
+      wake();
+    }
+    // A second nudge sends two marks over the edges. When the dashboard
+    // fills the screen they fall in front of it instead of getting wedged.
+    if (!falling || released || scrollY < 180) return;
+    released = true;
+    for (const { body, element, home } of marks) {
+      if (!element.hasAttribute('data-travels') || body === drag?.body) continue;
+      const direction = home.x < innerWidth / 2 ? -1 : 1;
+      const fits = gutter > element.clientWidth + 4;
+      if (!fits) body.collisionFilter.mask = 0xffffffff ^ heroObstacle;
+      Sleeping.set(body, false);
+      Body.setVelocity(body, { x: direction * (fits ? 12 : 4), y: -5 });
+      Body.setAngularVelocity(body, direction * 0.18);
     }
     wake();
   }
   function tick() {
     for (const { body, home, angle: rest } of marks) {
       const held = drag?.body === body;
-      if (falling && !held) continue;
+      if (falling && !held) {
+        // Keep the donut rolling over the lip even if it bounced off the side wall.
+        if (released && body.circleRadius && body.position.y < deckTop && body.velocity.x < 6) {
+          Body.applyForce(body, body.position, { x: body.mass * 0.001, y: 0 });
+        }
+        continue;
+      }
       Sleeping.set(body, false);
       const target = held && drag ? Vector.add(drag.target, drag.offset) : home;
       const delta = Vector.sub(target, body.position);
@@ -210,6 +263,7 @@ export function startChartPhysics(layer: HTMLDivElement) {
   }
   const observer = new ResizeObserver(layout);
   observer.observe(layer);
+  observer.observe(stage);
   window.addEventListener('scroll', updateScroll, { passive: true, signal });
   return () => {
     events.abort();

@@ -156,7 +156,7 @@ export function LandingPage() {
   const [showDemo, setShowDemo] = useState(true);
   return (
     <main className="overflow-x-clip">
-      <section className={cn(section, 'relative isolate pb-16 text-center')}>
+      <section className={cn(section, 'relative z-10 pb-16 text-center')}>
         <div className="relative pt-20 lg:pt-16">
           <ChartMarks />
           <h1 className="mx-auto w-fit text-[clamp(min(8.9vw,2.4rem),6.5vw,5.75rem)] leading-[.99] font-semibold tracking-[-.065em]">
@@ -210,7 +210,7 @@ export function LandingPage() {
             Explore report
           </Button>
         </div>
-        <div data-chart-stage className="mt-4">
+        <div data-chart-stage className="mx-auto mt-4 xl:max-w-[80vw]">
           {showDemo ? (
             <div className="perspective-[2000px]">
               <BrowserFrame
@@ -228,7 +228,7 @@ export function LandingPage() {
 
       <section id="agent-tools" className="py-20 sm:py-28">
         <div className={cn(section, 'reveal-on-scroll')}>
-          <h2 className={sectionTitle}>Every click is also a tool</h2>
+          <h2 className={cn(sectionTitle, 'w-fit')}>Every click is also a tool</h2>
           <p className={sectionBody}>
             The editor and your agent share one set of actions. Whatever ChatGPT or Chrome drafts,
             you can inspect and change by hand.
@@ -238,13 +238,16 @@ export function LandingPage() {
 
       <section id="reports" className={cn(section, 'py-20 sm:py-28')}>
         <div className="reveal-on-scroll">
-          <h2 className={sectionTitle}>Every breakdown the report needs</h2>
+          <h2 className={cn(sectionTitle, 'w-fit')}>Every breakdown the report needs</h2>
           <p className={sectionBody}>
             Trends, grouped bars, share of spend and a pivot table with totals. One date range and
             one filter set drive all of them.
           </p>
         </div>
-        <div className="zoom-on-scroll mt-12 overflow-hidden rounded-xl border shadow-xl">
+        <div
+          data-chart-floor
+          className="zoom-on-scroll mt-20 origin-top overflow-hidden rounded-xl border shadow-xl lg:mt-36"
+        >
           <Screenshot
             name="dashboard"
             alt="A yresonance dashboard with a date range and two filter controls, impressions, clicks, media spend and click-through rate against the previous period, a chart pairing impressions with click-through rate, a gauge for media spend against plan and a written note."

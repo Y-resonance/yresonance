@@ -50,6 +50,7 @@ export function ChartMarks() {
         ))}
       </svg>
       <svg
+        data-travels
         data-round
         viewBox="0 0 112 112"
         className="absolute top-[15%] right-[1%] w-[10%] rotate-12 drop-shadow-lg max-lg:top-4 max-lg:w-12 max-lg:mx-[3%]"
@@ -70,6 +71,7 @@ export function ChartMarks() {
         </g>
       </svg>
       <svg
+        data-travels
         viewBox="0 0 134 84"
         className="absolute bottom-[3%] left-[14%] w-[9%] rotate-6 drop-shadow-lg max-lg:top-6 max-lg:left-[29%] max-lg:w-12"
       >
