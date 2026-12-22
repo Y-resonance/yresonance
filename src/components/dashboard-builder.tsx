@@ -945,7 +945,7 @@ function Builder({
           />
         </div>
         {desktop ? (
-          <aside className="sticky top-[calc(var(--app-header-height,0px)+1rem)] max-h-[calc(100vh-var(--app-header-height,0px)-2rem)] overflow-y-auto pr-1">
+          <aside className="sticky top-[calc(var(--app-header-height,0px)+1rem)] max-h-[calc(100vh-var(--app-header-height,0px)-2rem)] -ml-1 overflow-y-auto px-1">
             {inspectorPanel}
           </aside>
         ) : null}
