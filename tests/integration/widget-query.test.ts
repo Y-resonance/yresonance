@@ -666,6 +666,7 @@ describe('query engine failures', () => {
       action: 'updateWidget',
       dashboardId: dashboard.id,
       widgetId: widget.id,
+      baseRevision: widget.revision,
       definition: {
         ...definition,
         filter: {

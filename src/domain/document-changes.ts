@@ -304,7 +304,11 @@ export function revertChanges(
       ...current.widget,
       ...(fields.includes('layout') ? { layout: target.widget.layout } : {}),
       ...(fields.includes('definition')
-        ? { definition: target.widget.definition, definitionHash: target.widget.definitionHash }
+        ? {
+            definition: target.widget.definition,
+            definitionHash: target.widget.definitionHash,
+            revision: target.widget.revision,
+          }
         : {}),
     };
     if (!fields.includes('pageId')) {

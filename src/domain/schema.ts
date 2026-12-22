@@ -467,6 +467,8 @@ export const dashboardWidgetSchema = z.object({
   // Stored documents may predate Markdown text; the API itself only accepts `markdown-v1`.
   definition: z.preprocess(migrateTextDefinition, widgetDefinitionSchema),
   definitionHash: z.string().min(1),
+  // Older documents predate edit revisions. The query hash excludes presentation edits.
+  revision: z.string().min(1).optional(),
 });
 
 const dashboardFields = {

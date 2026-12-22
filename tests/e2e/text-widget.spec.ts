@@ -170,7 +170,6 @@ test('an agent adds a formatted text widget with links through addWidget', async
     });
   await expect.poll(addWidget).toBe(true);
 
-  // The first tool call switches the builder to agent mode, which renders the viewer layout.
   const main = page.getByRole('main');
   await expect(main.getByRole('heading', { name: 'Agent notes' })).toBeVisible();
   await expect(main.getByRole('link', { name: 'plan', exact: true })).toHaveAttribute(
@@ -879,4 +878,39 @@ test('a failed draft survives a viewer sort and returning from the dashboard lis
   await widget.click({ position: { x: 40, y: 20 } });
   await expect(editor).toContainText('Old draft');
   await expect(page.locator('[data-sonner-toast]')).toHaveCount(1);
+});
+
+test('a WebMCP edit during typing preserves both the stored text and the local draft', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const tools = new Map<string, Tool>();
+    Object.defineProperty(document, 'modelContext', {
+      value: {
+        tools,
+        registerTool: async (tool: Tool & { name: string }) => void tools.set(tool.name, tool),
+      },
+    });
+  });
+  const { state, widget, editor } = await openTextWidget(page, 'Old');
+  await page.keyboard.type(' draft');
+  const revision = state.dashboard.pages[0].widgets.find((item) => item.id === 'w_notes')!.revision;
+  await page.evaluate(async (baseRevision) => {
+    const tools = (document.modelContext as unknown as { tools: Map<string, Tool> }).tools;
+    await tools.get('updateWidget')!.execute({
+      widgetId: 'w_notes',
+      baseRevision,
+      definition: {
+        type: 'text',
+        content: { schemaVersion: 'markdown-v1', document: 'Agent text' },
+      },
+    });
+  }, revision);
+  await expect(widget).toContainText('Agent text');
+  await editor.blur();
+  await expect(editor).toContainText('Old draft');
+  await expect(page.getByText('Text changed elsewhere.', { exact: false })).toBeVisible();
+  await page.getByRole('button', { name: 'Use latest text' }).click();
+  await expect(editor).toHaveText('Agent text');
+  await expect(page.getByRole('status', { name: 'Changes saved' })).toBeVisible();
 });

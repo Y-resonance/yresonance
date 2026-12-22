@@ -1,3 +1,4 @@
+import { DashboardActionTooltip } from '#/components/dashboard-action-tooltip';
 import { actionFailed } from '#/components/action-feedback';
 import { DashboardQueryRefresh } from '../dashboard-query-refresh';
 import {
@@ -9,7 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import { z } from 'zod';
-import { Ellipsis, Download, Image, Clipboard, File } from 'lucide-react';
+import { Ellipsis, Download, FileSpreadsheet, Image, Clipboard, File } from 'lucide-react';
 import { callApi } from '#/api/client';
 import { browserAnalytics } from '#/analytics/browser';
 import {
@@ -219,21 +220,30 @@ export function DashboardSession({
   );
 }
 
-export function ExportButton() {
+export function ExportButton({ compact = false }: { compact?: boolean }) {
   const context = useContext(Context);
+  function action(format: 'pdf' | 'xlsx', label: string) {
+    const button = (
+      <Button
+        variant={compact ? 'ghost' : 'outline'}
+        size={compact ? 'icon' : 'default'}
+        disabled={!context || context.busy}
+        onClick={() => void context?.run({ format }).catch(() => {})}
+      >
+        {compact && format === 'xlsx' ? <FileSpreadsheet /> : <Download />}
+        <span className={compact ? 'sr-only' : undefined}>{label}</span>
+      </Button>
+    );
+    return compact ? (
+      <DashboardActionTooltip label={label}>{button}</DashboardActionTooltip>
+    ) : (
+      button
+    );
+  }
   return (
-    <div className="flex flex-wrap gap-2">
-      {(['pdf', 'xlsx'] as const).map((format) => (
-        <Button
-          key={format}
-          variant="outline"
-          disabled={!context || context.busy}
-          onClick={() => void context?.run({ format }).catch(() => {})}
-        >
-          <Download />
-          {format === 'pdf' ? 'Export PDF' : 'Export to Excel'}
-        </Button>
-      ))}
+    <div className={compact ? 'contents' : 'flex flex-wrap gap-2'}>
+      {action('pdf', 'Export PDF')}
+      {action('xlsx', 'Export to Excel')}
     </div>
   );
 }

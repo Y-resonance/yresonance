@@ -68,3 +68,23 @@ test('viewers see auto-height text shrink to its content, but never stretch a ch
   expect(await height('Beside the chart.')).toBeCloseTo(248, 0);
   expect(await height('Alone in its rows.')).toBeLessThan(120);
 });
+
+test('history buttons reload the dashboard after undo and redo', async ({ page }) => {
+  const state = await mockYresonanceApi(page, { role: 'editor' });
+  await page.goto('/dashboards/dash_demo');
+  const spend = page.getByRole('button', { name: 'Edit Media spend' });
+  await expect(spend).toBeVisible();
+
+  const first = state.dashboard.pages[0]!;
+  const widgets = first.widgets;
+  first.widgets = widgets.filter((widget) => widget.id !== 'w_spend');
+  state.undoResult = { result: 'applied', undoDepth: 0, redoDepth: 1 };
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(spend).toHaveCount(0);
+
+  first.widgets = widgets;
+  state.undoResult = { result: 'applied', undoDepth: 1, redoDepth: 0 };
+  await page.getByRole('button', { name: 'Redo', exact: true }).click();
+  await expect(spend).toBeVisible();
+  expect(state.undoRequests).toEqual(['undo', 'redo']);
+});
