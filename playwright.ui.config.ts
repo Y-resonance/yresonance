@@ -22,7 +22,7 @@ const otherSuites = [
 export default defineConfig({
   ...baseConfig,
   retries: process.env.CI ? 2 : 0,
-  workers: 2,
+  workers: process.env.CI ? 3 : 2,
   use: { ...baseConfig.use, trace: process.env.CI ? 'on-first-retry' : 'retain-on-failure' },
   projects: [
     {

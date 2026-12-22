@@ -21,6 +21,8 @@ function resolvePort(value: string | undefined) {
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: true,
+  // All signed-in flows share one Vite server and its cold module transforms.
+  workers: 2,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'line',
   expect: { timeout: 15_000 },

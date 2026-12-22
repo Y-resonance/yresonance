@@ -109,6 +109,8 @@ test.describe('signed-in dashboard flow', () => {
     await expect(createDialog.getByLabel('Name', { exact: true })).toHaveValue('');
     await createDialog.getByLabel('Name', { exact: true }).fill(name);
     await createDialog.getByRole('button', { name: 'Create', exact: true }).click();
+    // Creation triggers a full navigation. Let the document load before timing hydration.
+    await page.waitForURL('**/dashboards/dash_*');
     await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
     await page.goto('/');
 

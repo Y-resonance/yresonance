@@ -15,9 +15,9 @@ import {
   callService,
 } from './fixtures';
 import { queryEngine } from './doubles/query-engine';
+import { discovery, issuer } from './doubles/oidc';
 
 const resource = 'https://app.test/mcp';
-const issuer = 'https://id.example.test/realms/acme';
 const original = platform.auth;
 afterEach(() => {
   platform.auth = original;
@@ -173,11 +173,7 @@ test('accepts only active signed access tokens and preserves omitted profile fie
     const url = new URL(input instanceof Request ? input.url : input);
     if (url.pathname.endsWith('/keys')) return Response.json({ keys: [key] });
     if (url.pathname.endsWith('/introspect')) return Response.json({ active });
-    return Response.json({
-      issuer,
-      jwks_uri: issuer + '/keys',
-      introspection_endpoint: issuer + '/introspect',
-    });
+    return Response.json(discovery);
   });
   const sub = crypto.randomUUID();
   const token = (extra: object) =>

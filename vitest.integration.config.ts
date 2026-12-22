@@ -62,6 +62,8 @@ export default defineConfig({
     include: ['tests/integration/**/*.test.ts'],
     globalSetup: ['./tests/integration/global-setup.ts'],
     setupFiles: ['./tests/integration/setup.ts'],
+    // Reuse the Worker across files. setup.ts resets test state between tests.
+    isolate: false,
     // The service logs every request; keep that output for failures only.
     silent: 'passed-only',
   },
