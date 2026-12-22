@@ -117,6 +117,7 @@ export const apiRequestSchema = z.discriminatedUnion('action', [
   }),
   z.object({
     action: z.literal('updateWidget'),
+    baseRevision: z.string().min(1),
     dashboardId: z.string().min(1),
     widgetId: z.string().min(1),
     definition: widgetDefinitionSchema,

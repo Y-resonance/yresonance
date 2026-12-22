@@ -193,7 +193,7 @@ export async function addWidget(dashboardId: string, definition: WidgetDefinitio
     definition,
     width: 4,
     height: 3,
-  })) as { widget: { id: string } };
+  })) as { widget: { id: string; revision: string } };
   return widget;
 }
 

@@ -472,6 +472,7 @@ test('native BigQuery formulas retain their dialect, validate through Google, an
     action: 'updateWidget',
     dashboardId: dashboard.id,
     widgetId: widget.id,
+    baseRevision: widget.revision,
     definition: nativeDefinition,
     libraryMetric: {
       name: 'Atomic average',

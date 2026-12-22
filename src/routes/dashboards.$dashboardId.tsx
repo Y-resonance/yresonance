@@ -216,6 +216,7 @@ function DashboardContent() {
         throw new Error('This table changed since it was shown. Reload it to sort.');
       await callApi({
         action: 'updateWidget',
+        baseRevision: current.revision!,
         dashboardId,
         widgetId: widget.id,
         definition: { ...current.definition, sort: sort ? [sort] : undefined },

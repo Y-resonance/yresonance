@@ -14,6 +14,10 @@ dashboard ID, and share context are fixed by the page even when tool arguments c
 Dashboard tools run alongside the open editor. Reading or editing through a tool keeps the builder
 and its history controls visible. Viewer mode keeps read tools available and removes dashboard writes.
 
+For `updateWidget`, pass the widget’s `revision` from `getDashboard` as `baseRevision`. If another
+edit landed first, the server returns `widget_conflict`. Read the dashboard again and apply just the
+intended edit to the latest definition before retrying.
+
 Tools by page, read-only first, then writes. Dashboard settings registers the same tools as the
 dashboard editor, so an agent can set the theme from either page:
 

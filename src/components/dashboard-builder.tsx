@@ -142,7 +142,7 @@ function Builder({
   const mutationQueueRef = useRef(createSerialQueue());
   const mutationRevisionRef = useRef(0);
   // Widgets with a save running. Separate from pendingWidgets, which only marks an uncached preview.
-  const savingWidgetsRef = useRef<Record<string, number>>({});
+  const savingWidgetsRef = useRef<Record<string, { pending: number; revision: string }>>({});
   const appliedDefaultDateRangeRef = useRef<DateRange | undefined>(
     dashboardDateControlRange(initialDashboard),
   );
@@ -174,7 +174,12 @@ function Builder({
         ? dashboardRef.current.widgets.find((item) => item.id === widget.id)
         : undefined;
       return local
-        ? { ...widget, definition: local.definition, definitionHash: local.definitionHash }
+        ? {
+            ...widget,
+            definition: local.definition,
+            definitionHash: local.definitionHash,
+            revision: local.revision,
+          }
         : widget;
     });
     const next = {
@@ -533,7 +538,12 @@ function Builder({
         ...current,
         [widget.id]: (current[widget.id] ?? 0) + 1,
       }));
-    savingWidgetsRef.current[widget.id] = (savingWidgetsRef.current[widget.id] ?? 0) + 1;
+    // A queued edit builds on our preceding save, never on a background refresh.
+    const saves = (savingWidgetsRef.current[widget.id] ??= {
+      pending: 0,
+      revision: widget.revision!,
+    });
+    saves.pending++;
     startSaving(!queryChanged);
     setError(undefined);
     try {
@@ -541,6 +551,7 @@ function Builder({
         callApi<{ widget: DashboardWidget }>(
           {
             action: 'updateWidget',
+            baseRevision: saves.revision,
             dashboardId: dashboardRef.current.id,
             widgetId: widget.id,
             definition,
@@ -549,13 +560,16 @@ function Builder({
           { trigger: trigger === 'blur' ? undefined : trigger },
         ),
       );
+      saves.revision = result.widget.revision!;
       updateDashboard((current) => ({
         ...current,
         widgets: current.widgets.map((item) =>
-          item.id === widget.id && item.definition === definition
+          item.id === widget.id
             ? {
                 ...item,
-                definition: result.widget.definition,
+                revision: saves.revision,
+                definition:
+                  item.definition === definition ? result.widget.definition : item.definition,
                 definitionHash: result.widget.definitionHash,
               }
             : item,
@@ -603,7 +617,7 @@ function Builder({
       saveFailed = true;
       return false;
     } finally {
-      savingWidgetsRef.current[widget.id] = (savingWidgetsRef.current[widget.id] ?? 1) - 1;
+      if (--saves.pending === 0) delete savingWidgetsRef.current[widget.id];
       if (queryChanged)
         setPendingWidgets((current) => {
           const next = (current[widget.id] ?? 1) - 1;

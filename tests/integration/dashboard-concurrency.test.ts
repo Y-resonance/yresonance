@@ -92,6 +92,7 @@ test('a conflicting widget and library metric update creates neither half of the
         action: 'updateWidget',
         dashboardId: dashboard.id,
         widgetId: widget.id,
+        baseRevision: widget.revision,
         definition: { ...scorecardDefinition(source), title: name },
         libraryMetric: {
           name,
@@ -117,4 +118,36 @@ test('a conflicting widget and library metric update creates neither half of the
     .from(libraryMetrics)
     .where(eq(libraryMetrics.workspaceId, workspace.workspaceId));
   expect(metrics.map((metric) => metric.name)).toEqual([['First', 'Second'][winner]]);
+});
+
+test('a stale definition cannot overwrite a styling edit from the same session', async () => {
+  const workspace = await signInToNewWorkspace();
+  const source = await seedDataSource(workspace);
+  const dashboard = await createDashboard();
+  const definition = scorecardDefinition(source);
+  const widget = await addWidget(dashboard.id, definition);
+  const update = {
+    action: 'updateWidget',
+    dashboardId: dashboard.id,
+    widgetId: widget.id,
+    baseRevision: widget.revision,
+  };
+  const styled = { ...definition, titleStyle: { italic: true } };
+  await callService({ ...update, definition: styled });
+  await expect(
+    callService({ ...update, definition: { ...definition, title: 'Revised' } }),
+  ).rejects.toMatchObject({ status: 409, code: 'widget_conflict' });
+  const { dashboard: latest } = (await callService({
+    action: 'getDashboard',
+    dashboardId: dashboard.id,
+  })) as { dashboard: DashboardDocument };
+  const current = latest.pages[0].widgets[0];
+  expect(current.definition).toMatchObject(styled);
+  await expect(
+    callService({
+      ...update,
+      baseRevision: current.revision,
+      definition: { ...current.definition, title: 'Revised' },
+    }),
+  ).resolves.toMatchObject({ widget: { definition: { ...styled, title: 'Revised' } } });
 });

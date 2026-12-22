@@ -83,6 +83,16 @@ async function sharedDashboard() {
     workspace,
     dashboard,
     widget,
+    async updateNote(tab: string, text: string) {
+      const current = (await storedWidgets(dashboard.id)).find((item) => item.id === widget.id)!;
+      return inTab(tab, {
+        action: 'updateWidget',
+        dashboardId: dashboard.id,
+        widgetId: widget.id,
+        baseRevision: current.revision,
+        definition: note(text),
+      });
+    },
     asOwner: () => signInAsOwner(workspace),
     asColleague: () => signInAsUser(workspace as TestWorkspace, colleagueId),
   };
@@ -121,6 +131,7 @@ test('a selected widget is locked for other editors until its session lets go', 
     action: 'updateWidget',
     dashboardId: dashboard.id,
     widgetId: widget.id,
+    baseRevision: widget.revision,
     definition: note('Theirs'),
   };
   expect(await rejection(inTab(colleagueTab, update))).toMatchObject({
@@ -177,6 +188,7 @@ test("an agent's edit claims its widget for a moment in its user's name", async 
     action: 'updateWidget',
     dashboardId: dashboard.id,
     widgetId: widget.id,
+    baseRevision: widget.revision,
     definition: note('Written by the agent'),
   });
   asColleague();
@@ -192,19 +204,13 @@ test("an agent's edit claims its widget for a moment in its user's name", async 
 });
 
 test('versions merge one editor’s quick saves, and a restore is a new version', async () => {
-  const { dashboard, widget, asOwner, asColleague } = await sharedDashboard();
+  const { dashboard, widget, asOwner, asColleague, updateNote } = await sharedDashboard();
   asOwner();
-  const update = (text: string) => ({
-    action: 'updateWidget',
-    dashboardId: dashboard.id,
-    widgetId: widget.id,
-    definition: note(text),
-  });
-  await inTab(ownerTab, update('Owner one'));
-  await inTab(ownerTab, update('Owner two'));
+  await updateNote(ownerTab, 'Owner one');
+  await updateNote(ownerTab, 'Owner two');
   later();
   asColleague();
-  await inTab(colleagueTab, update('Colleague'));
+  await updateNote(colleagueTab, 'Colleague');
 
   const list = async () =>
     (
@@ -252,22 +258,16 @@ test('versions merge one editor’s quick saves, and a restore is a new version'
 });
 
 test('undo reverts only this tab’s steps and drops one someone else changed since', async () => {
-  const { dashboard, widget, asOwner, asColleague } = await sharedDashboard();
+  const { dashboard, widget, asOwner, asColleague, updateNote } = await sharedDashboard();
   asOwner();
   const step = (tab: string, action: 'undo' | 'redo') =>
     inTab<{ result: string; message?: string; undoDepth: number; redoDepth: number }>(tab, {
       action,
       dashboardId: dashboard.id,
     });
-  const update = (text: string) => ({
-    action: 'updateWidget',
-    dashboardId: dashboard.id,
-    widgetId: widget.id,
-    definition: note(text),
-  });
   // Quick saves to one widget (style presses, text autosave) are one step.
-  await inTab(ownerTab, update('Draft, edited'));
-  await inTab(ownerTab, update('Draft, edited twice'));
+  await updateNote(ownerTab, 'Draft, edited');
+  await updateNote(ownerTab, 'Draft, edited twice');
   const { widget: second } = await inTab<{ widget: { id: string } }>(ownerTab, {
     action: 'addWidget',
     pageId: `${dashboard.id}_page`,
@@ -298,7 +298,7 @@ test('undo reverts only this tab’s steps and drops one someone else changed si
 
   later();
   asColleague();
-  await inTab(colleagueTab, update('Colleague'));
+  await updateNote(colleagueTab, 'Colleague');
   later();
   asOwner();
   // The widget-add step undoes fine; the edit below it was overwritten by the colleague.
@@ -310,7 +310,7 @@ test('undo reverts only this tab’s steps and drops one someone else changed si
   expect((await storedWidgets(dashboard.id))[0].definition).toEqual(note('Colleague'));
 
   // A new edit clears what could be redone.
-  await inTab(ownerTab, update('Fresh'));
+  await updateNote(ownerTab, 'Fresh');
   expect(await step(ownerTab, 'redo')).toMatchObject({ result: 'empty' });
 });
 
