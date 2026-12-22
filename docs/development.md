@@ -160,8 +160,8 @@ and rollback boundaries. Production migration/deployment is a separate authorize
 `bun run test:package` packs `@yresonance-dev/core`, installs the tarball into a copy of
 `tests/package/` in a temporary directory, type-checks and builds that project under Node, applies
 migrations with the packaged command and requests data from the running app. It needs the local
-test database and refuses any database whose name does not end in `_test`. CI runs it as its own
-job. Run it after changing `package.json` exports or files, `src/platform/vite.ts`,
+test database and refuses any database whose name does not end in `_test`. CI runs it in the Worker integration
+job with its own database. Run it after changing `package.json` exports or files, `src/platform/vite.ts`,
 `scripts/build-package.ts` or `bin/`.
 
 `package.json` stays at version `0.0.0`. Pushing a tag such as `v0.2.0` runs

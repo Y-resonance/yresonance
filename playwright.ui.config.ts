@@ -38,7 +38,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `vite build --config ${config} && vite preview --config ${config} --strictPort --port ${port}`,
+    command: `bun run prepare:preview-example && vite build --config ${config} && vite preview --config ${config} --strictPort --port ${port}`,
     url: baseConfig.use?.baseURL + '/health',
     reuseExistingServer: false,
     timeout: 120_000,
