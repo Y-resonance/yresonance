@@ -27,7 +27,7 @@ applies migrations to the local test database when needed.
 
 ## Browser tests
 
-Three Playwright suites, each starting its own dev server on port `3140`
+Three Playwright suites, each starting its own server on port `3140`
 (`YRESONANCE_E2E_PORT` changes it). `bun run test:e2e` runs all three.
 
 | Script | CI job | Covers | Auth | Secrets |
@@ -36,8 +36,10 @@ Three Playwright suites, each starting its own dev server on port `3140`
 | `test:e2e:full-stack` | E2E, full stack | Signed-in flows on the real API, Postgres and query execution | Production `oidc()` adapter with a stand-in provider | None |
 | `test:e2e:clerk` | E2E, Clerk sign-in | Signed-out landing shell and one real Clerk sign-in | Clerk development instance | Clerk |
 
-- The UI suite runs under `vite dev --mode e2e-ui`, which aliases both auth halves to
-  `tests/e2e/support/auth-*.ts*`. External browser requests are rejected.
+- The UI suite builds a standalone app into `.generated/ui` and runs it with Vite preview.
+  It uses test auth, rejects external browser requests and needs neither Postgres nor Cloudflare.
+  Add touch and responsive specs to the mobile list in `playwright.ui.config.ts`.
+  CI records a trace on the first retry. Local failures retain their original trace.
 - The full-stack suite runs under `vite dev --mode e2e-full-stack`, which builds the app from
   `tests/e2e/support/yresonance.config.ts`: the hosted config with `auth: oidc()`.
   `tests/e2e/support/oidc-provider.ts` runs on the next port and signs one admin in without a
@@ -47,6 +49,14 @@ Three Playwright suites, each starting its own dev server on port `3140`
   address and a Clerk organization. Without them the sign-in test is skipped, and CI skips the
   job on fork pull requests. It runs at most two workers because Clerk development instances
   rate-limit. `YRESONANCE_E2E_REUSE_SERVER=1` attaches it to a running `bun run dev`.
+
+## CI scope
+
+The Check workflow uses the PR merge diff to select jobs in `scripts/ci-scope.sh`.
+Repository-only Markdown changes run the fast checks. Server-only PRs skip mocked UI and
+Clerk, and dashboard-only PRs skip Clerk. Other changes default to all suites, subject to
+the Renovate and fork restrictions. Main always runs all suites before deployment.
+The package check shares the integration job's Postgres service but uses its own database.
 
 ## Local data files
 
@@ -150,8 +160,8 @@ and rollback boundaries. Production migration/deployment is a separate authorize
 `bun run test:package` packs `@yresonance-dev/core`, installs the tarball into a copy of
 `tests/package/` in a temporary directory, type-checks and builds that project under Node, applies
 migrations with the packaged command and requests data from the running app. It needs the local
-test database and refuses any database whose name does not end in `_test`. CI runs it as its own
-job. Run it after changing `package.json` exports or files, `src/platform/vite.ts`,
+test database and refuses any database whose name does not end in `_test`. CI runs it in the Worker integration
+job with its own database. Run it after changing `package.json` exports or files, `src/platform/vite.ts`,
 `scripts/build-package.ts` or `bin/`.
 
 `package.json` stays at version `0.0.0`. Pushing a tag such as `v0.2.0` runs

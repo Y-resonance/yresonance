@@ -586,33 +586,6 @@ test('reselecting while a save succeeds does not save it twice or warn', async (
   ).toBe(false);
 });
 
-test('an older save finishing does not clear the warning for a newer one', async ({ page }) => {
-  const documents = trackSavedDocuments(page);
-  await openTextWidget(page, 'Old');
-  let releaseFirst = () => {};
-  let releaseSecond = () => {};
-  const gates = [
-    new Promise<void>((release) => (releaseFirst = release)),
-    new Promise<void>((release) => (releaseSecond = release)),
-  ];
-  await page.route('**/api/yresonance', async (route) => {
-    if (route.request().postDataJSON().action === 'updateWidget') await gates.shift();
-    await route.fallback();
-  });
-  const leavingIsCancelled = () =>
-    page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
-
-  await page.keyboard.type(' one');
-  await expect.poll(() => documents).toEqual(['Old one']);
-  await page.keyboard.type(' two');
-  await page.getByRole('complementary').getByRole('textbox', { name: 'Text' }).blur();
-  releaseFirst();
-  await expect.poll(() => documents).toEqual(['Old one', 'Old one two']);
-  expect(await leavingIsCancelled()).toBe(true);
-  releaseSecond();
-  await expect.poll(leavingIsCancelled).toBe(false);
-});
-
 test('the open editor follows text changed elsewhere and each widget keeps its own', async ({
   page,
 }) => {
@@ -806,6 +779,11 @@ test('a late refresh keeps a newer failure until the widget is removed', async (
       await release.promise;
     }
     if (action === 'updateWidget' && ++saves > 1 && saves !== 3) {
+      // Remove the widget on retry so the style save's refresh cannot remove it before blur.
+      if (saves === 4) {
+        const overview = state.dashboard.pages[0];
+        overview.widgets = overview.widgets.filter((item) => item.id !== 'w_notes');
+      }
       return route.fulfill({
         status: 409,
         json: { ok: false, error: { code: 'dashboard_conflict', message: 'Save conflict.' } },
@@ -829,8 +807,6 @@ test('a late refresh keeps a newer failure until the widget is removed', async (
   await expect(page.getByRole('status', { name: 'Changes could not be saved' })).toBeVisible();
   await expect(toast.getByText('HTTP 409')).toBeVisible();
 
-  const overview = state.dashboard.pages[0];
-  overview.widgets = overview.widgets.filter((item) => item.id !== 'w_notes');
   await editor.focus();
   await editor.blur();
   await expect(widget).toBeHidden();

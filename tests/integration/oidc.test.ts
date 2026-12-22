@@ -6,9 +6,9 @@ import {
   identityOf,
   tokenRoles,
 } from '#/platform/adapters/oidc-flow';
+import { discovery, issuer } from './doubles/oidc';
 
 const app = 'https://yresonance.test';
-const issuer = 'https://id.example.test/realms/acme';
 const clientId = 'test-oidc-client';
 
 const jwt = (claims: object) =>
@@ -46,14 +46,7 @@ function identityProvider(person: Person) {
     const request = new Request(input as RequestInfo, init);
     const url = new URL(request.url);
     if (!url.href.startsWith(issuer)) return original(input as RequestInfo, init);
-    if (url.pathname.endsWith('/.well-known/openid-configuration'))
-      return Response.json({
-        issuer,
-        authorization_endpoint: `${issuer}/auth`,
-        token_endpoint: `${issuer}/token`,
-        end_session_endpoint: `${issuer}/logout`,
-        jwks_uri: `${issuer}/certs`,
-      });
+    if (url.pathname.endsWith('/.well-known/openid-configuration')) return Response.json(discovery);
     const body = new URLSearchParams(await request.text());
     provider.tokenRequests.push(body);
     if (body.get('grant_type') === 'refresh_token' && provider.failRefresh)

@@ -1,4 +1,5 @@
-import { discardDraft, reportDraftFailure, unsavedText } from './text-drafts';
+import { discardDraft, reportDraftFailure } from './text-drafts';
+import { finishTextSave, unsavedText } from './text-saves';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
   EditorContent,
@@ -165,13 +166,8 @@ export default function RichTextEditor({
     if (saved) {
       rememberText(widgetId, markdown);
       base.current = markdown;
-      const newer = unsavedText.get(widgetId);
-      if (newer) newer.base = markdown;
     }
-    // A newer save has replaced this entry and covers this text, so only the latest one decides.
-    if (unsavedText.get(widgetId) !== entry) return;
-    if (saved) unsavedText.delete(widgetId);
-    else entry.failed = true;
+    finishTextSave(widgetId, entry, saved);
   }
 
   // Editing a link moves focus into its popover. That is still editing, so it does not commit.

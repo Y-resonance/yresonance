@@ -41,11 +41,7 @@ test('browser telemetry keeps share credentials and report names private', async
   await page.evaluate(async () => {
     history.replaceState(null, '', '/share/private-capability?__clerk_ticket=private-ticket');
     document.title = 'Confidential client report';
-    const modulePath = '/src/analytics/browser.ts';
-    const { initializeBrowserAnalytics } = (await import(
-      modulePath
-    )) as typeof import('../../src/analytics/browser');
-    const client = initializeBrowserAnalytics({
+    const client = window.initializeBrowserAnalytics({
       token: 'phc_test',
       host: '/ingest',
       uiHost: 'https://eu.posthog.com',

@@ -3,9 +3,8 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { toast } from 'sonner';
 import { ApiClientError } from '#/api/client';
 import { actionFailed, showActionError } from '#/components/action-feedback';
+import { unsavedText } from './text-saves';
 
-// The editor, builder and dashboard route can all unmount while a draft is waiting for retry.
-export const unsavedText = new Map<string, { markdown: string; base: string; failed: boolean }>();
 const failures = new Map<string, { dashboardId: string; toastId?: string }>();
 const changes = new EventTarget();
 
