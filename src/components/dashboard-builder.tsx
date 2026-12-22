@@ -1,3 +1,4 @@
+import { DashboardActionTooltip } from '#/components/dashboard-action-tooltip';
 import {
   clearDraftFailure,
   reportDraftFailure,
@@ -52,7 +53,7 @@ import {
   SheetDescription,
 } from '#/components/ui/sheet';
 import { Button } from '#/components/ui/button';
-import { Settings2Icon, Grid2X2PlusIcon } from 'lucide-react';
+import { Undo2Icon, Redo2Icon, Settings2Icon, Grid2X2PlusIcon } from 'lucide-react';
 import { Alert, AlertDescription } from '#/components/ui/alert';
 import { Popover, PopoverTrigger, PopoverContent } from '#/components/ui/popover';
 import { widgetLabel } from '#/domain/widget-label';
@@ -342,10 +343,10 @@ function Builder({
     const onCanvas =
       target === document.body ||
       (target instanceof Element && target.closest('.widget-drag-handle'));
-    // Cmd+Z only acts on the canvas, so text fields and the Markdown editor keep their own undo.
+    // Cmd+Z only acts on the canvas and history controls, so text fields and the Markdown editor keep their own undo.
     if (
       !event.defaultPrevented &&
-      onCanvas &&
+      (onCanvas || (target instanceof Element && target.closest('[data-history-controls]'))) &&
       (event.metaKey || event.ctrlKey) &&
       event.key.toLowerCase() === 'z'
     ) {
@@ -838,8 +839,8 @@ function Builder({
           </Button>
         </div>
       ) : (
-        <p className="text-sm text-muted-foreground">
-          Select a widget to edit it. Shift-click to select several.
+        <p className="pt-10 text-sm text-muted-foreground">
+          Select a widget to edit it. <span className="block">Shift-click to select several.</span>
         </p>
       )}
     </fieldset>
@@ -860,12 +861,47 @@ function Builder({
     />
   );
 
+  const historyControls = (
+    <div
+      data-history-controls
+      role="group"
+      aria-label="Edit history"
+      className="flex items-center text-muted-foreground max-md:-ml-2 md:ml-1"
+    >
+      <DashboardActionTooltip label="Undo (Ctrl/⌘ Z)">
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Undo"
+          disabled={saving}
+          focusableWhenDisabled
+          onClick={() => void undoStep('undo')}
+        >
+          <Undo2Icon />
+        </Button>
+      </DashboardActionTooltip>
+      <DashboardActionTooltip label="Redo (Ctrl/⌘ Shift Z)">
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Redo"
+          disabled={saving}
+          focusableWhenDisabled
+          onClick={() => void undoStep('redo')}
+        >
+          <Redo2Icon />
+        </Button>
+      </DashboardActionTooltip>
+    </div>
+  );
+
   return (
     <div className="flex flex-col gap-4">
       {desktop === false ? (
-        <div className="sticky top-(--app-header-height,0px) z-40 -mx-2 -my-2 flex items-center justify-end bg-background p-2">
+        <div className="sticky top-(--app-header-height,0px) z-40 -mx-4 -my-2 flex items-center justify-between bg-background px-4 py-2 sm:-mx-6 sm:px-6">
+          {historyControls}
           <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-            <SheetTrigger render={<Button variant="outline" size="sm" />}>
+            <SheetTrigger render={<Button />}>
               {selected ? (
                 <Settings2Icon data-icon="inline-start" />
               ) : (
@@ -907,7 +943,7 @@ function Builder({
                 className="sticky top-(--app-header-height,0px) z-40 -mt-2 flex items-center gap-2 bg-background py-2"
               >
                 <Popover open={catalogOpen} onOpenChange={setCatalogOpen}>
-                  <PopoverTrigger render={<Button variant="outline" size="sm" />}>
+                  <PopoverTrigger render={<Button />}>
                     <Grid2X2PlusIcon data-icon="inline-start" />
                     Add widget
                   </PopoverTrigger>
@@ -915,6 +951,7 @@ function Builder({
                     {catalogPanel}
                   </PopoverContent>
                 </Popover>
+                {historyControls}
               </div>
             </>
           ) : null}

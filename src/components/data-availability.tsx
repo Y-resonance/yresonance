@@ -41,7 +41,7 @@ export function DataAvailability({
   const through = query.data?.through;
   if (!through) return null;
   return (
-    <span className="text-sm text-muted-foreground">
+    <span className="text-xs text-muted-foreground">
       Data available through {formatThrough(through)}
     </span>
   );
