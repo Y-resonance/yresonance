@@ -160,9 +160,11 @@ export function DashboardSession({
       const message =
         error instanceof DOMException && error.name === 'NotAllowedError'
           ? 'Clipboard access denied. Allow clipboard access and try again.'
-          : error instanceof Error
-            ? error.message
-            : 'Export failed. Try again.';
+          : error instanceof DOMException && error.name === 'TimeoutError'
+            ? 'Export timed out. Try again.'
+            : error instanceof Error
+              ? error.message
+              : 'Export failed. Try again.';
       if (source === 'gui') actionFailed("Couldn't export dashboard data.", error);
       setStatus({ busy: false, error: true, message });
       throw new Error(message);
@@ -352,7 +354,8 @@ async function makeFile(report: Report, format: Action['format'], widget?: Dashb
           ),
         ),
       },
-      { source: report.source },
+      // One request covers every widget and table page in the workbook.
+      { source: report.source, signal: AbortSignal.timeout(5 * 60_000) },
     );
   }
   await verifyAccess(report, widget);
