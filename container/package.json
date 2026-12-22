@@ -5,6 +5,8 @@
   "type": "module",
   "dependencies": {
     "@duckdb/node-api": "^1.5.5-r.4",
+    "fflate": "0.8.4",
+    "mdast-util-from-markdown": "2.1.0",
     "zod": "^4.5.2"
   }
 }

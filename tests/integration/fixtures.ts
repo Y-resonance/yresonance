@@ -52,7 +52,7 @@ export function postApiRequest(body: unknown) {
         request: new Request('https://yresonance.test/api/yresonance', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify(body),
+          body: body instanceof ReadableStream ? body : JSON.stringify(body),
         }),
       }),
     true,

@@ -8,8 +8,15 @@ const server = Bun.serve({
   port: Number(process.env.PORT ?? 3000),
   // Bun closes connections after 10 idle seconds by default; queries may take longer.
   idleTimeout: 60,
-  async fetch(request) {
+  async fetch(request, server) {
     const url = new URL(request.url);
+    // The API allows 60 seconds for the request body and five minutes for Excel generation.
+    if (
+      request.method === 'POST' &&
+      url.pathname === '/api/yresonance' &&
+      request.headers.get('X-YRESONANCE-EXPORT') === 'xlsx'
+    )
+      server.timeout(request, 0);
     // Docs are prerendered as flat HTML files with extensionless public URLs.
     const path = url.pathname;
     if (request.method === 'GET' && (path === '/docs' || path.startsWith('/docs/'))) {

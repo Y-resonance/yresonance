@@ -14,8 +14,8 @@ import {
   contentSizedRows,
   hasAutoHeight,
 } from '../dashboard-view';
-import { readWidget, hasData, exportable, type Report } from './actions';
-import { sizeError } from './data';
+import { readWidget, type Report } from './actions';
+import { exportable, hasData, sizeError } from '#/domain/export-data';
 
 const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 const gap = DASHBOARD_GRID.margin[0];

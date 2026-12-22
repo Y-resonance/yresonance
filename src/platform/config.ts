@@ -73,6 +73,8 @@ export interface McpIdentity {
 }
 
 export interface PlatformConfig {
+  /** Defaults to a bounded set of worker threads on Node and Bun. */
+  excelExporter?: import('../excel/types').ExcelExporter;
   mcp?: { resourceUrl(): string; scopes?: { read?: string; write?: string } };
   database: Database;
   storage: Storage;

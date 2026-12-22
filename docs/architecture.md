@@ -70,6 +70,19 @@ metadata and cascade with datasource/workspace deletion. The Worker proxies exac
 DuckDB using encrypted expiring capabilities and query read budgets; customer credentials and
 presigned storage URLs never reach the query container.
 
+Excel downloads use the `exportExcel` action on `POST /api/yresonance`. The browser sends the
+dashboard revision, optional widget ID, controls, sorts and drill paths. The Worker reads the
+authorized document and assets, runs the same paginated widget queries as the viewer, and checks
+access and revision again before returning the XLSX binary. Errors use the usual JSON envelope.
+Generation runs during the request. The hosted exporter sends authorized sheet inputs (up to 40 MB
+including images) to the workspace's query container over its internal `/excel` route. One worker
+thread per container can run an export alongside queries. Local Cloudflare development runs the
+writer inline. Self-hosted Bun and Node servers use up to two worker threads per process by default.
+The writer compresses worksheet XML in chunks and retains the compressed file for the final access
+check. A table's query pages are still collected together for pivots and comparisons. Workbooks
+are limited to 500,000 cells and 20 MB of embedded images. Image conversion uses the configured
+images adapter, so AVIF input requires a deployment that can decode AVIF.
+
 Browser API reads and writes use TanStack Query through `src/api/query.tsx`. Query clients are
 created inside Start's router factory, so SSR requests never share a cache in a Worker isolate.
 The Router SSR integration owns the provider and hydration. Request-specific HTML and authenticated

@@ -33,6 +33,7 @@ export async function callApi<T>(
       headers: {
         'Content-Type': 'application/json',
         ...analyticsHeaders(),
+        ...(request.action === 'exportExcel' ? { 'X-YRESONANCE-EXPORT': 'xlsx' } : {}),
         'X-YRESONANCE-SOURCE': options.source ?? 'gui',
         'X-YRESONANCE-SESSION': editorSessionId(),
         ...(options.trigger ? { 'X-YRESONANCE-TRIGGER': options.trigger } : {}),
@@ -40,6 +41,7 @@ export async function callApi<T>(
       body: JSON.stringify(request),
       signal: options.signal,
     });
+    if (request.action === 'exportExcel' && response.ok) return (await response.blob()) as T;
     const body = apiResponseSchema.parse(await response.json());
     if (!body.ok) {
       browserAnalytics()?.logger.warn('api_request_failed', {

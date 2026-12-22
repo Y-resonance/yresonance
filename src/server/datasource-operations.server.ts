@@ -100,6 +100,8 @@ function throwDatasourceError(error: unknown): never {
   throw new ApiError(status, error.code, error.message);
 }
 
+export function normalize(value: Record<string, unknown>[]): Record<string, unknown>[];
+export function normalize(value: unknown): unknown;
 export function normalize(value: unknown): unknown {
   if (typeof value === 'bigint') return value.toString();
   if (value instanceof Date) return value.toISOString();

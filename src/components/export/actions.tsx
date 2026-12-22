@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import { z } from 'zod';
-import { Ellipsis, Download, Image, Clipboard, File } from 'lucide-react';
+import { Ellipsis, Download, FileSpreadsheet, Image, Clipboard, File } from 'lucide-react';
 import { callApi } from '#/api/client';
 import { browserAnalytics } from '#/analytics/browser';
 import {
@@ -33,7 +33,14 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuSubContent,
 } from '../ui/dropdown-menu';
-import { collectPages, delimited, excel, sheet, type WidgetQueryResult } from './data';
+import {
+  collectPages,
+  delimited,
+  exportable,
+  hasData,
+  sheet,
+  type WidgetQueryResult,
+} from '#/domain/export-data';
 
 const input = z.object({
   widgetId: z.string().optional(),
@@ -76,14 +83,6 @@ export function useExportSnapshot(id: string, snapshot: Snapshot) {
   });
 }
 
-export function exportable({ definition: d }: DashboardWidget) {
-  return d.type !== 'dateControl' && d.type !== 'control' && (d.type !== 'image' || !!d.assetId);
-}
-
-export function hasData({ definition: d }: DashboardWidget) {
-  return 'dataSourceId' in d && d.type !== 'control';
-}
-
 export function DashboardSession({
   inputsRevision,
   dashboard,
@@ -116,7 +115,7 @@ export function DashboardSession({
         : dashboardWidgets(dashboard).find((w) => w.id === widgetId && exportable(w));
     if (
       (widgetId !== undefined && !widget) ||
-      (!widget && format !== 'pdf') ||
+      (!widget && format !== 'pdf' && format !== 'xlsx') ||
       (widget && !hasData(widget) && format !== 'png' && format !== 'pdf')
     )
       throw new Error('Unavailable export.');
@@ -161,9 +160,11 @@ export function DashboardSession({
       const message =
         error instanceof DOMException && error.name === 'NotAllowedError'
           ? 'Clipboard access denied. Allow clipboard access and try again.'
-          : error instanceof Error
-            ? error.message
-            : 'Export failed. Try again.';
+          : error instanceof DOMException && error.name === 'TimeoutError'
+            ? 'Export timed out. Try again.'
+            : error instanceof Error
+              ? error.message
+              : 'Export failed. Try again.';
       if (source === 'gui') actionFailed("Couldn't export dashboard data.", error);
       setStatus({ busy: false, error: true, message });
       throw new Error(message);
@@ -194,7 +195,7 @@ export function DashboardSession({
         {
           name: 'exportDashboard',
           description:
-            'Download all published pages as pdf, or supply widgetId to download pdf, xlsx, csv (decimal point, comma-separated) or csvDecimalComma (decimal comma, semicolon-separated), or copy png or tsv (browser decimal separator) to the clipboard. Text and images support pdf and png only. Uses current view and browser permissions. Returns the action status.',
+            'Download all published pages as pdf or xlsx, or supply widgetId to download pdf, xlsx, csv (decimal point, comma-separated) or csvDecimalComma (decimal comma, semicolon-separated), or copy png or tsv (browser decimal separator) to the clipboard. Individual text and image widgets support pdf and png only. Uses current view and browser permissions. Returns the action status.',
           annotations: { readOnlyHint: false },
           inputSchema: z.toJSONSchema(input),
           execute: async (args) => ({ message: await latest.current(input.parse(args), 'webmcp') }),
@@ -223,21 +224,29 @@ export function DashboardSession({
 
 export function ExportButton({ compact = false }: { compact?: boolean }) {
   const context = useContext(Context);
-  const button = (
-    <Button
-      variant={compact ? 'ghost' : 'outline'}
-      size={compact ? 'icon' : 'default'}
-      disabled={!context || context.busy}
-      onClick={() => void context?.run({ format: 'pdf' }).catch(() => {})}
-    >
-      <Download />
-      <span className={compact ? 'sr-only' : undefined}>Export PDF</span>
-    </Button>
-  );
-  return compact ? (
-    <DashboardActionTooltip label="Export PDF">{button}</DashboardActionTooltip>
-  ) : (
-    button
+  function action(format: 'pdf' | 'xlsx', label: string) {
+    const button = (
+      <Button
+        variant={compact ? 'ghost' : 'outline'}
+        size={compact ? 'icon' : 'default'}
+        disabled={!context || context.busy}
+        onClick={() => void context?.run({ format }).catch(() => {})}
+      >
+        {compact && format === 'xlsx' ? <FileSpreadsheet /> : <Download />}
+        <span className={compact ? 'sr-only' : undefined}>{label}</span>
+      </Button>
+    );
+    return compact ? (
+      <DashboardActionTooltip label={label}>{button}</DashboardActionTooltip>
+    ) : (
+      button
+    );
+  }
+  return (
+    <div className={compact ? 'contents' : 'flex flex-wrap gap-2'}>
+      {action('pdf', 'Export PDF')}
+      {action('xlsx', 'Export to Excel')}
+    </div>
   );
 }
 
@@ -329,6 +338,26 @@ export async function readWidget(report: Report, widget: DashboardWidget, page?:
 }
 
 async function makeFile(report: Report, format: Action['format'], widget?: DashboardWidget) {
+  if (format === 'xlsx') {
+    return callApi<Blob>(
+      {
+        action: 'exportExcel',
+        dashboardId: report.dashboard.id,
+        updatedAt: report.dashboard.updatedAt,
+        shareToken: report.shareToken,
+        widgetId: widget?.id,
+        controlState: report.controls,
+        sorts: report.sorts,
+        drillPaths: Object.fromEntries(
+          [...report.snapshots].flatMap(([id, snapshot]) =>
+            snapshot.drillPath?.length ? [[id, snapshot.drillPath]] : [],
+          ),
+        ),
+      },
+      // One request covers every widget and table page in the workbook.
+      { source: report.source, signal: AbortSignal.timeout(5 * 60_000) },
+    );
+  }
   await verifyAccess(report, widget);
   const blob = await renderFile(report, format, widget);
   // Recheck long-running exports in case a link or definition changed between pages.
@@ -363,7 +392,6 @@ async function renderFile(report: Report, format: Action['format'], widget?: Das
       ? await readWidget(report, widget)
       : await collectPages(widget.definition, (page) => readWidget(report, widget, page));
   const table = sheet(widget.definition, result);
-  if (format === 'xlsx') return excel(table);
   if (format === 'tsv') return new Blob([delimited(table, '\t')], { type: 'text/plain' });
   return new Blob(['\uFEFF', delimited(table, format === 'csvDecimalComma' ? ';' : ',')], {
     type: 'text/csv;charset=utf-8',
