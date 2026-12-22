@@ -170,7 +170,6 @@ test('an agent adds a formatted text widget with links through addWidget', async
     });
   await expect.poll(addWidget).toBe(true);
 
-  // The first tool call switches the builder to agent mode, which renders the viewer layout.
   const main = page.getByRole('main');
   await expect(main.getByRole('heading', { name: 'Agent notes' })).toBeVisible();
   await expect(main.getByRole('link', { name: 'plan', exact: true })).toHaveAttribute(

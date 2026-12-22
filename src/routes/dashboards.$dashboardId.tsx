@@ -35,11 +35,6 @@ import {
   parseDateRangeSearch,
   sameDateRange,
 } from '#/domain/date-range-search';
-import {
-  activateAgentModeFromToolUse,
-  initialAgentModeState,
-  selectAgentMode,
-} from '#/domain/agent-mode';
 import type { ControlState, DashboardWidget, WidgetSort } from '#/domain/schema';
 import { parseSortSearch, sortSearchValue } from '#/domain/table-sort';
 import { stableStringify } from '#/domain/hash';
@@ -92,7 +87,6 @@ function DashboardContent() {
   const failedText = useFailedText(dashboardId, payload?.dashboard);
   const [actionStatus, setSaveStatus] = useState<DashboardSaveStatus>('saved');
   const saveStatus = failedText && actionStatus === 'saved' ? 'error' : actionStatus;
-  const [agentMode, setAgentMode] = useState(initialAgentModeState);
   const [queryInputsRevision, setQueryInputsRevision] = useState(0);
   // Reads join an identical one already running, but that one can predate the save asking for this
   // refresh. Loading one at a time keeps refreshes from joining each other.
@@ -149,20 +143,16 @@ function DashboardContent() {
   }, [refreshSharing]);
   const canEdit = payload?.role === 'admin' || payload?.role === 'editor';
   const previewingAsViewer = canEdit && search.preview === 'viewer';
-  // Viewer preview removes editor permissions and WebMCP write tools. Agent mode only swaps out
-  // the editing controls, so the agent can keep changing the dashboard while the user watches.
   const editing = canEdit && !previewingAsViewer;
-  const activateAgentMode = useCallback(() => setAgentMode(activateAgentModeFromToolUse), []);
   usePageTitle(payload?.dashboard.name ?? 'Dashboard');
-  const { available: webMcpAvailable } = useWebMcpTools({
+  useWebMcpTools({
     dashboardId,
-    canCreate: Boolean(payload),
+    canCreate: editing,
     canEdit: editing,
     isAdmin: payload?.role === 'admin' && editing,
-    onToolUse: activateAgentMode,
     onMutation: refreshAfterTool,
   });
-  // Only editors with the builder (or agent mode) open take part. A heartbeat that sees a newer
+  // Only editors with the builder open take part. A heartbeat that sees a newer
   // save than the one shown reloads, unless this tab is saving itself: its own refresh follows.
   const shownUpdatedAt = useRef<string>(undefined);
   shownUpdatedAt.current = payload?.dashboard.updatedAt;
@@ -196,8 +186,7 @@ function DashboardContent() {
   const loadError = error ?? (payload ? undefined : dashboardQuery.error?.message);
   // The sidebar lists the pages and offers their actions, so this route only reports to it.
   useTrackPageView(payload?.dashboard.id, activePage?.id);
-  const building = editing && !agentMode.enabled;
-  const sorts = building ? undefined : parseSortSearch(search.sort);
+  const sorts = editing ? undefined : parseSortSearch(search.sort);
   const changeSorts = (next: Record<string, WidgetSort>) =>
     void navigate({
       search: (current) => ({ ...current, sort: sortSearchValue(next) }),
@@ -291,16 +280,6 @@ function DashboardContent() {
               {!canEdit && <ExportButton />}
               {canEdit ? (
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 max-sm:w-full sm:gap-x-5">
-                  {editing && webMcpAvailable ? (
-                    <Label className="text-muted-foreground" htmlFor="agent-mode">
-                      Agent mode
-                      <Switch
-                        id="agent-mode"
-                        checked={agentMode.enabled}
-                        onCheckedChange={(checked) => setAgentMode(selectAgentMode(checked))}
-                      />
-                    </Label>
-                  ) : null}
                   <Label className="text-muted-foreground" htmlFor="viewer-mode">
                     <span>
                       Viewer<span className="max-sm:sr-only"> mode</span>
@@ -368,7 +347,7 @@ function DashboardContent() {
               </Alert>
             ) : null}
             {activePage ? (
-              building ? (
+              editing ? (
                 <DashboardBuilder
                   key={activePage.id}
                   controlState={builderControlState}

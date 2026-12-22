@@ -10,7 +10,6 @@ export interface WebMcpOptions {
   // Admins and dashboard editors. Viewers cannot rename a datasource or change its caching.
   isEditor?: boolean;
   isAdmin?: boolean;
-  onToolUse?: (action: ApiRequest['action']) => void;
   onMutation?: () => void | Promise<void>;
 }
 

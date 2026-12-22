@@ -66,6 +66,9 @@ test('dashboard management tools keep context and disappear in viewer preview', 
     dashboardId: 'dash_demo',
   });
 
+  const undo = page.getByRole('button', { name: 'Undo', exact: true });
+  await expect(undo).toBeVisible();
+
   const request = page.waitForRequest(
     (request) =>
       request.url().endsWith('/api/yresonance') &&
@@ -81,10 +84,14 @@ test('dashboard management tools keep context and disappear in viewer preview', 
     operation: { kind: 'createLink' },
   });
 
+  await expect(undo).toBeVisible();
   await page.getByRole('switch', { name: 'Viewer mode' }).click();
   await expect.poll(names).not.toContain('shareDashboard');
   expect(await names()).not.toContain('updateDashboard');
   expect(await names()).not.toContain('deleteDashboard');
+  expect(await names()).not.toContain('createDashboard');
+  expect(await names()).toContain('getDashboard');
+  await expect(undo).toBeHidden();
   await page.getByRole('switch', { name: 'Viewer mode' }).click();
   await expect.poll(names).toContain('shareDashboard');
 });
@@ -126,7 +133,6 @@ test('a tool changing the dashboard timezone re-runs the widget queries', async 
       );
       await tool!.execute({ timezone });
     }, timezone);
-  // The first tool call switches to agent mode, which remounts the widgets and queries anyway.
   await setTimezone('Europe/London');
   await expect.poll(() => queries).toBeGreaterThan(loaded);
   await expect(page.locator('[data-slot="skeleton"]')).toHaveCount(0);

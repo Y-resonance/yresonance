@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { inputSchemaFor, pageTools, type WebMcpOptions } from './catalog';
 import { useApi } from '#/api/query';
 import { apiRequestSchema } from '#/api/contracts';
@@ -23,11 +23,9 @@ declare global {
 
 export function useWebMcpTools(options: WebMcpOptions) {
   const callApi = useApi();
-  const [available, setAvailable] = useState(false);
 
   useEffect(() => {
     if (typeof document.modelContext?.registerTool !== 'function') return;
-    setAvailable(true);
     const controller = new AbortController();
     for (const spec of pageTools(options)) {
       const registration = document.modelContext.registerTool(
@@ -42,7 +40,6 @@ export function useWebMcpTools(options: WebMcpOptions) {
               action: spec.action,
               ...spec.fixed,
             });
-            options.onToolUse?.(spec.action);
             const result = await callApi(request, { source: 'webmcp' });
             if (!spec.readOnly) await options.onMutation?.();
             return result;
@@ -64,10 +61,7 @@ export function useWebMcpTools(options: WebMcpOptions) {
     options.canManageDataSources,
     options.isEditor,
     options.isAdmin,
-    options.onToolUse,
     options.onMutation,
     callApi,
   ]);
-
-  return { available };
 }
