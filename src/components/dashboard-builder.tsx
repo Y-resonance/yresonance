@@ -869,26 +869,12 @@ function Builder({
       className="flex items-center text-muted-foreground max-md:-ml-2 md:ml-1"
     >
       <DashboardActionTooltip label="Undo (Ctrl/⌘ Z)">
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="Undo"
-          disabled={saving}
-          focusableWhenDisabled
-          onClick={() => void undoStep('undo')}
-        >
+        <Button variant="ghost" size="icon" aria-label="Undo" onClick={() => void undoStep('undo')}>
           <Undo2Icon />
         </Button>
       </DashboardActionTooltip>
       <DashboardActionTooltip label="Redo (Ctrl/⌘ Shift Z)">
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="Redo"
-          disabled={saving}
-          focusableWhenDisabled
-          onClick={() => void undoStep('redo')}
-        >
+        <Button variant="ghost" size="icon" aria-label="Redo" onClick={() => void undoStep('redo')}>
           <Redo2Icon />
         </Button>
       </DashboardActionTooltip>
