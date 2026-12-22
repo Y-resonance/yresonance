@@ -1,14 +1,23 @@
+import { pathToFileURL } from 'node:url';
+import { receiveWorkbook } from '../src/excel/container.ts';
+import { threadedExporter } from '../src/excel/threads.ts';
 import { readRequestBytes } from '../src/http/body.ts';
 import { executeQueryEngineRequest } from './query-engine.ts';
 import { createQueryExecutor } from './query-executor.ts';
 
 const executeQuery = createQueryExecutor(executeQueryEngineRequest);
 
+const excel = threadedExporter(pathToFileURL('./worker.js'), 1);
 const server = Bun.serve({
   port: 8080,
-  async fetch(request) {
+  maxRequestBodySize: 42_000_000,
+  async fetch(request, server) {
     const url = new URL(request.url);
     if (url.pathname === '/ready') return Response.json({ ok: true });
+    if (url.pathname === '/excel' && request.method === 'POST') {
+      server.timeout(request, 0);
+      return receiveWorkbook(request, excel);
+    }
     if (url.pathname !== '/query' || request.method !== 'POST')
       return Response.json({ ok: false, error: 'Not found.' }, { status: 404 });
 

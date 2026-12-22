@@ -340,7 +340,7 @@ test('shared Excel downloads embed the authorized image and readable Markdown', 
   expect(response.status).toBe(200);
   expect(response.headers.get('cache-control')).toContain('no-store');
   const files = unzipSync(new Uint8Array(await response.arrayBuffer()));
-  const notes = strFromU8(files['xl/sharedStrings.xml']!);
+  const notes = strFromU8(files['xl/worksheets/sheet2.xml']!);
   expect(notes).toContain('Sales rose.');
   expect(notes).toContain('• Final notes');
   expect(notes).toContain('3. Review');

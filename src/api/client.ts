@@ -33,6 +33,7 @@ export async function callApi<T>(
       headers: {
         'Content-Type': 'application/json',
         ...analyticsHeaders(),
+        ...(request.action === 'exportExcel' ? { 'X-YRESONANCE-EXPORT': 'xlsx' } : {}),
         'X-YRESONANCE-SOURCE': options.source ?? 'gui',
         'X-YRESONANCE-SESSION': editorSessionId(),
         ...(options.trigger ? { 'X-YRESONANCE-TRIGGER': options.trigger } : {}),

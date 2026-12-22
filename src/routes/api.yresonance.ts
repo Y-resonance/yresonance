@@ -52,7 +52,7 @@ export const Route = createFileRoute('/api/yresonance')({
           input = apiRequestSchema.parse(payload);
           const parsed = input;
           const data = await withEditSession(request.headers.get('X-YRESONANCE-SESSION'), () =>
-            executeRequest(parsed),
+            executeRequest(parsed, request.signal),
           );
           const body: ApiResponse = { ok: true, data };
           trackApiRequest({

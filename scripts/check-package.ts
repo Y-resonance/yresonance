@@ -64,6 +64,7 @@ try {
     stderr: 'inherit',
   });
   await retry(listDashboards);
+  await checkExcel();
   const page = await fetch(`http://localhost:${port}/datasources`);
   const html = await page.text();
   if (!page.ok || !html.includes('<html'))
@@ -118,4 +119,43 @@ async function retry<T>(operation: () => Promise<T>) {
       await Bun.sleep(100);
     }
   }
+}
+
+async function checkExcel() {
+  const post = (body: object) =>
+    fetch(`http://localhost:${port}/api/yresonance`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  const created = await post({ action: 'createDashboard', name: 'Worker export' });
+  const {
+    data: { id },
+  } = z.object({ data: z.object({ id: z.string() }) }).parse(await created.json());
+  const widget = await post({
+    action: 'addWidget',
+    dashboardId: id,
+    pageId: id + '_page',
+    width: 4,
+    height: 3,
+    definition: {
+      type: 'text',
+      content: { schemaVersion: 'markdown-v1', document: 'Worker export' },
+    },
+  });
+  if (!widget.ok) throw new Error(await widget.text());
+  const current = await post({ action: 'getDashboard', dashboardId: id });
+  const {
+    data: {
+      dashboard: { updatedAt },
+    },
+  } = z
+    .object({ data: z.object({ dashboard: z.object({ updatedAt: z.string() }) }) })
+    .parse(await current.json());
+  const file = await post({ action: 'exportExcel', dashboardId: id, updatedAt, controlState: {} });
+  if (!file.ok) throw new Error(await file.text());
+  const { unzipSync, strFromU8 } = await import('fflate');
+  const sheets = unzipSync(new Uint8Array(await file.arrayBuffer()));
+  if (!strFromU8(sheets['xl/worksheets/sheet1.xml']!).includes('Worker export'))
+    throw new Error('The packaged worker exported the wrong sheet.');
 }

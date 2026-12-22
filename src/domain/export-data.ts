@@ -1,8 +1,7 @@
-import type { Cell } from 'write-excel-file/universal-single-thread';
-import { numericValue, type QueryResultColumn } from '#/domain/query-result';
-import type { DashboardWidget, WidgetDefinition } from '#/domain/schema';
-import { pivotTableRows, type ScaleBounds } from '#/domain/widget-results';
-import { stableStringify } from '#/domain/hash';
+import { numericValue, type QueryResultColumn } from './query-result';
+import type { DashboardWidget, WidgetDefinition } from './schema';
+import { pivotTableRows, type ScaleBounds } from './widget-results';
+import { stableStringify } from './hash';
 
 export function exportable({ definition: d }: DashboardWidget) {
   return d.type !== 'dateControl' && d.type !== 'control' && (d.type !== 'image' || !!d.assetId);
@@ -51,7 +50,7 @@ export async function collectPages(
   return { ...result, rows, comparisonRows };
 }
 
-export function sheet(definition: WidgetDefinition, result: WidgetQueryResult) {
+export function sheetRows(definition: WidgetDefinition, result: WidgetQueryResult) {
   let { columns, rows, comparisonRows = [] } = result;
   const dimensions = columns.filter((c) => c.kind === 'dimension');
   const metrics = columns.filter((c) => c.kind === 'metric');
@@ -91,21 +90,28 @@ export function sheet(definition: WidgetDefinition, result: WidgetQueryResult) {
       return numericValue(value) ?? String(value);
     });
   }
-  const data = rows.map((row) => cells(row, 'Current'));
-  if (
-    definition.type === 'table' &&
-    definition.showSummaryRow &&
-    result.summaryRow &&
-    !definition.pivotDimension
-  ) {
-    data.push(cells({ ...result.summaryRow, dimension_1: 'Summary' }, 'Current'));
+  function* data() {
+    for (const row of rows) yield cells(row, 'Current');
+    if (
+      definition.type === 'table' &&
+      definition.showSummaryRow &&
+      result.summaryRow &&
+      !definition.pivotDimension
+    ) {
+      yield cells({ ...result.summaryRow, dimension_1: 'Summary' }, 'Current');
+    }
+    const previous =
+      'comparison' in definition && definition.comparison?.mode === 'previousYear'
+        ? 'Previous year'
+        : 'Previous period';
+    for (const row of comparisonRows) yield cells(row, previous);
   }
-  const previous =
-    'comparison' in definition && definition.comparison?.mode === 'previousYear'
-      ? 'Previous year'
-      : 'Previous period';
-  for (const row of comparisonRows) data.push(cells(row, previous));
-  return { columns, data };
+  return { columns, data: data() };
+}
+
+export function sheet(definition: WidgetDefinition, result: WidgetQueryResult) {
+  const { columns, data } = sheetRows(definition, result);
+  return { columns, data: [...data] };
 }
 
 type Sheet = ReturnType<typeof sheet>;
@@ -129,7 +135,7 @@ export function delimited({ columns, data }: Sheet, separator: ',' | ';' | '\t')
     .join('\r\n');
 }
 
-export function excelCell(value: string | number | null, column: QueryResultColumn): Cell {
+export function excelCell(value: string | number | null, column: QueryResultColumn) {
   if (typeof value === 'string') {
     if (value.length > 32767) throw new Error(sizeError);
     if (column.dataType === 'date') {
@@ -142,10 +148,10 @@ export function excelCell(value: string | number | null, column: QueryResultColu
         const date = new Date(parts[1] + 'T' + (parts[2] ?? '00:00') + 'Z');
         const time = parts[2] && !/^00:00(:00)?$/.test(parts[2]);
         if (Number.isFinite(date.getTime()) && date.toISOString().startsWith(parts[1]!))
-          return { value: date, type: Date, format: time ? 'yyyy-mm-dd hh:mm:ss' : 'yyyy-mm-dd' };
+          return { value: date, format: time ? 'yyyy-mm-dd hh:mm:ss' : 'yyyy-mm-dd' };
       }
     }
-    return { value, type: String };
+    return { value };
   }
   if (value === null) return null;
   const { dataType, radix = 2, currency = 'EUR' } = column;
@@ -157,16 +163,5 @@ export function excelCell(value: string | number | null, column: QueryResultColu
     value,
     format:
       prefix + '#,##0' + decimals + (dataType === 'percent' || dataType === 'ratio' ? '%' : ''),
-  };
-}
-
-export function excelSheet({ columns, data }: Sheet) {
-  if (columns.some((c) => c.label.length > 32767)) throw new Error(sizeError);
-  return {
-    data: [
-      columns.map((c) => ({ fontWeight: 'bold' as const, value: c.label })),
-      ...data.map((row) => row.map((v, i) => excelCell(v, columns[i]!))),
-    ],
-    columns: columns.map(() => ({ width: 22 })),
   };
 }

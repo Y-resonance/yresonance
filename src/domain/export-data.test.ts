@@ -76,14 +76,12 @@ test('Excel preserves numeric dimensions, IDs and invalid date text', () => {
   expect(
     sheet(table, { columns: [count, id], rows: [{ dimension_1: '15', dimension_2: '0015' }] }).data,
   ).toEqual([[15, '0015']]);
-  expect(excelCell('2026-02-30', date)).toMatchObject({ value: '2026-02-30', type: String });
+  expect(excelCell('2026-02-30', date)).toMatchObject({ value: '2026-02-30' });
   expect(excelCell('2026-02-28 extra', date)).toMatchObject({
     value: '2026-02-28 extra',
-    type: String,
   });
   expect(excelCell('2026-02-28T15:00:00Z', date)).toMatchObject({
     value: new Date('2026-02-28T15:00:00Z'),
-    type: Date,
   });
 });
 

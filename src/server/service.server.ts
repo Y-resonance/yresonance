@@ -66,10 +66,10 @@ import {
   disconnectDatasourceConnection,
 } from '#/data/google-oauth.server';
 
-export async function executeRequest(request: ApiRequest): Promise<unknown> {
+export async function executeRequest(request: ApiRequest, signal?: AbortSignal): Promise<unknown> {
   const startedAt = Date.now();
   try {
-    const result = await dispatchRequest(request);
+    const result = await dispatchRequest(request, signal);
     // Heartbeats run every few seconds per open builder; their failures are still logged.
     if (request.action !== 'syncPresence')
       console.info('yresonance.request', {
@@ -93,7 +93,7 @@ export async function executeRequest(request: ApiRequest): Promise<unknown> {
   }
 }
 
-async function dispatchRequest(request: ApiRequest): Promise<unknown> {
+async function dispatchRequest(request: ApiRequest, signal?: AbortSignal): Promise<unknown> {
   switch (request.action) {
     case 'browseDatasource':
       return browseDatasource(request);
@@ -152,7 +152,7 @@ async function dispatchRequest(request: ApiRequest): Promise<unknown> {
       return previewWidget(request);
     case 'exportExcel': {
       const { exportExcel } = await import('./workbook.server');
-      return exportExcel(request);
+      return exportExcel(request, signal);
     }
     case 'queryWidget':
       return queryWidget(

@@ -91,7 +91,7 @@ test('Excel keeps published order and the same date across table pages at midnig
     'Notes Context - Text',
     'Notes Context - Text (2)',
   ]);
-  const strings = strFromU8(files['xl/sharedStrings.xml']!);
+  const strings = strFromU8(files['xl/worksheets/sheet1.xml']!);
   expect(strings).toContain('2026-01-14 – 2026-01-14');
   expect(queryEngine.queryCalls).toHaveLength(2);
   for (const call of queryEngine.queryCalls)
@@ -103,7 +103,7 @@ test('Excel keeps published order and the same date across table pages at midnig
   const single = await postApiRequest({ ...request, widgetId: table.id });
   const singleFiles = unzipSync(new Uint8Array(await single.arrayBuffer()));
   expect(strFromU8(singleFiles['xl/workbook.xml']!).match(/<sheet /g)).toHaveLength(1);
-  expect(strFromU8(singleFiles['xl/sharedStrings.xml']!)).toContain('South');
+  expect(strFromU8(singleFiles['xl/worksheets/sheet1.xml']!)).toContain('South');
 });
 
 test('revoking a link while a query runs prevents the workbook download', async () => {
