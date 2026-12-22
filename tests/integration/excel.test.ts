@@ -1,5 +1,6 @@
 import { strFromU8, unzipSync } from 'fflate';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
+import { yesterday } from '#/domain/dates';
 import type { DashboardDocument } from '#/domain/schema';
 import { queryEngine } from './doubles/query-engine';
 import {
@@ -12,7 +13,9 @@ import {
   signInToNewWorkspace,
 } from './fixtures';
 
-test('Excel uses the saved revision, published order and every table page', async () => {
+test('Excel keeps published order and the same date across table pages at midnight', async ({
+  onTestFinished,
+}) => {
   const source = await seedDataSource(await signInToNewWorkspace());
   const { id: dashboardId, updatedAt } = await createDashboard();
   const table = await addWidget(dashboardId, {
@@ -34,7 +37,7 @@ test('Excel uses the saved revision, published order and every table page', asyn
     dashboardId,
     updatedAt,
     controlState: {
-      dateRange: { startDate: { fixed: '2025-01-01' }, endDate: { fixed: '2025-01-31' } },
+      dateRange: { startDate: yesterday, endDate: yesterday },
     },
   };
   expect((await postApiRequest(request)).status).toBe(409);
@@ -63,13 +66,21 @@ test('Excel uses the saved revision, published order and every table page', asyn
     { dimension_1: 'North', metric_1: 10, secret: 'never export' },
     { dimension_1: 'South', metric_1: 125.25 },
   ];
-  queryEngine.answerWith((req) => ({
-    body: {
-      ok: true,
-      data: req.operation === 'query' && req.sql.includes('OFFSET 1') ? rows.slice(1) : rows,
-      metrics: { queryDurationMs: 1, queueDurationMs: 0, resultBytes: 2 },
-    },
-  }));
+  // The dashboard defaults to Europe/Berlin. Cross local midnight after page one.
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  vi.setSystemTime(new Date('2026-01-15T22:59:59Z'));
+  queryEngine.answerWith((req) => {
+    vi.setSystemTime(new Date('2026-01-15T23:00:01Z'));
+    return {
+      body: {
+        ok: true,
+        data: req.operation === 'query' && req.sql.includes('OFFSET 1') ? rows.slice(1) : rows,
+        metrics: { queryDurationMs: 1, queueDurationMs: 0, resultBytes: 2 },
+      },
+    };
+  });
   const response = await postApiRequest(request);
   expect(response.status).toBe(200);
   expect(response.headers.get('content-type')).toContain('spreadsheetml.sheet');
@@ -81,7 +92,10 @@ test('Excel uses the saved revision, published order and every table page', asyn
     'Notes Context - Text (2)',
   ]);
   const strings = strFromU8(files['xl/sharedStrings.xml']!);
-  expect(strings).toContain('2025-01-01 – 2025-01-31');
+  expect(strings).toContain('2026-01-14 – 2026-01-14');
+  expect(queryEngine.queryCalls).toHaveLength(2);
+  for (const call of queryEngine.queryCalls)
+    expect(call.parameters).toEqual(['2026-01-14', '2026-01-14']);
   expect(strings).toContain('North');
   expect(strings).toContain('South');
   expect(strings).not.toContain('never export');

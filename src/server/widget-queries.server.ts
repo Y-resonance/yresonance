@@ -76,6 +76,7 @@ export async function queryDashboardWidget(
   refresh: boolean,
   drillPath: DrillPath = [],
   sort?: WidgetSort,
+  asOf?: Date,
 ) {
   const dashboardId = dashboard.id;
   const widget = widgetById(dashboard, widgetId);
@@ -86,6 +87,7 @@ export async function queryDashboardWidget(
     state,
     widget.layout.width,
     drillPath,
+    asOf,
   );
   if (drillPath.length) {
     // Counted per query, so a control change while drilled counts again. Good enough to see which
@@ -521,6 +523,7 @@ async function prepareWidgetQuery(
   state: ControlState | undefined,
   width: number,
   drillPath: DrillPath = [],
+  asOf = new Date(),
 ) {
   const defaults = defaultControlState(dashboard);
   const controlState = validateControlState(dashboard, mergeControlState(defaults, state));
@@ -549,10 +552,10 @@ async function prepareWidgetQuery(
     ...drilled.filters,
   ];
   const dateRange = controlState.dateRange ?? dashboard.defaultDateRange;
-  const resolvedDateRange = resolveDateRange(dateRange, dashboard.timezone);
+  const resolvedDateRange = resolveDateRange(dateRange, dashboard.timezone, asOf);
   // Ranges are cut off at yesterday, so "This month" on the 1st has no complete day yet. Such a
   // range returns no rows without asking the datasource. Any other reversed range is a bad request.
-  const latest = latestQueryableDate(dashboard.timezone);
+  const latest = latestQueryableDate(dashboard.timezone, asOf);
   const noCompleteDays = resolvedDateRange.start > latest && resolvedDateRange.end === latest;
   if (!noCompleteDays && resolvedDateRange.start > resolvedDateRange.end)
     throw new ApiError(400, 'invalid_date_range', invalidRangeMessage);

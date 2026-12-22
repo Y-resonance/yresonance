@@ -157,6 +157,8 @@ export async function exportExcel(request: ExcelRequest) {
 }
 
 async function workbook(dashboard: DashboardDocument, request: ExcelRequest) {
+  // Keep the header and every query on the same day across local midnight.
+  const asOf = new Date();
   const controls = validateControlState(
     dashboard,
     mergeControlState(defaultControlState(dashboard), request.controlState),
@@ -172,6 +174,7 @@ async function workbook(dashboard: DashboardDocument, request: ExcelRequest) {
         false,
         request.drillPaths?.[widget.id],
         sort,
+        asOf,
       ),
     );
     return excelSheet(sheet(widget.definition, result));
@@ -190,6 +193,7 @@ async function workbook(dashboard: DashboardDocument, request: ExcelRequest) {
   const range = resolveDateRange(
     controls.dateRange ?? dashboard.defaultDateRange,
     dashboard.timezone,
+    asOf,
   );
   for (const page of dashboard.pages) {
     if (page.hidden) continue;
