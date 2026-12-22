@@ -239,6 +239,7 @@ export function WidgetSettings({
           <Suspense fallback={<div className="min-h-34 rounded-lg border border-input" />}>
             <RichTextEditor
               key={widget.id}
+              dashboardId={dashboardId}
               widgetId={widget.id}
               label="Text"
               value={definition.content.document}
@@ -780,18 +781,29 @@ function TitleInput({
   title: string;
   onCommit: (title: string) => void;
 }) {
-  const [draft, setDraft] = useState<string>();
+  const [draft, setDraft] = useState<{ base: string; value: string }>();
+  const conflict = draft && draft.base !== title && draft.value !== title;
   return (
-    <Input
-      id={id}
-      value={draft ?? title}
-      onChange={(event) => setDraft(event.target.value)}
-      onBlur={() => {
-        if (draft === undefined) return;
-        setDraft(undefined);
-        onCommit(draft);
-      }}
-    />
+    <>
+      <Input
+        id={id}
+        value={draft?.value ?? title}
+        onChange={(event) => setDraft({ base: draft?.base ?? title, value: event.target.value })}
+        onBlur={() => {
+          if (!draft || conflict) return;
+          setDraft(undefined);
+          if (draft.value !== title) onCommit(draft.value);
+        }}
+      />
+      {conflict && (
+        <div role="alert" className="text-sm text-destructive">
+          Title changed elsewhere. Your edit is unsaved.
+          <Button size="sm" variant="ghost" onClick={() => setDraft(undefined)}>
+            Use latest title
+          </Button>
+        </div>
+      )}
+    </>
   );
 }
 

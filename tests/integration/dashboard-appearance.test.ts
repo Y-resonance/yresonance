@@ -32,6 +32,7 @@ describe('dashboard appearance', () => {
       action: 'updateWidget',
       dashboardId: dashboard.id,
       widgetId: styled.id,
+      baseRevision: styled.revision,
       definition: { ...text, appearance: { background: 'theme:brand', backgroundOpacity: 10 } },
     });
 

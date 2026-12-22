@@ -108,3 +108,20 @@ test.describe('on a phone', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 });
+
+test('one Undo click waits for the inspector edit committed on blur', async ({ page }) => {
+  const state = await mockYresonanceApi(page, { role: 'editor' });
+  const releaseSave = Promise.withResolvers<void>();
+  await page.route('**/api/yresonance', async (route) => {
+    if (route.request().postDataJSON().action === 'updateWidget') await releaseSave.promise;
+    await route.fallback();
+  });
+  await page.goto('/dashboards/dash_demo');
+  await page.getByRole('button', { name: 'Edit Media spend' }).click();
+  await page.getByRole('complementary').getByLabel('Title', { exact: true }).fill('New spend');
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(page.getByRole('status', { name: 'Saving changes' })).toBeVisible();
+  expect(state.undoRequests).toEqual([]);
+  releaseSave.resolve();
+  await expect.poll(() => state.undoRequests).toEqual(['undo']);
+});

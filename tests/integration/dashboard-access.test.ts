@@ -207,6 +207,7 @@ describe('dashboard grants', () => {
         action: 'updateWidget',
         dashboardId: dashboard.id,
         widgetId: widget.id,
+        baseRevision: widget.revision,
         definition: scorecardDefinition(source),
       }),
       { status: 403, code: 'dashboard_access_denied' },
@@ -240,6 +241,7 @@ describe('dashboard grants', () => {
       action: 'updateWidget',
       dashboardId: dashboard.id,
       widgetId: widget.id,
+      baseRevision: widget.revision,
       definition: { ...scorecardDefinition(source), title: 'Revenue, revised' },
     });
     const afterEdit = (await callService({
@@ -285,6 +287,7 @@ describe('widget updates', () => {
       action: 'updateWidget',
       dashboardId: dashboard.id,
       widgetId: widget.id,
+      baseRevision: widget.revision,
       definition: {
         ...scorecardDefinition(source),
         title: 'Cost per view',
@@ -415,6 +418,7 @@ describe('date controls', () => {
         action: 'updateWidget',
         dashboardId: dashboard.id,
         widgetId: text.id,
+        baseRevision: text.revision,
         definition: { type: 'dateControl' },
       }),
       { status: 400, code: 'date_control_exists' },
@@ -425,6 +429,7 @@ describe('date controls', () => {
         action: 'updateWidget',
         dashboardId: dashboard.id,
         widgetId: dateControl.id,
+        baseRevision: dateControl.revision,
         definition: { type: 'dateControl' },
       }),
     ).resolves.toMatchObject({ widget: { id: dateControl.id } });

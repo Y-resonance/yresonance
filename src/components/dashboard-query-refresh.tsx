@@ -1,3 +1,4 @@
+import { DashboardActionTooltip } from '#/components/dashboard-action-tooltip';
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { Button } from './ui/button';
@@ -34,16 +35,18 @@ export function DashboardQueryRefresh({
 export function DashboardRefreshButton() {
   const { pending, refresh } = useContext(RefreshContext);
   return (
-    <Button
-      variant="ghost"
-      size="icon"
-      aria-label="Fetch fresh data"
-      title="Fetch fresh data"
-      disabled={pending > 0}
-      onClick={refresh}
-    >
-      <RefreshCw className={pending > 0 ? 'motion-safe:animate-spin' : undefined} />
-    </Button>
+    <DashboardActionTooltip label="Fetch fresh data">
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label="Fetch fresh data"
+        className="text-muted-foreground"
+        disabled={pending > 0}
+        onClick={refresh}
+      >
+        <RefreshCw className={pending > 0 ? 'motion-safe:animate-spin' : undefined} />
+      </Button>
+    </DashboardActionTooltip>
   );
 }
 

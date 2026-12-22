@@ -1,4 +1,4 @@
-import { unsavedText } from './text-drafts';
+import { discardDraft, reportDraftFailure, unsavedText } from './text-drafts';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
   EditorContent,
@@ -113,11 +113,13 @@ function rememberText(widgetId: string, text: string) {
  * user actually changed the text. `onCommit` resolves to whether the save worked.
  */
 export default function RichTextEditor({
+  dashboardId,
   widgetId,
   label,
   value,
   onCommit,
 }: {
+  dashboardId: string;
   widgetId: string;
   label: string;
   value: string;
@@ -130,9 +132,14 @@ export default function RichTextEditor({
   const dirty = useRef(false);
   const pauseTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const typingTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const commitRef = useRef(onCommit);
+  // A refresh can replace the save callback while the editor still holds a local draft.
+  const base = useRef(
+    unsavedText.get(widgetId)?.base ?? knownText.get(widgetId)?.at(-1) ?? value.trimEnd(),
+  );
+  const [conflict, setConflict] = useState(false);
+  const commitRef = useRef({ onCommit, value });
   useEffect(() => {
-    commitRef.current = onCommit;
+    commitRef.current = { onCommit, value };
   });
 
   async function save(editor: Editor, trigger?: 'autosave') {
@@ -143,11 +150,24 @@ export default function RichTextEditor({
     dirty.current = false;
     // Leading spaces can mark an indented code block, so only the end is trimmed.
     const markdown = editor.getMarkdown().trimEnd();
-    const entry = { markdown, failed: false };
+    const pending = unsavedText.get(widgetId);
+    const entry = { markdown, base: base.current, failed: false };
     unsavedText.set(widgetId, entry);
     window.addEventListener('beforeunload', warnAboutUnsavedText);
-    const saved = await commitRef.current(markdown, trigger);
-    if (saved) rememberText(widgetId, markdown);
+    const latest = commitRef.current.value.trimEnd();
+    if (latest !== base.current && (pending?.failed || latest !== pending?.markdown)) {
+      entry.failed = true;
+      setConflict(true);
+      reportDraftFailure(dashboardId, widgetId, new Error('Text changed elsewhere.'));
+      return;
+    }
+    const saved = await commitRef.current.onCommit(markdown, trigger);
+    if (saved) {
+      rememberText(widgetId, markdown);
+      base.current = markdown;
+      const newer = unsavedText.get(widgetId);
+      if (newer) newer.base = markdown;
+    }
     // A newer save has replaced this entry and covers this text, so only the latest one decides.
     if (unsavedText.get(widgetId) !== entry) return;
     if (saved) unsavedText.delete(widgetId);
@@ -216,6 +236,7 @@ export default function RichTextEditor({
       knownText.get(widgetId)?.includes(text)
     )
       return;
+    base.current = text;
     rememberText(widgetId, text);
     if (editor.getMarkdown().trimEnd() === text) return;
     editor.commands.setContent(value, { contentType: 'markdown', emitUpdate: false });
@@ -257,6 +278,25 @@ export default function RichTextEditor({
           onExpand={expanded ? undefined : () => setExpanded(true)}
         />
       ) : null}
+      {conflict && editor && (
+        <div role="alert" className="px-2 text-sm text-destructive">
+          Text changed elsewhere. Your draft is unsaved.
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              dirty.current = false;
+              discardDraft(widgetId);
+              base.current = value.trimEnd();
+              rememberText(widgetId, base.current);
+              editor.commands.setContent(value, { contentType: 'markdown', emitUpdate: false });
+              setConflict(false);
+            }}
+          >
+            Use latest text
+          </Button>
+        </div>
+      )}
       <EditorContent
         editor={editor}
         className={cn(

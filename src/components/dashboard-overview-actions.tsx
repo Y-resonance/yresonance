@@ -98,7 +98,7 @@ export function DashboardOverviewActions({
           </TooltipTrigger>
           <TooltipContent>Rename</TooltipContent>
         </Tooltip>
-        <DuplicateDashboard dashboard={dashboard} dataSources={dataSources} compact />
+        <DuplicateDashboard dashboard={dashboard} dataSources={dataSources} size="icon-sm" />
         <DashboardSharing
           dashboardId={dashboard.id}
           sharing={sharing}

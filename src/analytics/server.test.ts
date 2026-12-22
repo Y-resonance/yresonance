@@ -250,6 +250,7 @@ describe('server analytics delivery', () => {
         action: 'updateWidget',
         dashboardId: 'dash_123',
         widgetId: 'w_text',
+        baseRevision: 'initial',
         definition: {
           type: 'text',
           content: {

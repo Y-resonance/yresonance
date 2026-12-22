@@ -19,18 +19,17 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '#/components/ui/tooltip
 
 /**
  * Copies a dashboard under a new name and optionally swaps each datasource it uses for another
- * one in the workspace. Opens the copy when it is stored. `compact` renders an icon trigger for
- * the dashboard list.
+ * one in the workspace. Opens the copy when it is stored.
  */
 export function DuplicateDashboard({
   dashboard,
   dataSources,
-  compact = false,
+  size = 'icon',
   disabled = false,
 }: {
   dashboard: { id: string; name: string; dataSourceIds: string[] };
   dataSources: Array<{ id: string; name: string }>;
-  compact?: boolean;
+  size?: 'icon' | 'icon-sm';
   // The server copies the stored version, so the builder blocks this while edits are unsaved.
   disabled?: boolean;
 }) {
@@ -73,24 +72,19 @@ export function DuplicateDashboard({
 
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
-      {compact ? (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <DialogTrigger
-                render={<Button variant="ghost" size="icon-sm" aria-label="Duplicate" />}
-              />
-            }
-          >
-            <CopyIcon aria-hidden="true" />
-          </TooltipTrigger>
-          <TooltipContent>Duplicate</TooltipContent>
-        </Tooltip>
-      ) : (
-        <DialogTrigger render={<Button variant="outline" disabled={disabled} />}>
-          Duplicate
-        </DialogTrigger>
-      )}
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <DialogTrigger
+              disabled={disabled}
+              render={<Button variant="ghost" size={size} aria-label="Duplicate" />}
+            />
+          }
+        >
+          <CopyIcon aria-hidden="true" />
+        </TooltipTrigger>
+        <TooltipContent>Duplicate</TooltipContent>
+      </Tooltip>
       <DialogContent showCloseButton={!pending}>
         <DialogHeader>
           <DialogTitle>Duplicate dashboard</DialogTitle>

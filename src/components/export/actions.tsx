@@ -1,3 +1,4 @@
+import { DashboardActionTooltip } from '#/components/dashboard-action-tooltip';
 import { actionFailed } from '#/components/action-feedback';
 import { DashboardQueryRefresh } from '../dashboard-query-refresh';
 import {
@@ -220,17 +221,23 @@ export function DashboardSession({
   );
 }
 
-export function ExportButton() {
+export function ExportButton({ compact = false }: { compact?: boolean }) {
   const context = useContext(Context);
-  return (
+  const button = (
     <Button
-      variant="outline"
+      variant={compact ? 'ghost' : 'outline'}
+      size={compact ? 'icon' : 'default'}
       disabled={!context || context.busy}
       onClick={() => void context?.run({ format: 'pdf' }).catch(() => {})}
     >
       <Download />
-      Export PDF
+      <span className={compact ? 'sr-only' : undefined}>Export PDF</span>
     </Button>
+  );
+  return compact ? (
+    <DashboardActionTooltip label="Export PDF">{button}</DashboardActionTooltip>
+  ) : (
+    button
   );
 }
 

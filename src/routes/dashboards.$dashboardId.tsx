@@ -1,3 +1,4 @@
+import { DashboardActionTooltip } from '#/components/dashboard-action-tooltip';
 import { useFailedText } from '#/components/dashboard-builder/text-drafts';
 import { actionFailed } from '#/components/action-feedback';
 import { DashboardSession, ExportButton } from '#/components/export/actions';
@@ -34,16 +35,10 @@ import {
   parseDateRangeSearch,
   sameDateRange,
 } from '#/domain/date-range-search';
-import {
-  activateAgentModeFromToolUse,
-  initialAgentModeState,
-  selectAgentMode,
-} from '#/domain/agent-mode';
 import type { ControlState, DashboardWidget, WidgetSort } from '#/domain/schema';
 import { parseSortSearch, sortSearchValue } from '#/domain/table-sort';
 import { stableStringify } from '#/domain/hash';
 import { pageTitle, usePageTitle } from '#/lib/page-title';
-import { cn } from '#/lib/utils';
 import { useWebMcpTools } from '#/webmcp/use-webmcp-tools';
 import { appName } from '#/lib/app-name';
 
@@ -92,7 +87,6 @@ function DashboardContent() {
   const failedText = useFailedText(dashboardId, payload?.dashboard);
   const [actionStatus, setSaveStatus] = useState<DashboardSaveStatus>('saved');
   const saveStatus = failedText && actionStatus === 'saved' ? 'error' : actionStatus;
-  const [agentMode, setAgentMode] = useState(initialAgentModeState);
   const [queryInputsRevision, setQueryInputsRevision] = useState(0);
   // Reads join an identical one already running, but that one can predate the save asking for this
   // refresh. Loading one at a time keeps refreshes from joining each other.
@@ -149,20 +143,16 @@ function DashboardContent() {
   }, [refreshSharing]);
   const canEdit = payload?.role === 'admin' || payload?.role === 'editor';
   const previewingAsViewer = canEdit && search.preview === 'viewer';
-  // Viewer preview removes editor permissions and WebMCP write tools. Agent mode only swaps out
-  // the editing controls, so the agent can keep changing the dashboard while the user watches.
   const editing = canEdit && !previewingAsViewer;
-  const activateAgentMode = useCallback(() => setAgentMode(activateAgentModeFromToolUse), []);
   usePageTitle(payload?.dashboard.name ?? 'Dashboard');
-  const { available: webMcpAvailable } = useWebMcpTools({
+  useWebMcpTools({
     dashboardId,
-    canCreate: Boolean(payload),
+    canCreate: editing,
     canEdit: editing,
     isAdmin: payload?.role === 'admin' && editing,
-    onToolUse: activateAgentMode,
     onMutation: refreshAfterTool,
   });
-  // Only editors with the builder (or agent mode) open take part. A heartbeat that sees a newer
+  // Only editors with the builder open take part. A heartbeat that sees a newer
   // save than the one shown reloads, unless this tab is saving itself: its own refresh follows.
   const shownUpdatedAt = useRef<string>(undefined);
   shownUpdatedAt.current = payload?.dashboard.updatedAt;
@@ -196,8 +186,7 @@ function DashboardContent() {
   const loadError = error ?? (payload ? undefined : dashboardQuery.error?.message);
   // The sidebar lists the pages and offers their actions, so this route only reports to it.
   useTrackPageView(payload?.dashboard.id, activePage?.id);
-  const building = editing && !agentMode.enabled;
-  const sorts = building ? undefined : parseSortSearch(search.sort);
+  const sorts = editing ? undefined : parseSortSearch(search.sort);
   const changeSorts = (next: Record<string, WidgetSort>) =>
     void navigate({
       search: (current) => ({ ...current, sort: sortSearchValue(next) }),
@@ -227,6 +216,7 @@ function DashboardContent() {
         throw new Error('This table changed since it was shown. Reload it to sort.');
       await callApi({
         action: 'updateWidget',
+        baseRevision: current.revision!,
         dashboardId,
         widgetId: widget.id,
         definition: { ...current.definition, sort: sort ? [sort] : undefined },
@@ -260,7 +250,7 @@ function DashboardContent() {
       disabled={saveStatus !== 'saved'}
       inputsRevision={queryInputsRevision}
     >
-      <main className="mx-auto w-full max-w-[100rem] px-4 py-6 sm:px-6">
+      <main className="mx-auto w-full max-w-[100rem] px-4 pt-3 pb-6 sm:px-6">
         {/* A failed refresh must not take down a loaded dashboard, so it shows an alert instead. */}
         {!payload ? (
           loadError ? (
@@ -269,33 +259,32 @@ function DashboardContent() {
             <LoadingState />
           )
         ) : (
-          <div className="flex flex-col gap-5">
+          <div className="flex flex-col gap-3">
             {/* The dashboard name sits in the app header. The editor controls stay put in both
               modes so the switch never moves under the cursor, even though a real viewer sees
               neither of them. */}
-            <div className="flex max-w-full flex-wrap items-start gap-3 sm:items-center">
-              <DataAvailability
-                dashboardId={dashboardId}
-                pageId={activePage?.id}
-                version={payload.dashboard.updatedAt}
-              />
-              <DashboardRefreshButton />
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+              <div className="flex items-center gap-1 max-sm:w-full">
+                <DataAvailability
+                  dashboardId={dashboardId}
+                  pageId={activePage?.id}
+                  version={payload.dashboard.updatedAt}
+                />
+                <DashboardRefreshButton />
+                {canEdit && (
+                  <div className="ml-1 flex shrink-0 items-center sm:ml-2">
+                    <PresentEditors editors={presence.editors} />
+                    <SaveStatusIndicator status={saveStatus} />
+                  </div>
+                )}
+              </div>
               {!canEdit && <ExportButton />}
               {canEdit ? (
-                <div className="flex min-w-0 flex-wrap items-center gap-3">
-                  <PresentEditors editors={presence.editors} />
-                  {editing && webMcpAvailable ? (
-                    <Label className="text-muted-foreground" htmlFor="agent-mode">
-                      Agent mode
-                      <Switch
-                        id="agent-mode"
-                        checked={agentMode.enabled}
-                        onCheckedChange={(checked) => setAgentMode(selectAgentMode(checked))}
-                      />
-                    </Label>
-                  ) : null}
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 max-sm:w-full sm:gap-x-5">
                   <Label className="text-muted-foreground" htmlFor="viewer-mode">
-                    Viewer mode
+                    <span>
+                      Viewer<span className="max-sm:sr-only"> mode</span>
+                    </span>
                     <Switch
                       id="viewer-mode"
                       checked={previewingAsViewer}
@@ -309,40 +298,44 @@ function DashboardContent() {
                       }
                     />
                   </Label>
-                  <SaveStatusIndicator status={saveStatus} />
-                  <DuplicateDashboard
-                    dashboard={{
-                      id: dashboardId,
-                      name: payload.dashboard.name,
-                      dataSourceIds: [
-                        ...new Set(
-                          dashboardWidgets(payload.dashboard).flatMap((widget) =>
-                            'dataSourceId' in widget.definition
-                              ? [widget.definition.dataSourceId]
-                              : [],
+                  <div className="ml-auto flex items-center text-muted-foreground sm:gap-1">
+                    <DuplicateDashboard
+                      dashboard={{
+                        id: dashboardId,
+                        name: payload.dashboard.name,
+                        dataSourceIds: [
+                          ...new Set(
+                            dashboardWidgets(payload.dashboard).flatMap((widget) =>
+                              'dataSourceId' in widget.definition
+                                ? [widget.definition.dataSourceId]
+                                : [],
+                            ),
                           ),
-                        ),
-                      ],
-                    }}
-                    dataSources={payload.dataSources}
-                    disabled={saveStatus !== 'saved'}
-                  />
-                  <ExportButton />
-                  <DashboardSharing
-                    dashboardId={dashboardId}
-                    sharing={payload.sharing ?? { links: [], grants: [] }}
-                    refresh={refreshSharing}
-                  />
-                  <Link
-                    className={cn(buttonVariants({ variant: 'outline', size: 'icon' }))}
-                    aria-label="Settings"
-                    title="Settings"
-                    to="/dashboards/$dashboardId/settings"
-                    params={{ dashboardId }}
-                    search={{ page: search.page }}
-                  >
-                    <SettingsIcon />
-                  </Link>
+                        ],
+                      }}
+                      dataSources={payload.dataSources}
+                      disabled={saveStatus !== 'saved'}
+                    />
+                    <ExportButton compact />
+                    <DashboardActionTooltip label="Settings">
+                      <Link
+                        className={buttonVariants({ variant: 'ghost', size: 'icon' })}
+                        aria-label="Settings"
+                        to="/dashboards/$dashboardId/settings"
+                        params={{ dashboardId }}
+                        search={{ page: search.page }}
+                      >
+                        <SettingsIcon />
+                      </Link>
+                    </DashboardActionTooltip>
+                    <div className="ml-1 text-foreground">
+                      <DashboardSharing
+                        dashboardId={dashboardId}
+                        sharing={payload.sharing ?? { links: [], grants: [] }}
+                        refresh={refreshSharing}
+                      />
+                    </div>
+                  </div>
                 </div>
               ) : null}
             </div>
@@ -355,7 +348,7 @@ function DashboardContent() {
               </Alert>
             ) : null}
             {activePage ? (
-              building ? (
+              editing ? (
                 <DashboardBuilder
                   key={activePage.id}
                   controlState={builderControlState}

@@ -259,7 +259,10 @@ Sized for two or three editors on one dashboard at a time, occasionally (#221).
   Removing a page fails while someone else holds a widget on it. A claim does not wait for a save
   already past its lock check; for a few editors that millisecond window is accepted.
 - Agents follow the same rules. An agent's edit briefly claims the widget it changed in its user's
-  colour, and a held widget fails the tool call with `widget_locked`.
+  colour, and a held widget fails the tool call with `widget_locked`. The builder and an agent
+  can share a tab and its locks. Because `updateWidget` replaces a whole definition, it requires
+  the revision the edit started from. A stale revision fails with `widget_conflict` so the
+  caller can reapply its change to the newer definition. Moving a widget keeps its revision.
 - Only editors with the builder open see each other. Viewers are neither shown nor see anyone.
 - Every save also writes `dashboard_versions` in the same transaction. Saves by one person within
   10 minutes update their latest version (text autosaves while typing); about 100 versions are

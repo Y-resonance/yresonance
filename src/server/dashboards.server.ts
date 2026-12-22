@@ -8,6 +8,7 @@ import {
   dashboardFavorites,
 } from '#/db/schema';
 import { eq, inArray, and, isNull } from 'drizzle-orm';
+import { hashJson } from '#/domain/hash';
 import { ApiError } from './errors';
 import { type ApiRequest } from '#/api/contracts';
 import {
@@ -150,6 +151,14 @@ function favoritesFirst<T extends { favorite: boolean }>(dashboards: T[]) {
 
 export async function getDashboard(id: string, shareToken?: string, includeSharing = true) {
   const access = await authorizeDashboard(id, 'viewer', shareToken);
+  // Give legacy widgets a stable base even across restores of older versions.
+  if (access.role === 'editor' || access.role === 'admin') {
+    await Promise.all(
+      dashboardWidgets(access.document).map(async (widget) => {
+        widget.revision ??= await hashJson(widget.definition);
+      }),
+    );
+  }
   const referencedSourceIds = [
     ...new Set(
       dashboardWidgets(access.document).flatMap((widget) =>
@@ -524,6 +533,7 @@ export async function addWidget(request: Extract<ApiRequest, { action: 'addWidge
     id,
     layout: appendPlacement(page.widgets, request.width, request.height, access.document.columns),
     definition,
+    revision: crypto.randomUUID(),
     definitionHash: await definitionHash(
       definition,
       access.document.workspaceId,
@@ -551,6 +561,13 @@ export async function addWidget(request: Extract<ApiRequest, { action: 'addWidge
 export async function updateWidget(request: Extract<ApiRequest, { action: 'updateWidget' }>) {
   const access = await authorizeDashboard(request.dashboardId, 'editor');
   const existing = widgetById(access.document, request.widgetId);
+  if (request.baseRevision !== (existing.revision ?? (await hashJson(existing.definition)))) {
+    throw new ApiError(
+      409,
+      'widget_conflict',
+      'This widget changed. Reload it and reapply your edit.',
+    );
+  }
   const definition = withDateControlDefault(request.definition);
   assertSingleDateControl(access.document, definition, existing.id);
   const context =
@@ -561,6 +578,7 @@ export async function updateWidget(request: Extract<ApiRequest, { action: 'updat
   const widget = {
     ...existing,
     definition,
+    revision: crypto.randomUUID(),
     definitionHash: await definitionHash(
       definition,
       access.document.workspaceId,

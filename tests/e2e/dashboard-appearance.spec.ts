@@ -46,14 +46,7 @@ test.describe('desktop', () => {
     const builderCard = (widgetId: string) =>
       page.locator(`[data-widget-id="${widgetId}"] [data-slot="card"]`);
 
-    // The link is a real anchor styled as a button, so it has to match the Share button beside it.
-    const settingsLink = page.getByRole('link', { name: 'Settings' });
-    const borderColor = (locator: Locator) =>
-      locator.evaluate((element) => getComputedStyle(element).borderTopColor);
-    expect(await borderColor(settingsLink)).toBe(
-      await borderColor(page.getByRole('button', { name: 'Share' })),
-    );
-    await settingsLink.click();
+    await page.getByRole('link', { name: 'Settings' }).click();
     await expect(page).toHaveURL(/\/dashboards\/dash_demo\/settings/);
     const themeRadius = page.getByLabel('Style: border radius');
     await themeRadius.fill('0');

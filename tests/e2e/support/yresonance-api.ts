@@ -16,7 +16,7 @@ function widget(
   layout: DashboardWidget['layout'],
   definition: DashboardWidget['definition'],
 ): DashboardWidget {
-  return { id, layout, definition, definitionHash: `hash_${id}` };
+  return { id, layout, definition, revision: crypto.randomUUID(), definitionHash: `hash_${id}` };
 }
 
 export const dataSourceId = 'src_reporting';
@@ -282,6 +282,9 @@ export async function mockYresonanceApi(page: Page, options: MockOptions = {}) {
         return ok(route, [{ id: state.dashboard.id, name: state.dashboard.name }]);
       case 'getSharedDashboard':
       case 'getDashboard':
+        for (const page of state.dashboard.pages) {
+          for (const item of page.widgets) item.revision ??= crypto.randomUUID();
+        }
         return ok(route, {
           dashboard:
             options.role === 'viewer' || request.action === 'getSharedDashboard'
@@ -412,6 +415,15 @@ export async function mockYresonanceApi(page: Page, options: MockOptions = {}) {
         return ok(route, { widget: added });
       }
       case 'updateWidget': {
+        const current = targetPage.widgets.find((item) => item.id === request.widgetId);
+        if (current?.revision !== request.baseRevision)
+          return route.fulfill({
+            status: 409,
+            json: {
+              ok: false,
+              error: { code: 'widget_conflict', message: 'This widget changed.' },
+            },
+          });
         state.dashboard = {
           ...state.dashboard,
           pages: state.dashboard.pages.map((page) =>
@@ -423,6 +435,7 @@ export async function mockYresonanceApi(page: Page, options: MockOptions = {}) {
                       ? {
                           ...item,
                           definition: request.definition!,
+                          revision: crypto.randomUUID(),
                           definitionHash: `hash_${Date.now()}`,
                         }
                       : item,
