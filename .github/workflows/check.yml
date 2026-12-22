@@ -18,10 +18,17 @@ jobs:
   check:
     name: Lint, types, and unit tests
     runs-on: blacksmith-4vcpu-ubuntu-2404
+    outputs:
+      docs: ${{ steps.scope.outputs.docs }}
+      ui: ${{ steps.scope.outputs.ui }}
+      clerk: ${{ steps.scope.outputs.clerk }}
     steps:
       - uses: useblacksmith/checkout@v1
         with:
           persist-credentials: false
+          fetch-depth: 2
+      - id: scope
+        run: bash scripts/ci-scope.sh >> "$GITHUB_OUTPUT"
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
@@ -38,13 +45,18 @@ jobs:
           fi
       - run: bun run check
       - name: Setup Blacksmith Builder
+        if: steps.scope.outputs.docs != 'true'
         uses: useblacksmith/setup-docker-builder@v2
       # The only Vite production build in this pipeline; the dry run reads its output.
       - run: bun run build
+        if: steps.scope.outputs.docs != 'true'
       - name: Validate the deployment package
+        if: steps.scope.outputs.docs != 'true'
         run: bun run deploy:dry-run
 
   integration:
+    needs: check
+    if: needs.check.outputs.docs != 'true'
     name: Worker integration tests
     runs-on: blacksmith-4vcpu-ubuntu-2404
     services:
@@ -73,61 +85,21 @@ jobs:
           node-version: 26.15.1
       - run: bun install --frozen-lockfile
       - run: bun run test:integration
-
-  package:
-    name: npm package in a fresh project
-    runs-on: blacksmith-4vcpu-ubuntu-2404
-    services:
-      postgres:
-        image: postgres:18
+      - name: npm package in a fresh project
         env:
-          POSTGRES_USER: yresonance
-          POSTGRES_PASSWORD: yresonance
-          POSTGRES_DB: yresonance_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U yresonance"
-          --health-interval 2s --health-timeout 3s --health-retries 20
-    steps:
-      - uses: useblacksmith/checkout@v1
-        with:
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.5
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26.15.1
-      - run: bun install --frozen-lockfile
-      # Packs the package, then installs, builds, migrates and runs it as a self-hoster would.
-      - run: bun run test:package
+          TEST_DATABASE_URL: postgres://yresonance:yresonance@localhost:5432/package_test
+        run: |
+          PGPASSWORD=yresonance createdb -h localhost -U yresonance package_test
+          bun run test:package
 
   # Builder and datasource screens against a mocked API and a stand-in session. No secrets.
   browser-ui:
-    name: UI, mocked API (${{ matrix.shard }}/2)
+    name: UI, mocked API
     runs-on: blacksmith-4vcpu-ubuntu-2404
     # Renovate PRs skip the browser suites to save runner minutes. They still run on main
     # after the merge, and the deploy waits for them.
-    if: github.event.pull_request.user.login != 'renovate[bot]'
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2]
-    services:
-      postgres:
-        image: postgres:18
-        env:
-          POSTGRES_USER: yresonance
-          POSTGRES_PASSWORD: yresonance
-          POSTGRES_DB: yresonance_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U yresonance"
-          --health-interval 2s --health-timeout 3s --health-retries 20
-    env:
-      CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: postgres://yresonance:yresonance@localhost:5432/yresonance_test
+    needs: check
+    if: needs.check.outputs.ui == 'true' && github.event.pull_request.user.login != 'renovate[bot]'
     steps:
       - uses: useblacksmith/checkout@v1
         with:
@@ -139,13 +111,12 @@ jobs:
         with:
           node-version: 26.15.1
       - run: bun install --frozen-lockfile
-      - run: bun run db:migrate:check
-      - run: bunx playwright install --with-deps --only-shell chromium
-      - run: bun run test:e2e:ui --shard=${{ matrix.shard }}/2
+      - run: bash scripts/ci-chromium.sh
+      - run: bun run test:e2e:ui
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report-ui-${{ matrix.shard }}
+          name: playwright-report-ui
           path: playwright-report/
           retention-days: 7
           if-no-files-found: ignore
@@ -157,7 +128,8 @@ jobs:
     runs-on: blacksmith-4vcpu-ubuntu-2404
     # Renovate PRs skip the browser suites to save runner minutes. They still run on main
     # after the merge, and the deploy waits for them.
-    if: github.event.pull_request.user.login != 'renovate[bot]'
+    needs: check
+    if: needs.check.outputs.docs != 'true' && github.event.pull_request.user.login != 'renovate[bot]'
     services:
       postgres:
         image: postgres:18
@@ -184,7 +156,7 @@ jobs:
           node-version: 26.15.1
       - run: bun install --frozen-lockfile
       - run: bun run db:migrate:check
-      - run: bunx playwright install --with-deps --only-shell chromium
+      - run: bash scripts/ci-chromium.sh
       - run: bun run test:e2e:full-stack
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
@@ -200,10 +172,12 @@ jobs:
     runs-on: blacksmith-4vcpu-ubuntu-2404
     # Forks never receive the Clerk secrets, so the job would fail for reasons a contributor
     # cannot act on. Renovate PRs skip it like the other browser suites.
+    needs: check
     if: >-
-      github.event_name != 'pull_request' ||
+      needs.check.outputs.clerk == 'true' &&
+      (github.event_name != 'pull_request' ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.pull_request.user.login != 'renovate[bot]')
+      github.event.pull_request.user.login != 'renovate[bot]'))
     services:
       postgres:
         image: postgres:18
@@ -254,7 +228,7 @@ jobs:
           } > .env.local
       - run: bun install --frozen-lockfile
       - run: bun run db:migrate:check
-      - run: bunx playwright install --with-deps --only-shell chromium
+      - run: bash scripts/ci-chromium.sh
       - run: bun run test:e2e:clerk
         env:
           VITE_CLERK_PUBLISHABLE_KEY: ${{ vars.VITE_CLERK_PUBLISHABLE_KEY }}
@@ -270,8 +244,10 @@ jobs:
           if-no-files-found: ignore
 
   analytics-backends:
+    needs: check
+    if: needs.check.outputs.docs != 'true'
     name: DuckDB and ClickHouse parity
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: blacksmith-2vcpu-ubuntu-2404
     services:
       clickhouse:
         image: clickhouse/clickhouse-server:26.11.19.9

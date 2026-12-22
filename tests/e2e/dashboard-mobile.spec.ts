@@ -107,3 +107,14 @@ test('changing the date control default applies it to the dashboard', async ({ p
     'Last 7 days',
   );
 });
+
+test('the mobile builder canvas uses the dashboard theme', async ({ page }) => {
+  const state = await mockYresonanceApi(page, { role: 'editor' });
+  state.dashboard.theme = { brandColor: '#7c3aed', chartPalette: 'brand' };
+  await page.goto('/dashboards/dash_demo');
+
+  const card = page.locator('[data-widget-id="w_spend"] [data-slot="card"]');
+  await expect
+    .poll(() => card.evaluate((element) => getComputedStyle(element).getPropertyValue('--chart-1')))
+    .toMatch(/^oklch\(/);
+});

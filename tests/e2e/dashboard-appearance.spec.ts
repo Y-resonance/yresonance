@@ -28,13 +28,11 @@ const leaveReadsUnanswered = (page: Page) =>
   });
 
 test.describe('desktop', () => {
-  // The project's mobile device settings would otherwise apply; the mobile test below keeps them.
   test.use({ viewport: { width: 1280, height: 900 }, isMobile: false, hasTouch: false });
 
   test('theme defaults restyle every widget, an override wins, and viewers see the same', async ({
     page,
   }) => {
-    test.skip(test.info().project.name !== 'desktop-ui', 'The inspector sits beside the canvas.');
     const state = await mockYresonanceApi(page, { role: 'editor' });
     const actions: unknown[] = [];
     page.on('request', (request) => {
@@ -82,7 +80,6 @@ test.describe('desktop', () => {
   });
 
   test('a value above the limit snaps to it instead of being discarded', async ({ page }) => {
-    test.skip(test.info().project.name !== 'desktop-ui', 'The inspector sits beside the canvas.');
     const state = await mockYresonanceApi(page, { role: 'editor' });
     await page.goto('/dashboards/dash_demo/settings');
     const weight = page.getByLabel('Style: border weight');
@@ -100,7 +97,6 @@ test.describe('desktop', () => {
   test('text style buttons apply a value and a second press returns to the default', async ({
     page,
   }) => {
-    test.skip(test.info().project.name !== 'desktop-ui', 'The inspector sits beside the canvas.');
     const state = await mockYresonanceApi(page, { role: 'editor' });
     await page.goto('/dashboards/dash_demo');
     await expect(page.getByRole('status', { name: 'Changes saved' })).toBeVisible();
@@ -135,7 +131,6 @@ test.describe('desktop', () => {
   test('scorecard values take their own style, sized around the fluid default', async ({
     page,
   }) => {
-    test.skip(test.info().project.name !== 'desktop-ui', 'The inspector sits beside the canvas.');
     const state = await mockYresonanceApi(page, { role: 'editor' });
     await page.goto('/dashboards/dash_demo');
     await expect(page.getByRole('status', { name: 'Changes saved' })).toBeVisible();
@@ -172,7 +167,6 @@ test.describe('desktop', () => {
   });
 
   test('format buttons combine, and a new line style replaces the other', async ({ page }) => {
-    test.skip(test.info().project.name !== 'desktop-ui', 'The inspector sits beside the canvas.');
     const state = await mockYresonanceApi(page, { role: 'editor' });
     await page.goto('/dashboards/dash_demo');
     await expect(page.getByRole('status', { name: 'Changes saved' })).toBeVisible();
@@ -212,7 +206,6 @@ test.describe('desktop', () => {
   });
 
   test('title style presses stack up while an earlier one is saving', async ({ page }) => {
-    test.skip(test.info().project.name !== 'desktop-ui', 'The inspector sits beside the canvas.');
     const state = await mockYresonanceApi(page, { role: 'editor' });
     await page.goto('/dashboards/dash_demo');
     await expect(page.getByRole('status', { name: 'Changes saved' })).toBeVisible();
@@ -253,7 +246,6 @@ test.describe('desktop', () => {
   });
 
   test('format buttons keep a weight only tools can set', async ({ page }) => {
-    test.skip(test.info().project.name !== 'desktop-ui', 'The inspector sits beside the canvas.');
     const state = await mockYresonanceApi(page, { role: 'editor' });
     const spend = () => {
       const widget = state.dashboard.pages[0].widgets.find((item) => item.id === 'w_spend');
@@ -277,7 +269,6 @@ test.describe('desktop', () => {
   });
 
   test('a title typed while a style is saving survives the save', async ({ page }) => {
-    test.skip(test.info().project.name !== 'desktop-ui', 'The inspector sits beside the canvas.');
     const state = await mockYresonanceApi(page, { role: 'editor' });
     await page.goto('/dashboards/dash_demo');
     await expect(page.getByRole('status', { name: 'Changes saved' })).toBeVisible();
@@ -322,7 +313,6 @@ test.describe('desktop', () => {
   });
 
   test('the refresh after a failed save does not undo a newer edit', async ({ page }) => {
-    test.skip(test.info().project.name !== 'desktop-ui', 'The inspector sits beside the canvas.');
     const state = await mockYresonanceApi(page, { role: 'editor' });
     await page.goto('/dashboards/dash_demo');
     await expect(page.getByRole('status', { name: 'Changes saved' })).toBeVisible();
@@ -391,7 +381,6 @@ test.describe('desktop', () => {
   });
 
   test('the refresh after a restack does not undo a newer edit', async ({ page }) => {
-    test.skip(test.info().project.name !== 'desktop-ui', 'The inspector sits beside the canvas.');
     const state = await mockYresonanceApi(page, { role: 'editor' });
     // Layer buttons only appear for widgets that overlap another one.
     state.dashboard.pages[0].widgets.push({
@@ -454,7 +443,6 @@ test.describe('desktop', () => {
   });
 
   test('a failed removal still loads the style saved before it', async ({ page }) => {
-    test.skip(test.info().project.name !== 'desktop-ui', 'The inspector sits beside the canvas.');
     await mockYresonanceApi(page, { role: 'editor' });
     await page.goto('/dashboards/dash_demo');
     await expect(page.getByRole('status', { name: 'Changes saved' })).toBeVisible();
@@ -504,7 +492,6 @@ test.describe('desktop', () => {
   // Saving the first field must neither take focus from the second one nor let the refresh that
   // follows the first save overwrite the second edit.
   test('widget fields keep edits made one after the other', async ({ page }) => {
-    test.skip(test.info().project.name !== 'desktop-ui', 'The inspector sits beside the canvas.');
     const state = await mockYresonanceApi(page, { role: 'editor' });
     await page.goto('/dashboards/dash_demo');
     await expect(page.getByRole('status', { name: 'Changes saved' })).toBeVisible();
@@ -567,7 +554,6 @@ test.describe('desktop', () => {
   });
 
   test('settings fields keep edits made while an earlier one is saving', async ({ page }) => {
-    test.skip(test.info().project.name !== 'desktop-ui', 'One viewport covers the settings form.');
     const state = await mockYresonanceApi(page, { role: 'editor' });
     await page.goto('/dashboards/dash_demo/settings');
     const weight = page.getByRole('spinbutton', { name: 'Style: border weight' });
@@ -604,7 +590,6 @@ test.describe('desktop', () => {
   test('a settings edit survives the refresh that was running when it was made', async ({
     page,
   }) => {
-    test.skip(test.info().project.name !== 'desktop-ui', 'One viewport covers the settings form.');
     const state = await mockYresonanceApi(page, { role: 'editor' });
     await page.clock.install();
     await page.goto('/dashboards/dash_demo');
@@ -655,7 +640,6 @@ test.describe('desktop', () => {
   test('a tool write during a theme save neither undoes the edit nor goes unseen', async ({
     page,
   }) => {
-    test.skip(test.info().project.name !== 'desktop-ui', 'One viewport covers the settings form.');
     type Tool = { name: string; execute: (input: Record<string, unknown>) => Promise<unknown> };
     await page.addInitScript(() => {
       const tools = new Map<string, Tool>();
@@ -698,7 +682,6 @@ test.describe('desktop', () => {
   });
 
   test('a theme save that fails shows why and restores the field', async ({ page }) => {
-    test.skip(test.info().project.name !== 'desktop-ui', 'One viewport covers the settings form.');
     await mockYresonanceApi(page, { role: 'editor' });
     await page.goto('/dashboards/dash_demo/settings');
     const weight = page.getByLabel('Style: border weight');
@@ -717,7 +700,6 @@ test.describe('desktop', () => {
   });
 
   test('theme saves that all fail restore the theme the server still has', async ({ page }) => {
-    test.skip(test.info().project.name !== 'desktop-ui', 'One viewport covers the settings form.');
     const state = await mockYresonanceApi(page, { role: 'editor' });
     state.dashboard.theme = { widgetDefaults: { borderWidth: 2 } };
     await page.goto('/dashboards/dash_demo/settings');
@@ -746,7 +728,6 @@ test.describe('desktop', () => {
   });
 
   test('a failed theme save keeps an earlier edit that saved', async ({ page }) => {
-    test.skip(test.info().project.name !== 'desktop-ui', 'One viewport covers the settings form.');
     const state = await mockYresonanceApi(page, { role: 'editor' });
     await page.goto('/dashboards/dash_demo/settings');
     const weight = page.getByLabel('Style: border weight');
@@ -777,7 +758,6 @@ test.describe('desktop', () => {
   test('an outage during a theme save keeps the form and says the save failed', async ({
     page,
   }) => {
-    test.skip(test.info().project.name !== 'desktop-ui', 'One viewport covers the settings form.');
     await mockYresonanceApi(page, { role: 'editor' });
     await page.goto('/dashboards/dash_demo/settings');
     const weight = page.getByLabel('Style: border weight');
@@ -800,7 +780,6 @@ test.describe('desktop', () => {
   });
 
   test('returning to the dashboard survives a failed refresh', async ({ page }) => {
-    test.skip(test.info().project.name !== 'desktop-ui', 'One viewport covers the settings form.');
     const state = await mockYresonanceApi(page, { role: 'editor' });
     await page.goto('/dashboards/dash_demo/settings');
     const weight = page.getByLabel('Style: border weight');
@@ -821,7 +800,6 @@ test.describe('desktop', () => {
   });
 
   test('a read still running from settings does not undo an edit being saved', async ({ page }) => {
-    test.skip(test.info().project.name !== 'desktop-ui', 'The inspector sits beside the canvas.');
     const state = await mockYresonanceApi(page, { role: 'editor' });
     await page.goto('/dashboards/dash_demo/settings');
     const themeWeight = page.getByLabel('Style: border weight');
@@ -877,7 +855,6 @@ test.describe('desktop', () => {
   });
 
   test('leaving settings waits for a running save', async ({ page }) => {
-    test.skip(test.info().project.name !== 'desktop-ui', 'One viewport covers the settings form.');
     const state = await mockYresonanceApi(page, { role: 'editor' });
     await page.goto('/dashboards/dash_demo/settings');
     const weight = page.getByLabel('Style: border weight');
@@ -901,7 +878,6 @@ test.describe('desktop', () => {
   });
 
   test('the browser back button also waits for a running save', async ({ page }) => {
-    test.skip(test.info().project.name !== 'desktop-ui', 'One viewport covers the settings form.');
     await mockYresonanceApi(page, { role: 'editor' });
     await page.goto('/dashboards/dash_demo');
     await page.getByRole('link', { name: 'Settings' }).click();
@@ -928,7 +904,6 @@ test.describe('desktop', () => {
   });
 
   test('leaving during a save that fails stays to show why, then lets you go', async ({ page }) => {
-    test.skip(test.info().project.name !== 'desktop-ui', 'One viewport covers the settings form.');
     const state = await mockYresonanceApi(page, { role: 'editor' });
     await page.goto('/dashboards/dash_demo/settings');
     const weight = page.getByLabel('Style: border weight');
@@ -956,7 +931,6 @@ test.describe('desktop', () => {
   });
 
   test('a later theme save clears the error of an earlier one', async ({ page }) => {
-    test.skip(test.info().project.name !== 'desktop-ui', 'One viewport covers the settings form.');
     const state = await mockYresonanceApi(page, { role: 'editor' });
     await page.goto('/dashboards/dash_demo/settings');
     const weight = page.getByLabel('Style: border weight');
@@ -986,7 +960,6 @@ test.describe('desktop', () => {
   });
 
   test('viewers have no settings and are sent back to the dashboard', async ({ page }) => {
-    test.skip(test.info().project.name !== 'desktop-ui', 'The route behaves the same on mobile.');
     await mockYresonanceApi(page, { role: 'viewer' });
     await page.goto('/dashboards/dash_demo/settings');
     await expect(page).toHaveURL(/\/dashboards\/dash_demo(\?|$)/);
@@ -995,21 +968,8 @@ test.describe('desktop', () => {
   });
 });
 
-test('the mobile builder canvas uses the dashboard theme', async ({ page }) => {
-  test.skip(test.info().project.name !== 'mobile-ui', 'The stacked builder canvas is mobile only.');
-  const state = await mockYresonanceApi(page, { role: 'editor' });
-  state.dashboard.theme = { brandColor: '#7c3aed', chartPalette: 'brand' };
-  await page.goto('/dashboards/dash_demo');
-
-  const card = page.locator('[data-widget-id="w_spend"] [data-slot="card"]');
-  await expect
-    .poll(() => card.evaluate((element) => getComputedStyle(element).getPropertyValue('--chart-1')))
-    .toMatch(/^oklch\(/);
-});
-
 // A fixed background pins the card's colour mode, which re-applies that mode's chart tokens.
 test('a widget with a fixed background keeps the brand chart palette', async ({ page }) => {
-  test.skip(test.info().project.name !== 'desktop-ui', 'The card styling is the same on mobile.');
   const state = await mockYresonanceApi(page, { role: 'editor' });
   state.dashboard.theme = {
     brandColor: '#7c3aed',

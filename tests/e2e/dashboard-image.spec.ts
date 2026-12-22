@@ -113,7 +113,7 @@ test('an editor picks a workspace image only after the widget saved it', async (
   await page.getByRole('button', { name: /client-logo\.png/u }).click();
   await expect(page.getByAltText('client logo')).toBeVisible();
   // The asset route refuses an image until the saved dashboard shows it.
-  expect(imageRequests.length).toBeGreaterThan(0);
+  await expect.poll(() => imageRequests.length).toBeGreaterThan(0);
   expect(imageRequests).not.toContain(false);
 });
 
