@@ -45,8 +45,8 @@ export function useInView<T extends Element>({ threshold = 0.3, once = false } =
  * Walks through a list of step durations and starts over after the last one. Pausing keeps the
  * current step, so a demo that scrolls out of view resumes where it stopped.
  */
-export function useLoopingSteps(durations: readonly number[], running: boolean) {
-  const [step, setStep] = useState(0);
+export function useLoopingSteps(durations: readonly number[], running: boolean, initialStep = 0) {
+  const [step, setStep] = useState(initialStep);
   useEffect(() => {
     if (!running) return;
     const timer = setTimeout(

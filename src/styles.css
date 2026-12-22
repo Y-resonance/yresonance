@@ -306,6 +306,12 @@ html:has([data-app-header]) {
   }
 
   /* Scroll motion is only enabled when the visitor has not requested reduced motion. */
+  @keyframes hero-tilt {
+    from {
+      transform: rotateX(5deg) scale(0.97);
+    }
+  }
+
   @keyframes zoom-on-scroll {
     from {
       opacity: 0.3;
@@ -314,6 +320,16 @@ html:has([data-app-header]) {
   }
 
   @media (prefers-reduced-motion: no-preference) {
+    /* The hero stage starts slightly tilted back and lies flat as the visitor starts scrolling. */
+    @supports (animation-timeline: scroll()) {
+      .hero-tilt {
+        transform-origin: 50% 0;
+        animation: hero-tilt linear both;
+        animation-timeline: scroll(root);
+        animation-range: 0 32rem;
+      }
+    }
+
     @supports (animation-timeline: view()) {
       .zoom-on-scroll {
         animation: zoom-on-scroll linear both;

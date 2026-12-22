@@ -3,7 +3,8 @@ import { useAuthCapabilities } from '#/platform/index.ui';
 import { BrowserFrame } from '#/components/browser-frame';
 import { ChartMarks } from '#/components/landing/chart-marks';
 import { ReportPreview } from '#/components/landing/report-preview';
-import { lazy, Suspense, useState } from 'react';
+import { useState } from 'react';
+import { BuildDemo } from '#/components/landing/build-demo';
 
 import { useInView } from '#/components/landing/motion';
 import { Button } from '#/components/ui/button';
@@ -16,10 +17,6 @@ import dashboardBreakdown from '#/assets/landing/dashboard-breakdown.png?format=
 import dashboardBreakdownDark from '#/assets/landing/dashboard-breakdown-dark.png?format=webp&lossless';
 import fieldMetadata from '#/assets/landing/field-metadata.png?format=webp&lossless';
 import fieldMetadataDark from '#/assets/landing/field-metadata-dark.png?format=webp&lossless';
-
-const BuildDemo = lazy(() =>
-  import('#/components/landing/build-demo').then(({ BuildDemo }) => ({ default: BuildDemo })),
-);
 
 const screenshots = {
   dashboard: { light: dashboard, dark: dashboardDark },
@@ -156,7 +153,7 @@ const sectionBody = 'mt-4 max-w-xl text-base leading-7 text-muted-foreground';
 
 export function LandingPage() {
   const { signUp: mode } = useAuthCapabilities();
-  const [showDemo, setShowDemo] = useState(false);
+  const [showDemo, setShowDemo] = useState(true);
   return (
     <main className="overflow-x-clip">
       <section className={cn(section, 'pb-16 text-center')}>
@@ -191,7 +188,40 @@ export function LandingPage() {
             </p>
           )}
         </div>
-        <ReportPreview />
+        <div
+          className="mt-10 flex justify-center gap-1"
+          role="group"
+          aria-label="Dashboard preview"
+        >
+          <Button
+            size="sm"
+            variant={showDemo ? 'secondary' : 'ghost'}
+            aria-pressed={showDemo}
+            onClick={() => setShowDemo(true)}
+          >
+            Agent walkthrough
+          </Button>
+          <Button
+            size="sm"
+            variant={!showDemo ? 'secondary' : 'ghost'}
+            aria-pressed={!showDemo}
+            onClick={() => setShowDemo(false)}
+          >
+            Explore report
+          </Button>
+        </div>
+        {showDemo ? (
+          <div className="mt-4 perspective-[2000px]">
+            <BrowserFrame
+              className="hero-tilt shadow-2xl shadow-primary/15"
+              url="yresonance.com/dashboards/q1-delivery"
+            >
+              <BuildDemo />
+            </BrowserFrame>
+          </div>
+        ) : (
+          <ReportPreview />
+        )}
       </section>
 
       <section id="agent-tools" className="py-20 sm:py-28">
@@ -201,18 +231,6 @@ export function LandingPage() {
             The editor and your agent share one set of actions. Whatever ChatGPT or Chrome drafts,
             you can inspect and change by hand.
           </p>
-        </div>
-        <div className={cn(section, 'mt-6')}>
-          <Button variant="outline" aria-expanded={showDemo} onClick={() => setShowDemo(!showDemo)}>
-            {showDemo ? 'Close walkthrough' : 'Watch an agent build a report'}
-          </Button>
-          {showDemo && (
-            <BrowserFrame className="mt-6" url="yresonance.com/dashboards/q1-delivery">
-              <Suspense fallback={<p className="p-6">Loading walkthrough…</p>}>
-                <BuildDemo />
-              </Suspense>
-            </BrowserFrame>
-          )}
         </div>
       </section>
 

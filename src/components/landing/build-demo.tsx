@@ -82,7 +82,8 @@ const ratePath = linePath((index) => 0.62 + (noise(index, 7) - 0.5) * 0.2);
 export function BuildDemo({ className }: { className?: string }) {
   const reducedMotion = usePrefersReducedMotion();
   const [ref, inView] = useInView<HTMLDivElement>({ threshold: 0.2 });
-  const playing = useLoopingSteps(durations, inView && !reducedMotion);
+  // Open on the finished draft and its resize, then loop through the full build.
+  const playing = useLoopingSteps(durations, inView && !reducedMotion, stepIndex('ready'));
   // Reduced motion shows the finished draft instead of a frozen first frame.
   const step = reducedMotion ? lastStep : playing;
   const reached = (id: StepId) => step >= stepIndex(id);
@@ -94,14 +95,14 @@ export function BuildDemo({ className }: { className?: string }) {
       aria-hidden
       className={cn('grid bg-background text-left lg:grid-cols-[19rem_1fr]', className)}
     >
-      <div className="relative h-80 border-b lg:h-auto lg:border-r lg:border-b-0">
+      <div className="relative order-last h-80 border-t lg:order-first lg:h-auto lg:border-t-0 lg:border-r">
         <div className="absolute inset-0 flex flex-col gap-2 overflow-hidden p-4 text-xs">
           {/* Reserve the complete transcript so typing and tool calls never move earlier lines. */}
           <p className="grid rounded-lg bg-muted px-3 py-2 leading-5 text-foreground">
             <span className="invisible col-start-1 row-start-1">{prompt}</span>
             <span className="col-start-1 row-start-1">
               {reached('prompt') ? (
-                <Typewriter text={prompt} instant={reducedMotion} />
+                <Typewriter text={prompt} instant={step !== stepIndex('prompt')} />
               ) : (
                 'Your agent, connected to the site tools'
               )}
@@ -157,8 +158,7 @@ export function BuildDemo({ className }: { className?: string }) {
                   <CountUp
                     value={card.value}
                     format={card.format}
-                    running={reached('scorecards')}
-                    instant={reducedMotion}
+                    running={step === stepIndex('scorecards')}
                   />
                 </p>
               </Appear>
@@ -308,9 +308,10 @@ function LegendEntry({ className, children }: { className: string; children: Rea
 function Typewriter({ text, instant }: { text: string; instant: boolean }) {
   const [length, setLength] = useState(0);
   useEffect(() => {
+    if (instant) return;
     const timer = setInterval(() => setLength((current) => Math.min(text.length, current + 2)), 40);
     return () => clearInterval(timer);
-  }, [text]);
+  }, [text, instant]);
   return text.slice(0, instant ? text.length : length);
 }
 
@@ -319,12 +320,10 @@ function CountUp({
   value,
   format,
   running,
-  instant,
 }: {
   value: number;
   format: Intl.NumberFormat;
   running: boolean;
-  instant: boolean;
 }) {
   const [progress, setProgress] = useState(0);
   useEffect(() => {
@@ -340,5 +339,5 @@ function CountUp({
     });
     return () => cancelAnimationFrame(frame);
   }, [running]);
-  return format.format(value * (instant ? 1 : progress));
+  return format.format(value * (running ? progress : 1));
 }

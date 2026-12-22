@@ -49,6 +49,7 @@ test('the sample report keeps the selected day when switching metrics', async ({
   await expect(
     page.getByRole('banner').getByRole('button', { name: 'Create account' }),
   ).toBeVisible();
+  await page.getByRole('button', { name: 'Explore report' }).click();
   const report = page.getByRole('region', { name: 'Interactive sample report' });
   const slider = report.getByRole('slider');
   await slider.press('Home');

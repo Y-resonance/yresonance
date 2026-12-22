@@ -56,7 +56,7 @@ export function ReportPreview() {
   return (
     <section
       aria-label="Interactive sample report"
-      className="mx-auto mt-10 max-w-5xl rounded-2xl bg-card p-4 text-left shadow-[0_24px_70px_-30px_#256abf66] ring-1 ring-foreground/10 sm:mt-14 sm:p-8"
+      className="mx-auto mt-4 max-w-5xl rounded-2xl bg-card p-4 text-left shadow-[0_24px_70px_-30px_#256abf66] ring-1 ring-foreground/10 sm:p-8"
     >
       <div className="flex items-baseline justify-between gap-2">
         <h2 className="font-semibold tracking-tight sm:text-2xl">Campaign delivery</h2>
