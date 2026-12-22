@@ -5,7 +5,7 @@ import { E2E_OIDC_CLIENT_ID } from './tests/e2e/support/oidc-provider';
 // production oidc() adapter against a stand-in provider. Needs no secrets. The other suites,
 // playwright.ui.config.ts and playwright.clerk.config.ts, reuse this file's shared settings.
 
-const port = resolvePort(process.env.YRESONANCE_E2E_PORT);
+export const port = resolvePort(process.env.YRESONANCE_E2E_PORT);
 const providerPort = port + 1;
 const baseURL = `http://localhost:${port}`;
 const enableQueryContainers = Boolean(process.env.CI);

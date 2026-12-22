@@ -1,8 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
-import baseConfig from './playwright.config';
+import baseConfig, { port } from './playwright.config';
 
 const config = 'tests/e2e/support/vite.config.ts';
-const port = new URL(baseConfig.use!.baseURL!).port;
 
 const mobileOnly = ['**/builder-rows-mobile.spec.ts', '**/dashboard-mobile.spec.ts'];
 const mobile = [
