@@ -1,7 +1,10 @@
 import { GetAccessButton, SignInAction } from '#/components/auth-actions';
 import { useAuthCapabilities } from '#/platform/index.ui';
 import { BrowserFrame } from '#/components/browser-frame';
-import { BuildDemo } from '#/components/landing/build-demo';
+import { ChartMarks } from '#/components/landing/chart-marks';
+import { ReportPreview } from '#/components/landing/report-preview';
+import { lazy, Suspense, useState } from 'react';
+
 import { useInView } from '#/components/landing/motion';
 import { Button } from '#/components/ui/button';
 import { cn } from '#/lib/utils';
@@ -14,40 +17,15 @@ import dashboardBreakdownDark from '#/assets/landing/dashboard-breakdown-dark.pn
 import fieldMetadata from '#/assets/landing/field-metadata.png?format=webp&lossless';
 import fieldMetadataDark from '#/assets/landing/field-metadata-dark.png?format=webp&lossless';
 
+const BuildDemo = lazy(() =>
+  import('#/components/landing/build-demo').then(({ BuildDemo }) => ({ default: BuildDemo })),
+);
+
 const screenshots = {
   dashboard: { light: dashboard, dark: dashboardDark },
   'dashboard-breakdown': { light: dashboardBreakdown, dark: dashboardBreakdownDark },
   'field-metadata': { light: fieldMetadata, dark: fieldMetadataDark },
 };
-
-// Real action names from src/api/contracts.ts, split over two rows that scroll in opposite
-// directions.
-const toolRows = [
-  [
-    'createDashboard',
-    'addPage',
-    'addWidget',
-    'updateWidget',
-    'moveWidget',
-    'copyWidget',
-    'updateLayout',
-    'previewWidget',
-    'queryWidget',
-    'explainWidget',
-    'shareDashboard',
-  ],
-  [
-    'describeDatasource',
-    'registerDatasource',
-    'updateFieldMetadata',
-    'upsertCalculatedField',
-    'validateMetricExpression',
-    'upsertLibraryMetric',
-    'listLibraryMetrics',
-    'getControlOptions',
-    'duplicateDashboard',
-  ],
-];
 
 // An illustration of what a widget compiles to. Tokens are pre-split so keywords can be tinted
 // without a highlighter.
@@ -138,51 +116,6 @@ function Screenshot({
   );
 }
 
-/**
- * A soft brand-colored light that drifts slowly behind hero and closing sections. The radial mask
- * fades it out before the box edge, so the blur never ends in a visible cutoff.
- */
-function Aurora({ className }: { className?: string }) {
-  return (
-    <div
-      aria-hidden
-      className={cn(
-        'pointer-events-none absolute -z-10 overflow-hidden mask-radial-from-20% mask-radial-to-70%',
-        className,
-      )}
-    >
-      <div className="aurora absolute top-1/4 left-1/4 size-1/2 rounded-full bg-primary/25 blur-[100px] dark:bg-primary/20" />
-      <div className="aurora absolute top-1/3 right-1/5 size-2/5 rounded-full bg-chart-7/20 blur-[110px] [animation-delay:-7s] [animation-duration:19s]" />
-    </div>
-  );
-}
-
-function ToolMarquee() {
-  return (
-    <div
-      aria-hidden
-      className="marquee mt-10 flex flex-col gap-3 overflow-hidden mask-x-from-80% font-mono text-sm sm:text-base"
-    >
-      {toolRows.map((tools, row) => (
-        <div
-          key={tools[0]}
-          className={cn('marquee-track flex w-max', row % 2 && '[animation-direction:reverse]')}
-        >
-          {/* The list is rendered twice so the -50% loop point is seamless. */}
-          {[...tools, ...tools].map((tool, index) => (
-            <span
-              key={`${tool}-${index}`}
-              className="px-5 text-muted-foreground transition-colors hover:text-foreground"
-            >
-              {tool}
-            </span>
-          ))}
-        </div>
-      ))}
-    </div>
-  );
-}
-
 /** The compiled query writes itself line by line the first time it scrolls into view. */
 function CompiledQuery() {
   const [ref, inView] = useInView<HTMLDivElement>({ threshold: 0.5, once: true });
@@ -223,53 +156,42 @@ const sectionBody = 'mt-4 max-w-xl text-base leading-7 text-muted-foreground';
 
 export function LandingPage() {
   const { signUp: mode } = useAuthCapabilities();
+  const [showDemo, setShowDemo] = useState(false);
   return (
     <main className="overflow-x-clip">
-      <section className={cn(section, 'relative isolate pt-16 pb-24 text-center sm:pt-28')}>
-        <Aurora className="inset-x-0 top-0 h-[44rem]" />
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[36rem] mask-radial-from-0% mask-radial-to-70% mask-radial-at-top bg-[radial-gradient(circle,var(--color-muted-foreground)_1px,transparent_1px)] bg-size-[22px_22px] opacity-30"
-        />
-
-        <p className="text-sm font-medium text-muted-foreground">
-          CSV, Parquet and ClickHouse reporting
-        </p>
-        <h1 className="mx-auto mt-5 max-w-4xl text-5xl font-semibold tracking-tighter text-balance sm:text-7xl">
-          Build client reporting dashboards.
-        </h1>
-        <p className="mx-auto mt-6 max-w-xl text-base leading-7 text-muted-foreground sm:text-lg">
-          Connect your data, create charts and formulas, and share reports with clients. Let your
-          agent draft the dashboard, then edit it yourself.
-        </p>
-        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-          <GetAccessButton className="group h-11 px-5 text-sm">
-            <ArrowRightIcon
-              data-icon="inline-end"
-              className="transition-transform group-hover:translate-x-0.5"
-            />
-          </GetAccessButton>
-          <SignInAction>
-            <Button variant="outline" className="h-11 px-5 text-sm">
-              Sign in
-            </Button>
-          </SignInAction>
-        </div>
-
-        {mode === 'waitlist' && (
-          <p className="mt-4 text-sm text-muted-foreground">
-            Access is by invitation. Join the waitlist and we'll email you when you're invited.
+      <section className={cn(section, 'pb-16 text-center')}>
+        <div className="relative isolate pt-20 lg:pt-16">
+          <ChartMarks />
+          <h1 className="mx-auto text-[clamp(min(8.9vw,2.4rem),6.5vw,5.75rem)] leading-[.99] font-semibold tracking-[-.065em]">
+            Client dashboards.
+            <br />
+            Built with your agent.
+          </h1>
+          <p className="mx-auto mt-6 max-w-[32rem] text-base leading-snug text-muted-foreground text-balance sm:text-xl">
+            Turn a CSV, Parquet file or ClickHouse table into a report. Fine-tune the charts and
+            share a link.
           </p>
-        )}
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+            <GetAccessButton className="group h-11 px-5 text-sm">
+              <ArrowRightIcon
+                data-icon="inline-end"
+                className="transition-transform group-hover:translate-x-0.5"
+              />
+            </GetAccessButton>
+            <SignInAction>
+              <Button variant="outline" className="h-11 px-5 text-sm">
+                Sign in
+              </Button>
+            </SignInAction>
+          </div>
 
-        <div className="mt-16 perspective-[2000px] sm:mt-20">
-          <BrowserFrame
-            url="yresonance.com/dashboards/q1-delivery"
-            className="hero-tilt shadow-2xl ring-1 shadow-primary/15 ring-primary/10"
-          >
-            <BuildDemo />
-          </BrowserFrame>
+          {mode === 'waitlist' && (
+            <p className="mx-auto mt-4 max-w-md text-sm text-muted-foreground">
+              Access is by invitation. Join the waitlist and we'll email you when you're invited.
+            </p>
+          )}
         </div>
+        <ReportPreview />
       </section>
 
       <section id="agent-tools" className="py-20 sm:py-28">
@@ -280,7 +202,18 @@ export function LandingPage() {
             you can inspect and change by hand.
           </p>
         </div>
-        <ToolMarquee />
+        <div className={cn(section, 'mt-6')}>
+          <Button variant="outline" aria-expanded={showDemo} onClick={() => setShowDemo(!showDemo)}>
+            {showDemo ? 'Close walkthrough' : 'Watch an agent build a report'}
+          </Button>
+          {showDemo && (
+            <BrowserFrame className="mt-6" url="yresonance.com/dashboards/q1-delivery">
+              <Suspense fallback={<p className="p-6">Loading walkthrough…</p>}>
+                <BuildDemo />
+              </Suspense>
+            </BrowserFrame>
+          )}
+        </div>
       </section>
 
       <section id="reports" className={cn(section, 'py-20 sm:py-28')}>
@@ -367,18 +300,17 @@ export function LandingPage() {
         <h2 id="faq-title" className={sectionTitle}>
           Frequently asked questions
         </h2>
-        <dl className="mt-10 grid max-w-3xl gap-8">
+        <div className="mt-10 max-w-3xl">
           {landingFaqs.map(({ question, answer }) => (
-            <div key={question}>
-              <dt className="text-lg font-semibold">{question}</dt>
-              <dd className="mt-2 text-base leading-7 text-muted-foreground">{answer}</dd>
-            </div>
+            <details key={question} className="py-3">
+              <summary className="cursor-pointer text-lg font-semibold">{question}</summary>
+              <p className="mt-2 leading-7 text-muted-foreground">{answer}</p>
+            </details>
           ))}
-        </dl>
+        </div>
       </section>
 
       <section className={cn(section, 'relative isolate py-28 text-center sm:py-40')}>
-        <Aurora className="inset-0" />
         <div className="reveal-on-scroll">
           <h2 className={cn(sectionTitle, 'mx-auto max-w-3xl')}>
             {mode === 'waitlist'

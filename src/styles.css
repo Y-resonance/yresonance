@@ -306,27 +306,6 @@ html:has([data-app-header]) {
   }
 
   /* Scroll motion is only enabled when the visitor has not requested reduced motion. */
-  @keyframes hero-tilt {
-    from {
-      transform: rotateX(5deg) scale(0.97);
-    }
-  }
-
-  @keyframes aurora-drift {
-    from {
-      transform: translate3d(-6%, -4%, 0) scale(1);
-    }
-    to {
-      transform: translate3d(6%, 5%, 0) scale(1.15);
-    }
-  }
-
-  @keyframes marquee {
-    to {
-      transform: translateX(-50%);
-    }
-  }
-
   @keyframes zoom-on-scroll {
     from {
       opacity: 0.3;
@@ -335,28 +314,6 @@ html:has([data-app-header]) {
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .aurora {
-      animation: aurora-drift 14s ease-in-out infinite alternate;
-    }
-
-    .marquee-track {
-      animation: marquee 60s linear infinite;
-    }
-
-    .marquee:hover .marquee-track {
-      animation-play-state: paused;
-    }
-
-    /* The hero stage starts slightly tilted back and lies flat as the visitor starts scrolling. */
-    @supports (animation-timeline: scroll()) {
-      .hero-tilt {
-        transform-origin: 50% 0;
-        animation: hero-tilt linear both;
-        animation-timeline: scroll(root);
-        animation-range: 0 32rem;
-      }
-    }
-
     @supports (animation-timeline: view()) {
       .zoom-on-scroll {
         animation: zoom-on-scroll linear both;
