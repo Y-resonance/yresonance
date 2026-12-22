@@ -45,6 +45,10 @@ test('the signed-out product shell is usable', async ({ page }) => {
 
 test('the sample report keeps the selected day when switching metrics', async ({ page }) => {
   await page.goto('/');
+  // The server renders the slider before React attaches its keyboard handlers.
+  await expect(
+    page.getByRole('banner').getByRole('button', { name: 'Create account' }),
+  ).toBeVisible();
   const report = page.getByRole('region', { name: 'Interactive sample report' });
   const slider = report.getByRole('slider');
   await slider.press('Home');
