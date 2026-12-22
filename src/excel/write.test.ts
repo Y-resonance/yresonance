@@ -5,7 +5,7 @@ import { createWorkbook } from './write';
 test('Excel preserves typed cells and literal text across compression chunks', async () => {
   const book = createWorkbook();
   book.add({
-    name: 'A & B',
+    name: 'A & _x0041_',
     kind: 'data',
     definition: {
       type: 'table',
@@ -32,6 +32,7 @@ test('Excel preserves typed cells and literal text across compression chunks', a
     },
   });
   const files = unzipSync(new Uint8Array(await book.finish().arrayBuffer()));
+  expect(strFromU8(files['xl/workbook.xml']!)).toContain('name="A &amp; _x005F_x0041_"');
   const xml = strFromU8(files['xl/worksheets/sheet1.xml']!);
   expect(xml).toContain('>001</t>');
   expect(xml).toContain('>=1+2 &amp; &lt;x&gt;</t>');

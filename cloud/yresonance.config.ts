@@ -17,10 +17,15 @@ export default defineConfig({
   excelExporter: containerExporter(async (workspace, request) => {
     // The local query engine is a Vite middleware without a container.
     if (!process.env.DATA_SOURCE_BASE_URL?.startsWith('r2://'))
-      return receiveWorkbook(request, async (_, sheets) => {
+      return receiveWorkbook(request, async (_, sheets, signal) => {
         const { createWorkbook } = await import('../src/excel/write');
+        signal.throwIfAborted();
         const book = createWorkbook();
-        for await (const sheet of sheets) book.add(sheet);
+        for await (const sheet of sheets) {
+          signal.throwIfAborted();
+          book.add(sheet);
+        }
+        signal.throwIfAborted();
         return book.finish();
       });
     return queryEngine.fetch(workspace, request);

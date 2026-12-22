@@ -35,14 +35,22 @@ export const Route = createFileRoute('/api/yresonance')({
           )
             throw new ApiError(415, 'unsupported_media_type', 'Use application/json.');
           session = await platform.auth.requestIdentity();
+          // An export can outlast the server's idle timeout, but its upload cannot.
+          const upload = AbortSignal.timeout(60_000);
           let payload: unknown;
           try {
             payload = JSON.parse(
               new TextDecoder().decode(
-                (await readRequestBytes(request, 1024 * 1024)) ?? new Uint8Array(),
+                (await readRequestBytes(
+                  request,
+                  1024 * 1024,
+                  AbortSignal.any([request.signal, upload]),
+                )) ?? new Uint8Array(),
               ),
             );
           } catch (error) {
+            if (upload.aborted)
+              throw new ApiError(408, 'request_timeout', 'Request body timed out.');
             if (error instanceof BodyTooLargeError)
               throw new ApiError(413, 'request_too_large', error.message);
             if (error instanceof SyntaxError)

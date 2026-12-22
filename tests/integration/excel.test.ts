@@ -143,3 +143,15 @@ test('revoking a link while a query runs prevents the workbook download', async 
   expect(response.status).toBe(403);
   expect(await response.json()).toMatchObject({ ok: false, error: { code: 'invalid_share_link' } });
 });
+
+test('a stalled request body times out before Excel generation', async ({ onTestFinished }) => {
+  await signInToNewWorkspace();
+  const timeout = AbortSignal.timeout.bind(AbortSignal);
+  const deadline = vi.spyOn(AbortSignal, 'timeout').mockImplementationOnce(() => timeout(10));
+  onTestFinished(() => {
+    deadline.mockRestore();
+  });
+  const response = await postApiRequest(new ReadableStream<Uint8Array>());
+  expect(response.status).toBe(408);
+  expect(await response.json()).toMatchObject({ error: { code: 'request_timeout' } });
+});

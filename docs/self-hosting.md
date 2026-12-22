@@ -153,8 +153,12 @@ Bun.serve({
   idleTimeout: 60,
   async fetch(request, server) {
     const url = new URL(request.url);
-    // Bun caps idleTimeout at 255 seconds. Excel exports have their own five-minute deadline.
-    if (url.pathname === '/api/yresonance' && request.headers.get('X-YRESONANCE-EXPORT') === 'xlsx')
+    // The API allows 60 seconds for the request body and five minutes for Excel generation.
+    if (
+      request.method === 'POST' &&
+      url.pathname === '/api/yresonance' &&
+      request.headers.get('X-YRESONANCE-EXPORT') === 'xlsx'
+    )
       server.timeout(request, 0);
     // Docs are prerendered as flat HTML files with extensionless public URLs.
     const path = url.pathname;

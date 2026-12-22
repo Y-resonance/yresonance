@@ -72,10 +72,15 @@ function relationships(entries: [string, string][]) {
   );
 }
 
+// Excel decodes _xHHHH_ sequences in both text cells and worksheet names.
+function spreadsheetString(value: string) {
+  return xml(value.replace(/_(?=x[\da-f]{4}_)/gi, '_x005F_'));
+}
+
 // Use inline strings so even a column of unique IDs needs no workbook-wide string table.
 function text(ref: string, value: string, style = 0) {
   if (value.length > 32767) throw new Error(sizeError);
-  return `<c r="${ref}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${xml(value.replace(/_x[\da-f]{4}_/gi, (s) => '_x005F' + s))}</t></is></c>`;
+  return `<c r="${ref}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${spreadsheetString(value)}</t></is></c>`;
 }
 
 export function createWorkbook() {
@@ -191,7 +196,10 @@ export function createWorkbook() {
       'xl/workbook.xml',
       `<workbook xmlns="${main}" xmlns:r="${rel}"><sheets>` +
         names
-          .map((name, i) => `<sheet name="${xml(name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`)
+          .map(
+            (name, i) =>
+              `<sheet name="${spreadsheetString(name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`,
+          )
           .join('') +
         '</sheets></workbook>',
       'spreadsheetml.sheet.main',
