@@ -3,6 +3,10 @@ import type { ComboMetric, ControlState, WidgetDefinition } from '#/domain/schem
 export type WidgetFilter = NonNullable<Extract<WidgetDefinition, { type: 'scorecard' }>['filter']>;
 type FilterCondition = WidgetFilter['conditions'][number];
 
+export function filterRegexPattern(operator: 'regexMatch' | 'regexContains', value: unknown) {
+  return operator === 'regexMatch' ? `^(?:${value})$` : String(value);
+}
+
 // The non-blank values a condition compares against. isEmpty and isNotEmpty compare against none,
 // even when a value is left over from an earlier operator. A condition that needs a value but has
 // none is incomplete: queries skip it until it has one, as before grouped filters.

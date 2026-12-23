@@ -387,6 +387,9 @@ test('shared filters follow page ownership, scope control options and invalidate
   const created = (await save('EMEA')) as DashboardDocument;
   const revision = created.filterLibrary?.[0]?.revision;
   for (const condition of [
+    { fieldId: source.fieldIds.region, operator: 'regexMatch', value: '(?<word>test)' },
+    { fieldId: source.fieldIds.region, operator: 'regexContains', value: '\\p{Emoji}' },
+    { fieldId: source.fieldIds.region, operator: 'regexMatch', value: '\\Qtest' },
     { fieldId: source.fieldIds.region, operator: 'regexContains', value: 'a{1001}' },
     { fieldId: source.fieldIds.region, operator: 'regexContains', value: '\\u0041' },
     { fieldId: 'missing', operator: 'equals', value: 'EMEA' },

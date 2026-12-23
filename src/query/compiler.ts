@@ -9,7 +9,11 @@ import type {
 import { semanticTypeLabel } from '#/domain/datasource-fields';
 import { expressionMetricName } from '#/domain/query-result';
 import { resolveDateRange } from '#/domain/dates';
-import { filterConditionValues, isIncompleteFilterCondition } from '#/domain/widget-editing';
+import {
+  filterConditionValues,
+  filterRegexPattern,
+  isIncompleteFilterCondition,
+} from '#/domain/widget-editing';
 import { resolveDateGranularity } from '#/domain/date-granularity';
 import type {
   CalculatedFieldRecord,
@@ -432,8 +436,7 @@ export function compileFilter(
       return `(${field} BETWEEN ${parameter(low)} AND ${parameter(high)})`;
     }
     if (condition.operator === 'regexContains' || condition.operator === 'regexMatch') {
-      const pattern =
-        condition.operator === 'regexMatch' ? `^(?:${condition.value})$` : String(condition.value);
+      const pattern = filterRegexPattern(condition.operator, condition.value);
       // ClickHouse alone enables dot-all by default. Explicit flags in the pattern still win.
       parameters.push(context.dialect === 'clickhouse' ? `(?-s)${pattern}` : pattern);
       const fn =

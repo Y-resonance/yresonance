@@ -955,7 +955,7 @@ it('intersects grouped literal, regex and typed filters with dates and viewer se
           connector: 'or',
           conditions: [
             { fieldId: 'campaign', operator: 'literalContains', value: '%_' },
-            { fieldId: 'campaign', operator: 'regexMatch', value: 'Summer|Sommer' },
+            { fieldId: 'campaign', operator: 'regexMatch', value: 'Summer|\\QSommer\\E' },
           ],
           and: [
             {

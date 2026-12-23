@@ -1,7 +1,7 @@
 import { RE2JS } from 're2js';
 import { z } from 'zod';
 import type { DashboardDocument, NamedFilter, WidgetDefinition } from './schema';
-import { filterConditionValues, type WidgetFilter } from './widget-editing';
+import { filterConditionValues, filterRegexPattern, type WidgetFilter } from './widget-editing';
 import { formulaTypeForSemanticType } from '#/query/formula';
 
 export type Condition = WidgetFilter['conditions'][number];
@@ -105,7 +105,13 @@ export function filterError(filter: WidgetFilter, fields: { id: string; semantic
       if (c.operator === 'regexContains' || c.operator === 'regexMatch') {
         const pattern = String(c.value);
         try {
-          RE2JS.compile(pattern);
+          // RE2JS accepts named groups and Unicode properties unavailable in some backends.
+          const parsed = RE2JS.compile(pattern, RE2JS.DISABLE_UNICODE_GROUPS);
+          if (Object.keys(parsed.namedGroups()).length)
+            return 'Use unnamed groups in regular expressions.';
+          // A trailing \Q can quote the closing parenthesis of the full-match wrapper.
+          if (c.operator === 'regexMatch')
+            RE2JS.compile(filterRegexPattern(c.operator, pattern), RE2JS.DISABLE_UNICODE_GROUPS);
         } catch {
           return 'Invalid regular expression.';
         }
