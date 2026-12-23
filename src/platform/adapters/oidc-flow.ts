@@ -373,7 +373,10 @@ async function resolveSession(request: Request) {
       await client.refreshTokenGrant(await configuration(), session.refreshToken),
       session,
     );
-    if (refreshed.userId !== session.userId) throw new Error('The refreshed subject changed.');
+    if (refreshed.userId !== session.userId) {
+      logEvent('warn', 'yresonance.auth_refresh', { result: 'subject_mismatch' });
+      return { session: null, cookies: clear };
+    }
     return {
       session: refreshed,
       cookies: writeCookie(

@@ -279,6 +279,16 @@ describe('OIDC session lifetime', () => {
     expect([...visitor.cookies.keys()]).toEqual([]);
   });
 
+  test('clears the session when a refresh identifies another user', async () => {
+    const provider = identityProvider({ sub: uniqueSub() });
+    const { visitor } = await signIn(provider);
+    provider.person.sub = uniqueSub();
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 301_000 });
+
+    expect(await identity(visitor, '/_serverFn/session')).toMatchObject({ userId: null });
+    expect(visitor.cookies.size).toBe(0);
+  });
+
   test('keeps the session through a provider outage and resumes afterwards', async () => {
     const sub = uniqueSub();
     const provider = identityProvider({ sub });
