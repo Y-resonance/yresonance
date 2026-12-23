@@ -482,19 +482,22 @@ function ConditionRow({
       </NativeSelect>
       <div className="grid gap-1">
         {range
-          ? [0, 1].map((i) => (
-              <Input
-                key={i}
-                type={type === 'date' ? dateInputType(String(values[i] ?? '')) : 'number'}
-                aria-label={i ? 'To' : 'From'}
-                placeholder={i ? 'To' : 'From'}
-                value={String(values[i] ?? '')}
-                onChange={(e) => {
-                  const values = Array.isArray(c.value) ? [...c.value] : ['', ''];
-                  values[i] = e.target.value;
-                  change({ ...c, value: values });
-                }}
-              />
+          ? ['From', 'To'].map((label, i) => (
+              <label
+                key={label}
+                className="grid grid-cols-[2.25rem_minmax(0,1fr)] items-center gap-1"
+              >
+                <span className="text-xs text-muted-foreground">{label}</span>
+                <Input
+                  type={type === 'date' ? dateInputType(String(values[i] ?? '')) : 'number'}
+                  value={String(values[i] ?? '')}
+                  onChange={(e) => {
+                    const values = Array.isArray(c.value) ? [...c.value] : ['', ''];
+                    values[i] = e.target.value;
+                    change({ ...c, value: values });
+                  }}
+                />
+              </label>
             ))
           : c.operator !== 'isEmpty' &&
             c.operator !== 'isNotEmpty' && (
