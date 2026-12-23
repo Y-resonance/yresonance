@@ -405,6 +405,10 @@ test('shared filters follow page ownership, scope control options and invalidate
   const attach = (filterIds: string[]) =>
     callService({ action: 'updatePage', dashboardId, pageId, filterIds });
   await attach(['markets']);
+  await expectApiError(
+    callService({ action: 'updatePage', dashboardId, pageId, baseFilterIds: [], filterIds: [] }),
+    { status: 409, code: 'filter_conflict' },
+  );
   const card = await addWidget(dashboardId, scorecardDefinition(source));
   const independent = await addWidget(dashboardId, scorecardDefinition(other));
   const run = async (widgetId: string) => {
@@ -470,7 +474,14 @@ test('copying a widget across dashboards keeps its rules independent of matching
       },
     });
   }
-  const definition = { ...scorecardDefinition(source), filterIds: ['markets'] };
+  const definition = {
+    ...scorecardDefinition(source),
+    filterIds: ['markets'],
+    filter: {
+      connector: 'and' as const,
+      conditions: [{ fieldId: source.fieldIds.region, operator: 'equals' as const }],
+    },
+  };
   const card = await addWidget(from.id, definition);
   const copy = (await callService({
     action: 'copyWidget',

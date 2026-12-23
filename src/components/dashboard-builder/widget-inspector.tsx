@@ -156,6 +156,15 @@ export function WidgetSettings({
   async function selectSource(dataSourceId: string) {
     const currentDefinition = definitionRef.current;
     if (!('dataSourceId' in currentDefinition)) return;
+    if (dataSourceId !== currentDefinition.dataSourceId && currentDefinition.filterIds?.length) {
+      const names = dashboard.filterLibrary
+        ?.filter((f) => currentDefinition.filterIds?.includes(f.id))
+        .map((f) => f.name);
+      setSettingsError(
+        `Detach these widget filters before changing datasource: ${names?.join(', ')}.`,
+      );
+      return;
+    }
     const request = ++sourceRequestRef.current;
     setSettingsError(undefined);
     try {

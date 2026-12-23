@@ -397,23 +397,28 @@ export function compileFilter(
     const metadata =
       context.fields.find((f) => f.id === condition.fieldId) ??
       context.calculatedFields.find((f) => f.id === condition.fieldId);
-    const parameter =
-      context.dialect === 'clickhouse' && date
-        ? 'toDate(?)'
-        : context.dialect === 'clickhouse' &&
-            typed &&
-            metadata &&
-            formulaTypeForSemanticType(metadata.semanticType) === 'number'
-          ? 'toFloat64(?)'
-          : comparisonParameter(condition.fieldId, context);
+    const numeric =
+      context.dialect === 'clickhouse' &&
+      typed &&
+      metadata &&
+      formulaTypeForSemanticType(metadata.semanticType) === 'number';
+    function parameter(value: unknown) {
+      parameters.push(value);
+      // Keep string-encoded integers and decimal thresholds exact, even beyond 2^53.
+      if (numeric && typeof value === 'string')
+        return `toDecimal256(?, ${value.split('.')[1]?.length ?? 0})`;
+      if (context.dialect === 'clickhouse' && date) return 'toDate(?)';
+      return comparisonParameter(condition.fieldId, context);
+    }
     if (condition.operator === 'between') {
-      parameters.push(...filterConditionValues(condition));
-      return `(${field} BETWEEN ${parameter} AND ${parameter})`;
+      const [low, high] = filterConditionValues(condition);
+      return `(${field} BETWEEN ${parameter(low)} AND ${parameter(high)})`;
     }
     if (condition.operator === 'regexContains' || condition.operator === 'regexMatch') {
-      parameters.push(
-        condition.operator === 'regexMatch' ? `^(?:${condition.value})$` : condition.value,
-      );
+      const pattern =
+        condition.operator === 'regexMatch' ? `^(?:${condition.value})$` : String(condition.value);
+      // ClickHouse alone enables dot-all by default. Explicit flags in the pattern still win.
+      parameters.push(context.dialect === 'clickhouse' ? `(?-s)${pattern}` : pattern);
       const fn =
         context.dialect === 'clickhouse'
           ? 'match'
@@ -452,8 +457,7 @@ export function compileFilter(
       lessThanOrEqual: '<=',
     } as const;
     if (condition.operator in operators) {
-      parameters.push(condition.value);
-      return `${field} ${operators[condition.operator as keyof typeof operators]} ${parameter}`;
+      return `${field} ${operators[condition.operator as keyof typeof operators]} ${parameter(condition.value)}`;
     }
     if (condition.operator === 'contains' || condition.operator === 'notContains') {
       parameters.push(`%${String(condition.value ?? '')}%`);
@@ -462,8 +466,10 @@ export function compileFilter(
       return `${field} ${condition.operator === 'notContains' ? 'NOT ' : ''}ILIKE ?`;
     }
     const values = filterConditionValues(condition);
-    parameters.push(...values);
-    return `${field} ${condition.operator === 'notIn' ? 'NOT ' : ''}IN (${values.map(() => parameter).join(', ')})`;
+    // ClickHouse IN coerces each value to the column type, losing fractional thresholds.
+    if (numeric)
+      return `${condition.operator === 'notIn' ? 'NOT ' : ''}(${values.map((v) => `${field} = ${parameter(v)}`).join(' OR ')})`;
+    return `${field} ${condition.operator === 'notIn' ? 'NOT ' : ''}IN (${values.map(parameter).join(', ')})`;
   }
   const conditions = complete.map((c) => (c.exclude ? `NOT (${predicate(c)})` : predicate(c)));
   const first = `(${conditions.join(filter.connector === 'or' ? ' OR ' : ' AND ') || 'TRUE'})`;

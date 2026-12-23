@@ -91,6 +91,7 @@ export const apiRequestSchema = z.discriminatedUnion('action', [
   }),
   z.object({
     action: z.literal('updatePage'),
+    baseFilterIds: filterIdsSchema,
     filterIds: filterIdsSchema,
     hidden: z.boolean().optional(),
     dashboardId: z.string().min(1),

@@ -85,6 +85,8 @@ export function FilterDialog({
   const [search, setSearch] = useState('');
   const [mode, setMode] = useState<Mode>();
   const [name, setName] = useState('');
+  const [draftId, setDraftId] = useState('');
+  const [savedDraft, setSavedDraft] = useState('');
   const [editing, setEditing] = useState<NamedFilter>();
   const [rows, setRows] = useState<Condition[][]>([]);
   const [error, setError] = useState('');
@@ -99,6 +101,8 @@ export function FilterDialog({
   const fields = [...(metadata.data?.fields ?? []), ...(metadata.data?.calculatedFields ?? [])];
   const blank: Condition = { fieldId: '', operator: 'equals' };
   function start(next: Mode, saved?: NamedFilter) {
+    setDraftId(saved?.id ?? crypto.randomUUID());
+    setSavedDraft('');
     setMode(next);
     setEditing(saved);
     setName(saved?.name ?? '');
@@ -127,7 +131,14 @@ export function FilterDialog({
     }
   }
   async function attach(filterIds: string[]) {
-    if (!widget) return api({ action: 'updatePage', dashboardId, pageId: page.id, filterIds });
+    if (!widget)
+      return api({
+        action: 'updatePage',
+        dashboardId,
+        pageId: page.id,
+        baseFilterIds: ids,
+        filterIds,
+      });
     if (!(await widget.save({ ...widget.definition, filterIds })))
       throw new Error('Could not update widget filters.');
   }
@@ -143,18 +154,18 @@ export function FilterDialog({
         throw new Error('Could not save filter.');
       return;
     }
-    const id = editing?.id ?? crypto.randomUUID();
-    await api({
-      action: 'updateDashboard',
-      dashboardId,
-      saveFilter: { ...draft, id, name, dataSourceId: source },
-    });
+    const id = draftId;
+    const saveFilter = { ...draft, id, name, dataSourceId: source };
+    const snapshot = JSON.stringify(saveFilter);
+    if (savedDraft !== snapshot) {
+      await api({ action: 'updateDashboard', dashboardId, saveFilter });
+      setSavedDraft(snapshot);
+    }
+    const links = ids.includes(id) ? ids : [...ids, id];
     if (mode === 'promote' && widget) {
-      if (
-        !(await widget.save({ ...widget.definition, filterIds: [...ids, id], filter: undefined }))
-      )
+      if (!(await widget.save({ ...widget.definition, filterIds: links, filter: undefined })))
         throw new Error('Filter saved. Could not replace inline filter.');
-    } else if (mode === 'new' && !libraryOnly) await attach([...ids, id]);
+    } else if (mode === 'new' && !libraryOnly) await attach(links);
   }
   const uses = editing ? filterUses(dashboard, editing.id) : [];
   function item(f: NamedFilter) {

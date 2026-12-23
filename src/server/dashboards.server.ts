@@ -1,4 +1,5 @@
-import { filterUses, filterError, scopedDefinition } from '#/domain/filters';
+import { isIncompleteFilterCondition } from '#/domain/widget-editing';
+import { groups, filterUses, filterError, scopedDefinition } from '#/domain/filters';
 import { loadQueryContext } from './records.server';
 import { requireSession } from './auth.server';
 import {
@@ -538,6 +539,11 @@ export async function updatePage(request: Extract<ApiRequest, { action: 'updateP
   const access = await authorizeDashboard(request.dashboardId, 'editor');
   const page = pageById(access.document, request.pageId);
   if (request.filterIds) {
+    if (
+      request.baseFilterIds &&
+      JSON.stringify(request.baseFilterIds) !== JSON.stringify(page.filterIds ?? [])
+    )
+      throw new ApiError(409, 'filter_conflict', 'Page filters changed. Refresh and retry.');
     const sources = new Set(
       page.widgets.flatMap(({ definition: d }) => ('dataSourceId' in d ? [d.dataSourceId] : [])),
     );
@@ -814,7 +820,18 @@ export async function copyWidget(request: Extract<ApiRequest, { action: 'copyWid
           'Only editors can copy linked filter conditions.',
         );
       // Dashboard-local links have no meaning in another library. Copy only widget rules.
-      const resolved = scopedDefinition(source.document, original.definition);
+      // Copy only active inline conditions. Legacy drafts can have unfinished rows.
+      const inline = groups(original.definition.filter)
+        .map((group) => ({
+          ...group,
+          conditions: group.conditions.filter((c) => !isIncompleteFilterCondition(c)),
+        }))
+        .filter((group) => group.conditions.length);
+      const [first, ...and] = inline;
+      const resolved = scopedDefinition(source.document, {
+        ...original.definition,
+        filter: first ? { ...first, and } : undefined,
+      });
       if ('dataSourceId' in resolved) definition = { ...resolved, filterIds: undefined };
     }
     if (sourceDataSource.id !== targetDataSource.id) {

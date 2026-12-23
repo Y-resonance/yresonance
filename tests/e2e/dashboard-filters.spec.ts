@@ -25,9 +25,26 @@ test('a page filter is inherited and a promoted inline filter can be reused', as
   await dialog.getByText('AND group').click();
   await add('Test');
   await dialog.getByLabel('Include or exclude').last().selectOption('exclude');
+  let failAttachment = true;
+  let libraryWrites = 0;
+  await page.route('**/api/yresonance', async (route) => {
+    const { action } = route.request().postDataJSON();
+    if (action === 'updateDashboard') libraryWrites++;
+    if (action === 'updatePage' && failAttachment) {
+      failAttachment = false;
+      return route.fulfill({
+        status: 409,
+        json: { ok: false, error: { code: 'filter_conflict', message: 'Page filters changed.' } },
+      });
+    }
+    await route.fallback();
+  });
+  await dialog.getByText('Save and attach').click();
+  await expect(dialog.getByRole('alert')).toContainText('Page filters changed.');
   await dialog.getByText('Save and attach').click();
   await expect(dialog).toBeHidden();
 
+  expect(libraryWrites).toBe(1);
   await page.getByRole('button', { name: 'Edit Media spend' }).click();
   await expect(page.getByText('Inherited from Overview · Live summer campaigns')).toBeVisible();
 

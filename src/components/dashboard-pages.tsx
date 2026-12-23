@@ -235,11 +235,18 @@ export function PageActionItems({
 
 export function PageEditorDialog({ editor }: { editor: PageEditor }) {
   const { dialog, saving, name } = editor;
+  const filterPage =
+    dialog?.kind === 'filters'
+      ? editor.dashboard.pages.find((page) => page.id === dialog.page.id)
+      : undefined;
+  useEffect(() => {
+    if (dialog?.kind === 'filters' && !filterPage) editor.close();
+  }, [dialog, filterPage, editor.close]);
   if (dialog?.kind === 'filters')
-    return (
+    return !filterPage ? null : (
       <FilterDialog
         dashboard={editor.dashboard}
-        page={dialog.page}
+        page={filterPage}
         sources={editor.dataSources}
         close={editor.close}
         refresh={editor.refresh}

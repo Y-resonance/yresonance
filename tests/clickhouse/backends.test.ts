@@ -1,5 +1,6 @@
 import { DuckDBInstance, type DuckDBValue } from '@duckdb/node-api';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
+import { compileFilter } from '#/query/compiler';
 import { compileDatasourceQuery } from '#/data/backend-query';
 import { clickhouseBackend } from '#/data/connectors/clickhouse.server';
 import {
@@ -613,3 +614,41 @@ test('native ClickHouse expressions use built-ins, validate context, and reject 
 });
 
 vi.mock('#/platform/index.server', () => ({ platform: {} }));
+
+test('typed filters keep adjacent large integers distinct and regex dot matches newlines only by request', async () => {
+  const exact = '9007199254740993';
+  for (const [operator, value] of [
+    ['equals', exact],
+    ['in', [exact, '3']],
+    ['between', [exact, exact]],
+  ] as const) {
+    const parameters: unknown[] = [];
+    const sql = compileFilter(
+      { connector: 'and', conditions: [{ fieldId: 'impressions', typed: true, operator, value }] },
+      { ...metadata, dialect: 'clickhouse' },
+      parameters,
+    );
+    const rows = await clickhouseRequest(
+      workspaceId,
+      `SELECT toString(impressions) AS result FROM (SELECT number AS impressions FROM numbers(9007199254740992,2)) WHERE ${sql} FORMAT JSON`,
+      parameters,
+    );
+    expect(rows?.data).toEqual([{ result: exact }]);
+  }
+  for (const operator of ['regexMatch', 'regexContains'] as const) {
+    const parameters: unknown[] = [];
+    const predicates = ['a.b', '(?s)a.b'].map((value) =>
+      compileFilter(
+        { connector: 'or', conditions: [{ fieldId: 'name', operator, value }] },
+        { ...metadata, dialect: 'clickhouse' },
+        parameters,
+      ),
+    );
+    const result = await clickhouseRequest(
+      workspaceId,
+      `SELECT toUInt8(${predicates[0]}) AS normal, toUInt8(${predicates[1]}) AS explicit FROM (SELECT 'a\\nb' AS name) FORMAT JSON`,
+      parameters,
+    );
+    expect(result?.data).toEqual([{ normal: 0, explicit: 1 }]);
+  }
+});
