@@ -1,8 +1,11 @@
 import { GetAccessButton, SignInAction } from '#/components/auth-actions';
 import { useAuthCapabilities } from '#/platform/index.ui';
 import { BrowserFrame } from '#/components/browser-frame';
+import { ChartMarks } from '#/components/landing/chart-marks';
+import { ReportPreview } from '#/components/landing/report-preview';
+import { useState } from 'react';
 import { BuildDemo } from '#/components/landing/build-demo';
-import { useInView } from '#/components/landing/motion';
+
 import { Button } from '#/components/ui/button';
 import { cn } from '#/lib/utils';
 import { landingFaqs } from '#/lib/seo';
@@ -20,48 +23,19 @@ const screenshots = {
   'field-metadata': { light: fieldMetadata, dark: fieldMetadataDark },
 };
 
-// Real action names from src/api/contracts.ts, split over two rows that scroll in opposite
-// directions.
-const toolRows = [
-  [
-    'createDashboard',
-    'addPage',
-    'addWidget',
-    'updateWidget',
-    'moveWidget',
-    'copyWidget',
-    'updateLayout',
-    'previewWidget',
-    'queryWidget',
-    'explainWidget',
-    'shareDashboard',
-  ],
-  [
-    'describeDatasource',
-    'registerDatasource',
-    'updateFieldMetadata',
-    'upsertCalculatedField',
-    'validateMetricExpression',
-    'upsertLibraryMetric',
-    'listLibraryMetrics',
-    'getControlOptions',
-    'duplicateDashboard',
-  ],
-];
-
 // An illustration of what a widget compiles to. Tokens are pre-split so keywords can be tinted
 // without a highlighter.
-const sqlLines: Array<Array<{ text: string; keyword?: boolean }>> = [
+const sqlLines: Array<Array<{ text: string; keyword?: boolean; breakOnMobile?: boolean }>> = [
   [{ text: 'SELECT', keyword: true }, { text: ' date,' }],
   [
-    { text: '       ' },
+    { text: '  ' },
     { text: 'SUM', keyword: true },
     { text: '(impressions) ' },
     { text: 'AS', keyword: true },
     { text: ' impressions,' },
   ],
   [
-    { text: '       ' },
+    { text: '  ' },
     { text: 'SUM', keyword: true },
     { text: '(clicks) / ' },
     { text: 'SUM', keyword: true },
@@ -75,7 +49,7 @@ const sqlLines: Array<Array<{ text: string; keyword?: boolean }>> = [
     { text: ' date ' },
     { text: 'BETWEEN', keyword: true },
     { text: " '2026-01-01' " },
-    { text: 'AND', keyword: true },
+    { text: 'AND', keyword: true, breakOnMobile: true },
     { text: " '2026-03-31'" },
   ],
   [{ text: '  ' }, { text: 'AND', keyword: true }, { text: " market = 'DE'" }],
@@ -138,75 +112,26 @@ function Screenshot({
   );
 }
 
-/**
- * A soft brand-colored light that drifts slowly behind hero and closing sections. The radial mask
- * fades it out before the box edge, so the blur never ends in a visible cutoff.
- */
-function Aurora({ className }: { className?: string }) {
-  return (
-    <div
-      aria-hidden
-      className={cn(
-        'pointer-events-none absolute -z-10 overflow-hidden mask-radial-from-20% mask-radial-to-70%',
-        className,
-      )}
-    >
-      <div className="aurora absolute top-1/4 left-1/4 size-1/2 rounded-full bg-primary/25 blur-[100px] dark:bg-primary/20" />
-      <div className="aurora absolute top-1/3 right-1/5 size-2/5 rounded-full bg-chart-7/20 blur-[110px] [animation-delay:-7s] [animation-duration:19s]" />
-    </div>
-  );
-}
-
-function ToolMarquee() {
-  return (
-    <div
-      aria-hidden
-      className="marquee mt-10 flex flex-col gap-3 overflow-hidden mask-x-from-80% font-mono text-sm sm:text-base"
-    >
-      {toolRows.map((tools, row) => (
-        <div
-          key={tools[0]}
-          className={cn('marquee-track flex w-max', row % 2 && '[animation-direction:reverse]')}
-        >
-          {/* The list is rendered twice so the -50% loop point is seamless. */}
-          {[...tools, ...tools].map((tool, index) => (
-            <span
-              key={`${tool}-${index}`}
-              className="px-5 text-muted-foreground transition-colors hover:text-foreground"
-            >
-              {tool}
-            </span>
-          ))}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/** The compiled query writes itself line by line the first time it scrolls into view. */
 function CompiledQuery() {
-  const [ref, inView] = useInView<HTMLDivElement>({ threshold: 0.5, once: true });
   return (
-    <div
-      ref={ref}
-      className="reveal-on-scroll overflow-x-auto rounded-xl border bg-card font-mono text-xs leading-6 shadow-sm sm:text-sm sm:leading-7"
-    >
-      <p className="border-b px-4 py-3 text-muted-foreground">
-        ctr = <span className="text-foreground">SUM(clicks) / SUM(impressions)</span>
+    <div className="query-editor relative min-w-0 font-mono text-xs leading-6 sm:text-sm sm:leading-7">
+      <p className="query-formula relative z-10 w-fit rounded-xl border border-transparent px-3 py-4 font-medium whitespace-nowrap sm:px-5">
+        <span className="text-primary">ctr</span> = <span className="text-primary">SUM</span>
+        (clicks){' '}
+        <span className="max-sm:block max-sm:pl-[4ch]">
+          / <span className="text-primary">SUM</span>(impressions)
+        </span>
       </p>
-      <pre className="px-4 py-3">
+      <pre className="query-code relative border-t px-3 py-4 whitespace-pre-wrap sm:px-5">
         {sqlLines.map((tokens, line) => (
           <span
             key={line}
-            className={cn(
-              'block transition-[opacity,transform] duration-500 ease-out motion-reduce:transition-none',
-              !inView &&
-                'translate-x-2 opacity-0 motion-reduce:translate-x-0 motion-reduce:opacity-100',
-            )}
-            style={{ transitionDelay: `${line * 110}ms` }}
+            className="query-line block"
+            style={{ animationRange: `contain ${38 + line * 5}% contain ${53 + line * 5}%` }}
           >
             {tokens.map((token, index) => (
               <span key={index} className={token.keyword ? 'text-primary' : undefined}>
+                {token.breakOnMobile && <span className="sm:hidden">{'\n  '}</span>}
                 {token.text}
               </span>
             ))}
@@ -223,75 +148,101 @@ const sectionBody = 'mt-4 max-w-xl text-base leading-7 text-muted-foreground';
 
 export function LandingPage() {
   const { signUp: mode } = useAuthCapabilities();
+  const [showDemo, setShowDemo] = useState(true);
   return (
     <main className="overflow-x-clip">
-      <section className={cn(section, 'relative isolate pt-16 pb-24 text-center sm:pt-28')}>
-        <Aurora className="inset-x-0 top-0 h-[44rem]" />
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[36rem] mask-radial-from-0% mask-radial-to-70% mask-radial-at-top bg-[radial-gradient(circle,var(--color-muted-foreground)_1px,transparent_1px)] bg-size-[22px_22px] opacity-30"
-        />
-
-        <p className="text-sm font-medium text-muted-foreground">
-          CSV, Parquet and ClickHouse reporting
-        </p>
-        <h1 className="mx-auto mt-5 max-w-4xl text-5xl font-semibold tracking-tighter text-balance sm:text-7xl">
-          Build client reporting dashboards.
-        </h1>
-        <p className="mx-auto mt-6 max-w-xl text-base leading-7 text-muted-foreground sm:text-lg">
-          Connect your data, create charts and formulas, and share reports with clients. Let your
-          agent draft the dashboard, then edit it yourself.
-        </p>
-        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-          <GetAccessButton className="group h-11 px-5 text-sm">
-            <ArrowRightIcon
-              data-icon="inline-end"
-              className="transition-transform group-hover:translate-x-0.5"
-            />
-          </GetAccessButton>
-          <SignInAction>
-            <Button variant="outline" className="h-11 px-5 text-sm">
-              Sign in
-            </Button>
-          </SignInAction>
-        </div>
-
-        {mode === 'waitlist' && (
-          <p className="mt-4 text-sm text-muted-foreground">
-            Access is by invitation. Join the waitlist and we'll email you when you're invited.
+      <section className={cn(section, 'relative z-10 pb-16 text-center')}>
+        <div className="relative pt-20 lg:pt-16">
+          <ChartMarks />
+          <h1 className="mx-auto w-fit text-[clamp(min(8.9vw,2.4rem),6.5vw,5.75rem)] leading-[.99] font-semibold tracking-[-.065em]">
+            Client dashboards.
+            <br />
+            Built with your agent.
+          </h1>
+          <p className="mx-auto mt-6 max-w-[32rem] text-base leading-snug text-muted-foreground text-balance sm:text-xl">
+            Turn a CSV, Parquet file or ClickHouse table into a report. Fine-tune the charts and
+            share a link.
           </p>
-        )}
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            <GetAccessButton className="group h-11 px-5 text-sm">
+              <ArrowRightIcon
+                data-icon="inline-end"
+                className="transition-transform group-hover:translate-x-0.5"
+              />
+            </GetAccessButton>
+            <SignInAction>
+              <Button variant="outline" className="h-11 px-5 text-sm">
+                Sign in
+              </Button>
+            </SignInAction>
+          </div>
 
-        <div className="mt-16 perspective-[2000px] sm:mt-20">
-          <BrowserFrame
-            url="yresonance.com/dashboards/q1-delivery"
-            className="hero-tilt shadow-2xl ring-1 shadow-primary/15 ring-primary/10"
+          {mode === 'waitlist' && (
+            <p className="mx-auto mt-4 max-w-md text-sm text-muted-foreground">
+              Access is by invitation. Join the waitlist and we'll email you when you're invited.
+            </p>
+          )}
+        </div>
+        <div
+          className="relative z-20 mx-auto mt-10 flex w-fit justify-center gap-1"
+          role="group"
+          aria-label="Dashboard preview"
+        >
+          <Button
+            size="sm"
+            variant={showDemo ? 'secondary' : 'ghost'}
+            aria-pressed={showDemo}
+            onClick={() => setShowDemo(true)}
           >
-            <BuildDemo />
-          </BrowserFrame>
+            Agent walkthrough
+          </Button>
+          <Button
+            size="sm"
+            variant={!showDemo ? 'secondary' : 'ghost'}
+            aria-pressed={!showDemo}
+            onClick={() => setShowDemo(false)}
+          >
+            Explore report
+          </Button>
+        </div>
+        <div data-chart-stage className="mx-auto mt-4 xl:max-w-[80vw]">
+          {showDemo ? (
+            <div className="perspective-[2000px]">
+              <BrowserFrame
+                className="hero-tilt shadow-2xl shadow-primary/15"
+                url="yresonance.com/dashboards/q1-delivery"
+              >
+                <BuildDemo />
+              </BrowserFrame>
+            </div>
+          ) : (
+            <ReportPreview />
+          )}
         </div>
       </section>
 
       <section id="agent-tools" className="py-20 sm:py-28">
         <div className={cn(section, 'reveal-on-scroll')}>
-          <h2 className={sectionTitle}>Every click is also a tool</h2>
+          <h2 className={cn(sectionTitle, 'w-fit')}>Every click is also a tool</h2>
           <p className={sectionBody}>
             The editor and your agent share one set of actions. Whatever ChatGPT or Chrome drafts,
             you can inspect and change by hand.
           </p>
         </div>
-        <ToolMarquee />
       </section>
 
       <section id="reports" className={cn(section, 'py-20 sm:py-28')}>
         <div className="reveal-on-scroll">
-          <h2 className={sectionTitle}>Every breakdown the report needs</h2>
+          <h2 className={cn(sectionTitle, 'w-fit')}>Every breakdown the report needs</h2>
           <p className={sectionBody}>
             Trends, grouped bars, share of spend and a pivot table with totals. One date range and
             one filter set drive all of them.
           </p>
         </div>
-        <div className="zoom-on-scroll mt-12 overflow-hidden rounded-xl border shadow-xl">
+        <div
+          data-chart-floor
+          className="zoom-on-scroll mt-20 origin-top overflow-hidden rounded-xl border shadow-xl lg:mt-36"
+        >
           <Screenshot
             name="dashboard"
             alt="A yresonance dashboard with a date range and two filter controls, impressions, clicks, media spend and click-through rate against the previous period, a chart pairing impressions with click-through rate, a gauge for media spend against plan and a written note."
@@ -310,26 +261,28 @@ export function LandingPage() {
         </div>
       </section>
 
-      <section
-        className={cn(section, 'grid items-center gap-12 py-20 sm:py-28 lg:grid-cols-[2fr_3fr]')}
-      >
-        <div className="reveal-on-scroll">
-          <h2 className={sectionTitle}>Queries stay readable</h2>
-          <p className={sectionBody}>
-            Widgets compile to SQL over CSV, Parquet or ClickHouse data. Inspect the formulas and
-            choose how long query results stay cached.
-          </p>
-          <ul className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-muted-foreground">
-            <li>Runs on</li>
-            {backends.map((backend) => (
-              <li key={backend.name} className="flex items-center gap-2 text-foreground">
-                <img src={backend.logo} alt="" width={20} height={20} className="size-5" />
-                {backend.name}
-              </li>
-            ))}
-          </ul>
+      <section className={cn(section, 'query-story')}>
+        <div className="query-stage">
+          <div className="query-copy">
+            <h2 className="text-4xl leading-none font-semibold tracking-tighter text-balance sm:text-6xl">
+              Queries stay readable
+            </h2>
+            <p className={sectionBody}>
+              Widgets compile to SQL over CSV, Parquet or ClickHouse data. Inspect the formulas and
+              choose how long query results stay cached.
+            </p>
+            <ul className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-muted-foreground">
+              <li>Runs on</li>
+              {backends.map((backend) => (
+                <li key={backend.name} className="flex items-center gap-2 text-foreground">
+                  <img src={backend.logo} alt="" width={20} height={20} className="size-5" />
+                  {backend.name}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <CompiledQuery />
         </div>
-        <CompiledQuery />
       </section>
 
       <section className={cn(section, 'py-20 sm:py-28')}>
@@ -367,18 +320,17 @@ export function LandingPage() {
         <h2 id="faq-title" className={sectionTitle}>
           Frequently asked questions
         </h2>
-        <dl className="mt-10 grid max-w-3xl gap-8">
+        <div className="mt-10 max-w-3xl">
           {landingFaqs.map(({ question, answer }) => (
-            <div key={question}>
-              <dt className="text-lg font-semibold">{question}</dt>
-              <dd className="mt-2 text-base leading-7 text-muted-foreground">{answer}</dd>
-            </div>
+            <details key={question} className="py-3">
+              <summary className="cursor-pointer text-lg font-semibold">{question}</summary>
+              <p className="mt-2 leading-7 text-muted-foreground">{answer}</p>
+            </details>
           ))}
-        </dl>
+        </div>
       </section>
 
       <section className={cn(section, 'relative isolate py-28 text-center sm:py-40')}>
-        <Aurora className="inset-0" />
         <div className="reveal-on-scroll">
           <h2 className={cn(sectionTitle, 'mx-auto max-w-3xl')}>
             {mode === 'waitlist'

@@ -30,7 +30,7 @@ test('the signed-out product shell is usable', async ({ page }) => {
   await expect(
     page.getByRole('heading', {
       level: 1,
-      name: /Build client reporting dashboards/,
+      name: /Client dashboards/,
     }),
   ).toBeVisible();
   await expect(page.getByRole('banner').getByRole('button', { name: 'Sign in' })).toBeVisible();
@@ -41,6 +41,33 @@ test('the signed-out product shell is usable', async ({ page }) => {
   await expect(
     page.getByRole('contentinfo').getByRole('link', { name: 'Imprint', exact: true }),
   ).toBeVisible();
+});
+
+test('the sample report keeps the selected day when switching metrics', async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto('/');
+  // The server renders the slider before React attaches its keyboard handlers.
+  await expect(
+    page.getByRole('banner').getByRole('button', { name: 'Create account' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Explore report' }).click();
+  const report = page.getByRole('region', { name: 'Interactive sample report' });
+  const slider = report.getByRole('slider');
+  if (isMobile) {
+    const width = await slider.evaluate((element) => element.clientWidth);
+    for (const day of [2, 29]) {
+      await slider.tap({ position: { x: (width * (day - 1)) / 29, y: 40 } });
+      await expect(slider).toHaveAttribute('aria-valuetext', new RegExp(`^Jun ${day} ·`));
+    }
+  }
+  await slider.press('Home');
+  await expect(slider).toHaveAttribute('aria-valuetext', 'Jun 1 · 32,000');
+  await report.getByRole('button', { name: /Clicks/ }).click();
+  await expect(slider).toHaveAttribute('aria-valuetext', 'Jun 1 · 322');
+  await slider.press('ArrowRight');
+  await expect(slider).toHaveAttribute('aria-valuetext', 'Jun 2 · 370');
 });
 
 test('the public header opens the dashboard guide without signing in', async ({ page }) => {
@@ -157,7 +184,7 @@ test('sections below the fold reveal once they are scrolled into view', async ({
   const cta = page
     .locator('.reveal-on-scroll')
     .filter({ hasText: 'Point yresonance at a file you already have' });
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await cta.scrollIntoViewIfNeeded();
   await expect.poll(() => opacityOf(cta)).toBeGreaterThan(0.95);
   await expect(cta.getByRole('button', { name: 'Create account' })).toBeVisible();
 });
