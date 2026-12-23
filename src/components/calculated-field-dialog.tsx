@@ -47,7 +47,8 @@ interface CalculatedFieldDialogProps {
   dashboardId?: string;
   datasource: DatasourceDescription;
   field?: DatasourceFieldRow;
-  onSaved: () => Promise<void>;
+  dimensionOnly?: boolean;
+  onSaved: (field: DatasourceDescription['calculatedFields'][number]) => Promise<void>;
 }
 
 export function CalculatedFieldDialog({
@@ -56,6 +57,7 @@ export function CalculatedFieldDialog({
   dashboardId,
   datasource,
   field,
+  dimensionOnly = false,
   onSaved,
 }: CalculatedFieldDialogProps) {
   const callApi = useApi();
@@ -132,12 +134,12 @@ export function CalculatedFieldDialog({
       return;
     }
     if (!typeWasChanged.current || !types.includes(semanticType)) setSemanticType(types[0]);
-    if (!roleWasChanged.current) {
+    if (!dimensionOnly && !roleWasChanged.current) {
       const nextRole = localValidation.type === 'number' ? 'metric' : 'dimension';
       setRole(nextRole);
       setAggregation(nextRole === 'metric' ? 'sum' : '');
     }
-  }, [localValidation, semanticType, native]);
+  }, [localValidation, semanticType, native, dimensionOnly]);
 
   const validationRequest = useMemo(
     () => ({
@@ -214,7 +216,7 @@ export function CalculatedFieldDialog({
     setSaving(true);
     setSaveError(undefined);
     try {
-      await callApi({
+      const saved = await callApi<DatasourceDescription['calculatedFields'][number]>({
         action: 'upsertCalculatedField',
         dashboardId,
         dataSourceId: datasource.id,
@@ -228,7 +230,7 @@ export function CalculatedFieldDialog({
         defaultAggregation: role === 'metric' ? aggregation || null : null,
         description: description || undefined,
       });
-      await onSaved();
+      await onSaved(saved);
       allowClose.current = true;
       onOpenChange(false);
     } catch (error) {
@@ -267,7 +269,13 @@ export function CalculatedFieldDialog({
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogContent className="!inset-2 !h-auto !w-auto !max-w-none !translate-x-0 !translate-y-0 grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:!max-w-none">
         <DialogHeader className="border-b px-5 py-4">
-          <DialogTitle>{field ? `Edit ${field.label}` : 'Create calculated field'}</DialogTitle>
+          <DialogTitle>
+            {field
+              ? `Edit ${field.label}`
+              : dimensionOnly
+                ? 'Add custom dimension'
+                : 'Create calculated field'}
+          </DialogTitle>
           <DialogDescription>
             Build a row-level formula with raw or calculated fields from {datasource.name}.
           </DialogDescription>
@@ -328,6 +336,7 @@ export function CalculatedFieldDialog({
                   <FieldLabel htmlFor="calculated-field-role">Role</FieldLabel>
                   <NativeSelect
                     id="calculated-field-role"
+                    disabled={dimensionOnly}
                     value={role}
                     onChange={(event) => {
                       roleWasChanged.current = true;
@@ -412,7 +421,13 @@ export function CalculatedFieldDialog({
                   {previewing ? 'Loading...' : 'Preview values'}
                 </Button>
                 <Button type="submit" disabled={!canSave}>
-                  {saving ? 'Saving...' : field ? 'Save field' : 'Create field'}
+                  {saving
+                    ? 'Saving...'
+                    : field
+                      ? 'Save field'
+                      : dimensionOnly
+                        ? 'Add dimension'
+                        : 'Create field'}
                 </Button>
               </div>
             </div>

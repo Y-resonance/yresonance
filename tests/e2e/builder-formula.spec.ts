@@ -181,3 +181,27 @@ test('native metric validation errors prevent saving and recover after editing',
   await expect(page.getByLabel('Format', { exact: true })).toHaveValue('percent');
   await expect(formula).toHaveText('sum({{media_cost}})');
 });
+
+test('a numeric custom dimension is added to the table and can be reopened', async ({ page }) => {
+  const state = await mockYresonanceApi(page, { role: 'editor' });
+  await page.goto('/dashboards/dash_demo');
+  await page.getByRole('button', { name: 'Edit Campaigns' }).click();
+  const settings = page.getByRole('complementary');
+  await settings.getByRole('button', { name: 'Add dimension' }).click();
+  await page.getByRole('button', { name: 'Add custom dimension' }).click();
+  await page.getByLabel('Name', { exact: true }).fill('Impressions in hundreds');
+  await page.locator('.cm-content').click();
+  await page.keyboard.type('impressions / 100');
+  await page.getByRole('dialog').getByRole('button', { name: 'Add dimension' }).click();
+
+  await expect
+    .poll(() => {
+      const widget = state.dashboard.pages[0].widgets.find((item) => item.id === 'w_campaigns');
+      return widget?.definition.type === 'table' ? widget.definition.dimensions : null;
+    })
+    .toEqual([{ fieldId: 'f_campaign' }, { fieldId: expect.stringMatching(/^calc_/) }]);
+  await settings.getByRole('button', { name: 'Edit formula for dimension 2' }).click();
+  await expect(page.getByRole('heading', { name: 'Edit Impressions in hundreds' })).toBeVisible();
+  await expect(page.getByLabel('Role', { exact: true })).toHaveValue('dimension');
+  await expect(page.locator('.cm-content')).toContainText('impressions / 100');
+});
