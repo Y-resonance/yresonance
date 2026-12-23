@@ -9,7 +9,8 @@ test('duplicating from the list swaps the datasource and opens the copy', async 
   const dialog = page.getByRole('dialog', { name: 'Duplicate dashboard' });
   await expect(dialog.getByLabel('Name')).toHaveValue('Client weekly copy');
   await dialog.getByLabel('Name').fill('Client B weekly');
-  await dialog.getByLabel('Reporting example').selectOption({ label: 'Client B reporting' });
+  await dialog.getByLabel('Reporting example').click();
+  await page.getByRole('option', { name: 'Client B reporting', exact: true }).click();
   await dialog.getByRole('button', { name: 'Duplicate' }).click();
 
   await expect(page).toHaveURL(/\/dashboards\/dash_copy$/);

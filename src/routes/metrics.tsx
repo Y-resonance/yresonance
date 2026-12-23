@@ -22,7 +22,7 @@ import { ErrorState, LoadingState } from '#/components/request-state';
 import { Button } from '#/components/ui/button';
 import { Field, FieldGroup, FieldLabel } from '#/components/ui/field';
 import { Input } from '#/components/ui/input';
-import { NativeSelect, NativeSelectOption } from '#/components/ui/native-select';
+import { SelectField } from '#/components/ui/select-field';
 import {
   Table,
   TableBody,
@@ -172,37 +172,29 @@ function MetricsContent() {
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="metric-datasource">Validate against datasource</FieldLabel>
-                  <NativeSelect
+                  <SelectField
                     id="metric-datasource"
                     value={sourceId}
-                    onChange={(event) => setSelectedSource(event.target.value)}
-                  >
-                    {!sourcesQuery.data?.length ? (
-                      <NativeSelectOption value="">No datasources</NativeSelectOption>
-                    ) : null}
-                    {sourcesQuery.data?.map((item) => (
-                      <NativeSelectOption key={item.id} value={item.id}>
-                        {item.name}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
+                    onValueChange={(selected) => setSelectedSource(selected)}
+                    items={
+                      sourcesQuery.data?.length
+                        ? sourcesQuery.data.map((item) => ({ value: item.id, label: item.name }))
+                        : [{ value: '', label: 'No datasources' }]
+                    }
+                  />
                 </Field>
                 <FormulaModeSelect dialect={dialect} native={native} onChange={setNative} />
                 <Field>
                   <FieldLabel htmlFor="metric-type">Type</FieldLabel>
-                  <NativeSelect
+                  <SelectField
                     id="metric-type"
                     value={form.semanticType}
-                    onChange={(event) =>
-                      setForm({ ...form, semanticType: event.target.value as SemanticType })
-                    }
-                  >
-                    {(['currency', 'count', 'ratio'] as const).map((item) => (
-                      <NativeSelectOption key={item} value={item}>
-                        {semanticTypeLabel(item, 'option')}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
+                    onValueChange={(selected) => setForm({ ...form, semanticType: selected })}
+                    items={(['currency', 'count', 'ratio'] as const).map((item) => ({
+                      value: item,
+                      label: semanticTypeLabel(item, 'option'),
+                    }))}
+                  />
                 </Field>
                 <Field className="sm:col-span-2">
                   <FieldLabel>Aggregate formula</FieldLabel>

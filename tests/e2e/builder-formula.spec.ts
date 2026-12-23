@@ -23,9 +23,7 @@ test('a calculated field reads as fx and opens the formula editor from the inspe
   await settings.getByRole('button', { name: 'Edit formula for metric 1' }).click();
   await expect(page.getByRole('heading', { name: 'Edit VTR' })).toBeVisible();
   await expect(page.locator('.cm-content')).toContainText('impressions / 100');
-  await expect(page.getByLabel('Type', { exact: true }).locator('option:checked')).toHaveText(
-    'Percent (0.125 → 12.5%)',
-  );
+  await expect(page.getByLabel('Type', { exact: true })).toContainText('Percent (0.125 → 12.5%)');
 
   const saved = page.waitForRequest(
     (request) => request.postDataJSON()?.action === 'upsertCalculatedField',
@@ -54,8 +52,9 @@ test('a custom metric is written and re-opened in the aggregate formula editor',
 
   await expect(page.getByRole('heading', { name: 'Add custom metric' })).toBeVisible();
   const format = page.getByLabel('Format', { exact: true });
-  await expect(format).toHaveValue('number');
-  await format.selectOption('percent');
+  await expect(format).toContainText('Number');
+  await format.click();
+  await page.getByRole('option', { name: /^Percent/ }).click();
   await page.getByLabel('Name', { exact: true }).fill('View rate');
   await page.locator('.cm-content').click();
   await page.keyboard.type('sum(impressions) / 100000');
@@ -82,7 +81,7 @@ test('a custom metric is written and re-opened in the aggregate formula editor',
   // The saved expression comes back into the same editor instead of a bare textarea.
   await settings.getByRole('button', { name: 'Edit formula for metric 2' }).click();
   await expect(page.getByRole('heading', { name: 'Edit custom metric' })).toBeVisible();
-  await expect(format).toHaveValue('percent');
+  await expect(format).toContainText('Percent');
   await expect(page.locator('.cm-content')).toContainText('sum(impressions) / 100000');
 });
 
@@ -156,8 +155,10 @@ test('native metric validation errors prevent saving and recover after editing',
   const settings = page.getByRole('complementary');
   await settings.getByRole('button', { name: 'Media cost', exact: true }).click();
   await page.getByRole('button', { name: 'Add custom metric' }).click();
-  await page.getByLabel('Formula language').selectOption('native');
-  await page.getByLabel('Format', { exact: true }).selectOption('percent');
+  await page.getByLabel('Formula language').click();
+  await page.getByRole('option', { name: /SQL$/ }).click();
+  await page.getByLabel('Format', { exact: true }).click();
+  await page.getByRole('option', { name: /^Percent/ }).click();
   const formula = page.locator('.cm-content');
   await formula.fill('unknown_function(sum({{media_cost}}))');
   await expect(page.getByText('Unknown SQL function.')).toBeVisible();
@@ -177,7 +178,7 @@ test('native metric validation errors prevent saving and recover after editing',
       semanticType: 'ratio',
     });
   await settings.getByRole('button', { name: 'Edit formula for metric 1' }).click();
-  await expect(page.getByLabel('Formula language')).toHaveValue('native');
-  await expect(page.getByLabel('Format', { exact: true })).toHaveValue('percent');
+  await expect(page.getByLabel('Formula language')).toContainText('SQL');
+  await expect(page.getByLabel('Format', { exact: true })).toContainText('Percent');
   await expect(formula).toHaveText('sum({{media_cost}})');
 });

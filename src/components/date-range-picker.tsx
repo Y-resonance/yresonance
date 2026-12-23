@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { CalendarDaysIcon, CheckIcon, RotateCcwIcon } from 'lucide-react';
 import { Button } from '#/components/ui/button';
 import { Calendar } from '#/components/ui/calendar';
-import { NativeSelect, NativeSelectOption } from '#/components/ui/native-select';
+import { SelectField } from '#/components/ui/select-field';
 import { Popover, PopoverContent, PopoverTrigger } from '#/components/ui/popover';
 import { dateRangeSchema, type DateRange } from '#/domain/schema';
 import {
@@ -206,30 +206,30 @@ function DateSide({
       <p className="text-sm text-muted-foreground">
         {shown ? formatDay(shown) : 'Unsupported date'}
       </p>
-      <NativeSelect
+      <SelectField
         aria-label={`${label} type`}
         className="w-full"
         value={mode}
-        onChange={(event) =>
+        onValueChange={(selected) =>
           // Switching to a fixed date pins the day this side shows right now, but never a day after
           // yesterday, such as the start of "This month" on the 1st.
           onChange(
-            event.target.value === 'yesterday'
+            selected === 'yesterday'
               ? yesterday
               : { fixed: resolved && resolved < latest ? resolved : latest },
           )
         }
-      >
-        <NativeSelectOption value="fixed">Fixed date</NativeSelectOption>
-        <NativeSelectOption value="yesterday">
-          {recommendYesterday ? 'Yesterday (recommended)' : 'Yesterday'}
-        </NativeSelectOption>
-        {mode === 'relative' ? (
-          <NativeSelectOption value="relative" disabled>
-            Relative
-          </NativeSelectOption>
-        ) : null}
-      </NativeSelect>
+        items={[
+          { value: 'fixed', label: 'Fixed date' },
+          {
+            value: 'yesterday',
+            label: recommendYesterday ? 'Yesterday (recommended)' : 'Yesterday',
+          },
+          ...(mode === 'relative'
+            ? [{ value: 'relative', label: 'Relative', disabled: true }]
+            : []),
+        ]}
+      />
       {mode === 'fixed' ? (
         <Calendar
           mode="single"
@@ -259,12 +259,12 @@ function DateSide({
   );
 }
 
-function parseCalendarDate(value: string) {
+export function parseCalendarDate(value: string) {
   const [year, month, day] = value.split('-').map(Number);
   return new Date(year, month - 1, day);
 }
 
-function formatCalendarDate(value: Date) {
+export function formatCalendarDate(value: Date) {
   const year = String(value.getFullYear()).padStart(4, '0');
   const month = String(value.getMonth() + 1).padStart(2, '0');
   const day = String(value.getDate()).padStart(2, '0');

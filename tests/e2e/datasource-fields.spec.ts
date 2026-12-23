@@ -32,7 +32,8 @@ test('a phone browses datasources and edits a field without scrolling sideways',
   await page.getByLabel('Search fields').fill('');
 
   // Sorting stays reachable without column headers to click.
-  await page.getByLabel('Sort fields by').selectOption('label');
+  await page.getByLabel('Sort fields by').click();
+  await page.getByRole('option', { name: 'Label', exact: true }).click();
   await expect(page.getByRole('listitem').first()).toContainText('Campaign');
   await page.getByRole('button', { name: 'Sort descending' }).click();
   await expect(page.getByRole('listitem').first()).toContainText('VTR');

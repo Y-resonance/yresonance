@@ -51,7 +51,7 @@ import { DateRangePicker } from '#/components/date-range-picker';
 import { CalculatedFieldDialog } from '#/components/calculated-field-dialog';
 import { textStyleClasses } from '#/domain/text-style';
 import { cn } from '#/lib/utils';
-import { NativeSelect, NativeSelectOption } from '#/components/ui/native-select';
+import { SelectField } from '#/components/ui/select-field';
 import { Separator } from '#/components/ui/separator';
 import { WidgetFilters } from '../filter-dialog';
 import { Switch } from '#/components/ui/switch';
@@ -1077,10 +1077,10 @@ function TypeSettings({
           />
           <Field>
             <FieldLabel>Upper limit</FieldLabel>
-            <NativeSelect
+            <SelectField
               value={definition.upperLimit?.kind ?? 'none'}
-              onChange={(event) => {
-                const kind = event.target.value;
+              onValueChange={(selected) => {
+                const kind = selected;
                 if (kind === 'manual') {
                   void commit({ ...definition, upperLimit: { kind, value: 100 } });
                   return;
@@ -1093,13 +1093,14 @@ function TypeSettings({
                 }
                 void commit({ ...definition, upperLimit: undefined });
               }}
-            >
-              <NativeSelectOption value="none">Automatic</NativeSelectOption>
-              <NativeSelectOption value="manual">Manual</NativeSelectOption>
-              {source?.libraryMetrics.length || definition.upperLimit?.kind === 'library' ? (
-                <NativeSelectOption value="library">Library metric</NativeSelectOption>
-              ) : null}
-            </NativeSelect>
+              items={[
+                { value: 'none', label: 'Automatic' },
+                { value: 'manual', label: 'Manual' },
+                ...(source?.libraryMetrics.length || definition.upperLimit?.kind === 'library'
+                  ? [{ value: 'library', label: 'Library metric' }]
+                  : []),
+              ]}
+            />
           </Field>
           {definition.upperLimit?.kind === 'manual' ? (
             <Field>
@@ -1117,25 +1118,25 @@ function TypeSettings({
           {definition.upperLimit?.kind === 'library' ? (
             <Field>
               <FieldLabel htmlFor="gauge-upper-limit-metric">Maximum metric</FieldLabel>
-              <NativeSelect
+              <SelectField
                 id="gauge-upper-limit-metric"
                 value={definition.upperLimit.libraryMetricId}
-                onChange={(event) =>
+                onValueChange={(selected) =>
                   void commit({
                     ...definition,
                     upperLimit: {
                       kind: 'library',
-                      libraryMetricId: event.target.value,
+                      libraryMetricId: selected,
                     },
                   })
                 }
-              >
-                {source?.libraryMetrics.map((metric) => (
-                  <NativeSelectOption key={metric.id} value={metric.id}>
-                    {metric.name}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
+                items={
+                  source?.libraryMetrics.map((metric) => ({
+                    value: metric.id,
+                    label: metric.name,
+                  })) ?? []
+                }
+              />
             </Field>
           ) : null}
         </>
@@ -1266,14 +1267,15 @@ function ComparisonSetting({
   return (
     <Field>
       <FieldLabel>Comparison</FieldLabel>
-      <NativeSelect
+      <SelectField
         value={value}
-        onChange={(event) => void onChange(event.target.value as ComparisonMode)}
-      >
-        <NativeSelectOption value="none">None</NativeSelectOption>
-        <NativeSelectOption value="previousPeriod">Previous period</NativeSelectOption>
-        <NativeSelectOption value="previousYear">Previous year</NativeSelectOption>
-      </NativeSelect>
+        onValueChange={(selected) => void onChange(selected)}
+        items={[
+          { value: 'none', label: 'None' },
+          { value: 'previousPeriod', label: 'Previous period' },
+          { value: 'previousYear', label: 'Previous year' },
+        ]}
+      />
     </Field>
   );
 }
@@ -1389,14 +1391,15 @@ function ColorBySetting({
   return (
     <Field>
       <FieldLabel htmlFor="bar-color-by">Color by</FieldLabel>
-      <NativeSelect
+      <SelectField
         id="bar-color-by"
         value={value}
-        onChange={(event) => void onChange(event.target.value as BarColorBy)}
-      >
-        <NativeSelectOption value="series">Metric</NativeSelectOption>
-        <NativeSelectOption value="category">Bar</NativeSelectOption>
-      </NativeSelect>
+        onValueChange={(selected) => void onChange(selected)}
+        items={[
+          { value: 'series', label: 'Metric' },
+          { value: 'category', label: 'Bar' },
+        ]}
+      />
     </Field>
   );
 }
@@ -1411,13 +1414,14 @@ function SortSetting({
   return (
     <Field>
       <FieldLabel>Sort</FieldLabel>
-      <NativeSelect
+      <SelectField
         value={value}
-        onChange={(event) => void onChange(event.target.value as 'asc' | 'desc')}
-      >
-        <NativeSelectOption value="desc">Highest first</NativeSelectOption>
-        <NativeSelectOption value="asc">Lowest first</NativeSelectOption>
-      </NativeSelect>
+        onValueChange={(selected) => void onChange(selected)}
+        items={[
+          { value: 'desc', label: 'Highest first' },
+          { value: 'asc', label: 'Lowest first' },
+        ]}
+      />
     </Field>
   );
 }

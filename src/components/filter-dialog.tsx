@@ -1,6 +1,10 @@
 import { useDebouncedValue } from '#/lib/use-debounced-value';
-import { useId, useState } from 'react';
-import { Plus, X } from 'lucide-react';
+import { useState } from 'react';
+import { SuggestionInput } from './ui/suggestion-input';
+import { Calendar } from './ui/calendar';
+import { Popover, PopoverTrigger, PopoverContent } from './ui/popover';
+import { parseCalendarDate, formatCalendarDate } from './date-range-picker';
+import { CalendarDaysIcon, Plus, X } from 'lucide-react';
 import { useApi, useApiQuery } from '#/api/query';
 import {
   choices,
@@ -15,7 +19,7 @@ import type { DashboardDocument, DashboardPage, NamedFilter } from '#/domain/sch
 import { type WidgetFilter } from '#/domain/widget-editing';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
-import { NativeSelect } from './ui/native-select';
+import { SelectField } from '#/components/ui/select-field';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from './ui/dialog';
 import { FieldPicker, fieldChoices } from './dashboard-builder/field-picker';
 import type {
@@ -420,8 +424,45 @@ export function FilterDialog({
   );
 }
 
-function dateInputType(value: string) {
-  return !value || /^\d{4}-\d{2}-\d{2}$/u.test(value) ? 'date' : 'text';
+function DateButton({
+  label,
+  value,
+  change,
+}: {
+  label: string;
+  value: string;
+  change: (next: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const selected = /^\d{4}-\d{2}-\d{2}$/u.test(value) ? parseCalendarDate(value) : undefined;
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
+        render={
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="outline"
+            aria-label={`Choose date for ${label}`}
+          />
+        }
+      >
+        <CalendarDaysIcon />
+      </PopoverTrigger>
+      <PopoverContent className="w-auto p-0">
+        <Calendar
+          mode="single"
+          required
+          defaultMonth={selected}
+          selected={selected}
+          onSelect={(day) => {
+            change(formatCalendarDate(day));
+            setOpen(false);
+          }}
+        />
+      </PopoverContent>
+    </Popover>
+  );
 }
 
 function ConditionRow({
@@ -447,14 +488,15 @@ function ConditionRow({
   const values: unknown[] = Array.isArray(c.value) ? c.value : [c.value ?? ''];
   return (
     <div className="grid min-w-0 items-end gap-2 sm:grid-cols-[auto_minmax(0,1fr)_auto_minmax(0,1fr)_2rem]">
-      <NativeSelect
+      <SelectField
         aria-label="Include or exclude"
         value={c.exclude ? 'exclude' : 'include'}
-        onChange={(e) => change({ ...c, exclude: e.target.value === 'exclude' })}
-      >
-        <option value="include">Include</option>
-        <option value="exclude">Exclude</option>
-      </NativeSelect>
+        onValueChange={(selected) => change({ ...c, exclude: selected === 'exclude' })}
+        items={[
+          { value: 'include', label: 'Include' },
+          { value: 'exclude', label: 'Exclude' },
+        ]}
+      />
       <FieldPicker
         label="Field"
         value={c.fieldId}
@@ -463,42 +505,42 @@ function ConditionRow({
           change({ fieldId, typed: true, exclude: c.exclude, operator: 'equals' })
         }
       />
-      <NativeSelect
+      <SelectField
         aria-label="Operator"
         value={c.operator}
-        onChange={(e) =>
-          change({ ...c, operator: e.target.value as Condition['operator'], value: undefined })
-        }
-      >
-        {options.map((op) => (
-          <option key={op} value={op}>
-            {type === 'date' && op === 'greaterThan'
+        onValueChange={(selected) => change({ ...c, operator: selected, value: undefined })}
+        items={options.map((op) => ({
+          value: op,
+          label:
+            type === 'date' && op === 'greaterThan'
               ? 'After'
               : type === 'date' && op === 'lessThan'
                 ? 'Before'
-                : operators[op]}
-          </option>
-        ))}
-      </NativeSelect>
+                : operators[op],
+        }))}
+      />
       <div className="grid gap-1">
         {range
-          ? ['From', 'To'].map((label, i) => (
-              <label
-                key={label}
-                className="grid grid-cols-[2.25rem_minmax(0,1fr)] items-center gap-1"
-              >
-                <span className="text-xs text-muted-foreground">{label}</span>
-                <Input
-                  type={type === 'date' ? dateInputType(String(values[i] ?? '')) : 'number'}
-                  value={String(values[i] ?? '')}
-                  onChange={(e) => {
-                    const values = Array.isArray(c.value) ? [...c.value] : ['', ''];
-                    values[i] = e.target.value;
-                    change({ ...c, value: values });
-                  }}
-                />
-              </label>
-            ))
+          ? ['From', 'To'].map((label, i) => {
+              const value = String(values[i] ?? '');
+              function update(next: string) {
+                const updated = Array.isArray(c.value) ? [...c.value] : ['', ''];
+                updated[i] = next;
+                change({ ...c, value: updated });
+              }
+              return (
+                <div key={label} className="flex items-center gap-1">
+                  <span className="w-9 shrink-0 text-xs text-muted-foreground">{label}</span>
+                  <Input
+                    aria-label={label}
+                    type={type === 'date' ? 'text' : 'number'}
+                    value={value}
+                    onChange={(e) => update(e.target.value)}
+                  />
+                  {type === 'date' && <DateButton label={label} value={value} change={update} />}
+                </div>
+              );
+            })
           : c.operator !== 'isEmpty' &&
             c.operator !== 'isNotEmpty' && (
               <>
@@ -572,7 +614,7 @@ function ValueInput({
   change: (value: string) => void;
 }) {
   const [focused, setFocused] = useState(false);
-  const id = useId();
+
   const search = useDebouncedValue(value);
   const suggestions = useApiQuery<{ values: unknown[] }>(
     { action: 'suggestFilterValues', dashboardId, dataSourceId: source, fieldId, search },
@@ -580,21 +622,16 @@ function ValueInput({
   );
   return (
     <>
-      <Input
+      <SuggestionInput
         aria-label="Value"
-        type={date ? dateInputType(value) : 'text'}
         placeholder="Value"
-        list={id}
+        items={suggestions.data?.values.map(String) ?? []}
+        value={value}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
-        value={value}
-        onChange={(e) => change(e.target.value)}
+        onChange={change}
       />
-      <datalist id={id}>
-        {suggestions.data?.values.map((v) => (
-          <option key={String(v)} value={String(v)} />
-        ))}
-      </datalist>
+      {date && <DateButton label="Value" value={value} change={change} />}
     </>
   );
 }

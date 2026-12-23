@@ -1,5 +1,7 @@
 README.md is only for humans, don't edit it without explicit mention from users.
 
+Use the shared shadcn Select for choices, Calendar inside a Popover for dates, and Combobox for autocomplete. Avoid NativeSelect, HTML selects, native date inputs, and datalists.
+
 Data model lives in code: src/domain/schema.ts (dashboard document), src/db/schema.ts (tables), src/api/contracts.ts (API and tools)
 
 The Dashboard Builder should be fully controllable by WebMCP tooling.

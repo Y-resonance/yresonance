@@ -123,9 +123,11 @@ test('a chart renames its columns, keeps the names across field swaps and resets
     const widget = state.dashboard.pages[0].widgets.find((item) => item.id === 'w_spend');
     return widget?.definition.type === 'scorecard' ? widget.definition.metric : undefined;
   };
-  await format.selectOption('percent');
+  await format.click();
+  await page.getByRole('option', { name: /^Percent/ }).click();
   await expect.poll(scorecardMetric).toMatchObject({ dataType: 'percent', overrideDataType: true });
-  await format.selectOption('auto');
+  await format.click();
+  await page.getByRole('option', { name: /^Auto/ }).click();
   await expect
     .poll(scorecardMetric)
     .toMatchObject({ dataType: 'currency', overrideDataType: false });
@@ -154,9 +156,11 @@ test('a compact report table keeps its decimals and fits its width and content',
     .poll(() => table().metrics[0]?.displayFormat)
     .toEqual({ radix: 2, fixedDecimals: true });
 
-  await settings.getByLabel('Table style: density').selectOption('compact');
+  await settings.getByLabel('Table style: density').click();
+  await page.getByRole('option', { name: 'Compact', exact: true }).click();
   await expect.poll(() => table().tableStyle).toEqual({ density: 'compact' });
-  await settings.getByLabel('Table style: columns').selectOption('fit');
+  await settings.getByLabel('Table style: columns').click();
+  await page.getByRole('option', { name: 'Fit to width', exact: true }).click();
   await expect.poll(() => table().tableStyle).toEqual({ density: 'compact', columnSizing: 'fit' });
   const rendered = page.locator('[data-widget-id="w_campaigns"] table');
   await expect(rendered).toBeVisible();
@@ -327,8 +331,9 @@ test('restoring Auto joins the combo axis whose source now shows percentages', a
   await page.getByRole('button', { name: 'Edit Rates' }).click();
   const settings = page.getByRole('complementary');
   await settings.getByRole('button', { name: 'Customize metric 3' }).click();
-  await settings.getByLabel('Format for metric 3').selectOption('auto');
-  await expect(settings.getByLabel('Axis for metric 3')).toHaveValue('left');
+  await settings.getByLabel('Format for metric 3').click();
+  await page.getByRole('option', { name: /^Auto/ }).click();
+  await expect(settings.getByLabel('Axis for metric 3')).toContainText('Left axis');
 });
 
 for (const action of ['rename', 'add']) {
@@ -364,10 +369,10 @@ for (const action of ['rename', 'add']) {
     } else {
       await settings.getByRole('button', { name: 'Add metric' }).click();
       await page.getByRole('option', { name: 'Impressions' }).click();
-      await expect(settings.getByLabel('Axis for metric 4')).toHaveValue('right');
+      await expect(settings.getByLabel('Axis for metric 4')).toContainText('Right axis');
     }
-    await expect(settings.getByLabel('Axis for metric 1')).toHaveValue('left');
-    await expect(settings.getByLabel('Axis for metric 2')).toHaveValue('right');
+    await expect(settings.getByLabel('Axis for metric 1')).toContainText('Left axis');
+    await expect(settings.getByLabel('Axis for metric 2')).toContainText('Right axis');
   });
 }
 
