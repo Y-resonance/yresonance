@@ -358,3 +358,88 @@ describe('dashboard pages', () => {
     ).toMatchObject({ dashboard: { pages: [] }, controlState: {} });
   });
 });
+
+test('shared filters follow page ownership, scope control options and invalidate cached results without exposing rules', async () => {
+  const workspace = await signInToNewWorkspace();
+  const source = await seedDataSource(workspace);
+  const other = await seedDataSource(workspace);
+  const dashboard = await createDashboard();
+  const dashboardId = dashboard.id;
+  const pageId = dashboard.pages[0].id;
+  const control = await addWidget(dashboardId, regionControlDefinition(source));
+  const save = (value: string) =>
+    callService({
+      action: 'updateDashboard',
+      dashboardId,
+      saveFilter: {
+        id: 'markets',
+        name: 'Markets',
+        dataSourceId: source.id,
+        connector: 'or',
+        conditions: [{ fieldId: source.fieldIds.region, operator: 'equals', value }],
+      },
+    });
+  for (const condition of [
+    { fieldId: 'missing', operator: 'equals', value: 'EMEA' },
+    { fieldId: source.fieldIds.region, operator: 'regexContains', value: '[' },
+    { fieldId: source.fieldIds.revenue, operator: 'between', value: [1, ''] },
+  ]) {
+    await expectApiError(
+      callService({
+        action: 'updateDashboard',
+        dashboardId,
+        saveFilter: {
+          id: 'markets',
+          name: 'Markets',
+          dataSourceId: source.id,
+          connector: 'or',
+          conditions: [condition],
+        },
+      }),
+      { status: 400, code: 'invalid_filter' },
+    );
+  }
+  await save('EMEA');
+  const attach = (filterIds: string[]) =>
+    callService({ action: 'updatePage', dashboardId, pageId, filterIds });
+  await attach(['markets']);
+  const card = await addWidget(dashboardId, scorecardDefinition(source));
+  const independent = await addWidget(dashboardId, scorecardDefinition(other));
+  const run = async (widgetId: string) => {
+    await callService({ action: 'queryWidget', dashboardId, widgetId });
+    return queryEngine.queryCalls.at(-1)?.parameters;
+  };
+  queryEngine.reset();
+  expect(await run(card.id)).toContain('EMEA');
+  expect(await run(independent.id)).not.toContain('EMEA');
+  await save('APAC');
+  expect(await run(card.id)).toContain('APAC');
+  await expectApiError(
+    callService({ action: 'updateDashboard', dashboardId, deleteFilterId: 'markets' }),
+    { status: 400, code: 'filter_in_use' },
+  );
+  const link = (await callService({
+    action: 'shareDashboard',
+    dashboardId,
+    operation: { kind: 'createLink' },
+  })) as { token: string };
+  const ref = { dashboardId, shareToken: link.token };
+  const shared = (await callService({ action: 'getDashboard', ...ref })) as {
+    dashboard: DashboardDocument;
+  };
+  expect(shared.dashboard.filterLibrary).toBeUndefined();
+  expect(shared.dashboard.pages[0].filterIds).toBeUndefined();
+  await callService({ action: 'getControlOptions', ...ref, controlId: control.id, search: 'A' });
+  expect(queryEngine.queryCalls.at(-1)?.parameters).toEqual(['%A%', 'APAC', 'A']);
+  const page = await addPage(dashboardId, 'Other');
+  await callService({
+    action: 'moveWidget',
+    dashboardId,
+    widgetId: card.id,
+    pageId: page.id,
+    placement: { x: 0, y: 0, width: 4, height: 3 },
+  });
+  expect(await run(card.id)).not.toContain('APAC');
+  await attach([]);
+  expect((await openDashboard(dashboardId)).dashboard.filterLibrary?.[0].name).toBe('Markets');
+});

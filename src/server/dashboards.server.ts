@@ -1,3 +1,4 @@
+import { filterUses, filterError, scopedDefinition } from '#/domain/filters';
 import { loadQueryContext } from './records.server';
 import { requireSession } from './auth.server';
 import {
@@ -31,7 +32,7 @@ import {
 import { placementMessage, layoutMessage, canvasRowsMessage } from '#/domain/layout-messages';
 import { widgetLabel } from '#/domain/widget-label';
 import { loadDataSource, loadQueryMetadata } from './records.server';
-import { remapWidgetDefinition, UnmatchedFieldsError } from '#/domain/remap';
+import { remapNamedFilter, remapWidgetDefinition, UnmatchedFieldsError } from '#/domain/remap';
 import { recordProductMetric } from '#/observability';
 import { yearToDateRange } from '#/domain/dates';
 import { seedPreviewWorkspace } from './preview-seed.server';
@@ -159,6 +160,18 @@ export async function getDashboard(id: string, shareToken?: string, includeShari
       }),
     );
   }
+  // The client uses this hash for both widget results and control options.
+  for (const page of access.document.pages) {
+    for (const widget of page.widgets) {
+      const resolved = scopedDefinition(access.document, widget.definition, undefined, page.id);
+      if (resolved !== widget.definition)
+        widget.definitionHash = await hashJson([widget.definitionHash, resolved]);
+      if (access.role === 'viewer' && 'dataSourceId' in widget.definition)
+        delete widget.definition.filterIds;
+    }
+    if (access.role === 'viewer') delete page.filterIds;
+  }
+  if (access.role === 'viewer') delete access.document.filterLibrary;
   const referencedSourceIds = [
     ...new Set(
       dashboardWidgets(access.document).flatMap((widget) =>
@@ -313,6 +326,24 @@ export async function duplicateDashboard(
     ),
   );
 
+  const filterLibrary = original.document.filterLibrary?.map((filter) => {
+    const target = mapping.get(filter.dataSourceId);
+    if (!target) return filter;
+    const fields = metadata.get(target)!;
+    try {
+      const mapped = remapNamedFilter(filter, metadata.get(filter.dataSourceId)!, target, fields);
+      const error = filterError(mapped, [...fields.fields, ...fields.calculatedFields]);
+      if (error) throw new Error(error);
+      return mapped;
+    } catch (error) {
+      throw new ApiError(
+        400,
+        'incompatible_datasource',
+        `${filter.name}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  });
+
   // Remap every widget before failing, so one response lists all gaps.
   const unmatched: Array<{ widgetId: string; widget: string; canonicalNames: string[] }> = [];
   const remapped = dashboardWidgets(original.document).map((widget) => {
@@ -379,7 +410,7 @@ export async function duplicateDashboard(
       if (!item.remapped) return { ...item.widget, id };
       const { definition } = item.widget;
       try {
-        await validateDefinition(original.document, definition);
+        await validateDefinition({ ...original.document, filterLibrary }, definition);
       } catch (error) {
         if (!(error instanceof ApiError)) throw error;
         throw new ApiError(
@@ -397,6 +428,7 @@ export async function duplicateDashboard(
   const now = new Date().toISOString();
   const document: DashboardDocument = {
     ...original.document,
+    filterLibrary,
     id: `dash_${crypto.randomUUID()}`,
     name: request.name,
     pages: original.document.pages.map((page) => ({
@@ -427,6 +459,25 @@ export async function duplicateDashboard(
 
 export async function updateDashboard(request: Extract<ApiRequest, { action: 'updateDashboard' }>) {
   const access = await authorizeDashboard(request.dashboardId, 'editor');
+  const { saveFilter, deleteFilterId } = request;
+  let filterLibrary = access.document.filterLibrary;
+  if (saveFilter) {
+    const previous = filterLibrary?.find((f) => f.id === saveFilter.id);
+    if (previous && previous.dataSourceId !== saveFilter.dataSourceId)
+      throw new ApiError(400, 'invalid_filter', 'A saved filter cannot change datasource.');
+    const { metadata } = await loadQueryContext(
+      saveFilter.dataSourceId,
+      access.document.workspaceId,
+    );
+    const error = filterError(saveFilter, [...metadata.fields, ...metadata.calculatedFields]);
+    if (error) throw new ApiError(400, 'invalid_filter', error);
+    filterLibrary = [...(filterLibrary ?? []).filter((f) => f.id !== saveFilter.id), saveFilter];
+  }
+  if (deleteFilterId) {
+    const uses = filterUses(access.document, deleteFilterId);
+    if (uses.length) throw new ApiError(400, 'filter_in_use', `Still used by ${uses.join(', ')}.`);
+    filterLibrary = filterLibrary?.filter((f) => f.id !== deleteFilterId);
+  }
   const logo = request.theme?.header?.logo;
   for (const assetId of [logo?.assetId, logo?.darkAssetId])
     if (assetId) await assertWorkspaceAsset(access.document.workspaceId, assetId);
@@ -436,9 +487,20 @@ export async function updateDashboard(request: Extract<ApiRequest, { action: 'up
     timezone: request.timezone ?? access.document.timezone,
     defaultDateRange: request.defaultDateRange ?? access.document.defaultDateRange,
     theme: request.theme ?? access.document.theme,
+    filterLibrary,
     updatedAt: nextDashboardTimestamp(access.row.updatedAt),
   };
   await persistDashboard(access, updated);
+  if (saveFilter || deleteFilterId)
+    recordProductMetric('dashboard_filter', {
+      labels: [
+        saveFilter
+          ? access.document.filterLibrary?.some((f) => f.id === saveFilter.id)
+            ? 'edit'
+            : 'create'
+          : 'delete',
+      ],
+    });
   return updated;
 }
 
@@ -475,6 +537,20 @@ export async function addPage(request: Extract<ApiRequest, { action: 'addPage' }
 export async function updatePage(request: Extract<ApiRequest, { action: 'updatePage' }>) {
   const access = await authorizeDashboard(request.dashboardId, 'editor');
   const page = pageById(access.document, request.pageId);
+  if (request.filterIds) {
+    const sources = new Set(
+      page.widgets.flatMap(({ definition: d }) => ('dataSourceId' in d ? [d.dataSourceId] : [])),
+    );
+    if (
+      request.filterIds.some(
+        (id) =>
+          !access.document.filterLibrary?.some(
+            (f) => f.id === id && (page.filterIds?.includes(id) || sources.has(f.dataSourceId)),
+          ),
+      )
+    )
+      throw new ApiError(400, 'invalid_filter', 'Choose a filter for a datasource on this page.');
+  }
   if (request.position !== undefined && request.position >= access.document.pages.length)
     throw new ApiError(400, 'invalid_page_position', 'Page position is outside the dashboard.');
   const pages = access.document.pages.filter((item) => item.id !== page.id);
@@ -482,6 +558,7 @@ export async function updatePage(request: Extract<ApiRequest, { action: 'updateP
     ...page,
     name: request.name ?? page.name,
     hidden: request.hidden ?? page.hidden,
+    filterIds: request.filterIds ?? page.filterIds,
   });
   const updated = {
     ...access.document,
@@ -490,6 +567,11 @@ export async function updatePage(request: Extract<ApiRequest, { action: 'updateP
   };
   assertRemainingPage(pages);
   await persistDashboard(access, updated);
+  if (request.filterIds)
+    recordProductMetric('dashboard_filter', {
+      labels: ['page_links'],
+      numbers: [request.filterIds.length],
+    });
   return updated;
 }
 
@@ -596,6 +678,17 @@ export async function updateWidget(request: Extract<ApiRequest, { action: 'updat
   const sql = await compiledSql(updated, widget, context);
   if (!request.libraryMetric) {
     await persistDashboard(access, updated);
+    if (
+      'dataSourceId' in definition &&
+      'dataSourceId' in existing.definition &&
+      definition.filterIds?.some(
+        (id) =>
+          !('dataSourceId' in existing.definition && existing.definition.filterIds?.includes(id)),
+      )
+    )
+      recordProductMetric('dashboard_filter', {
+        labels: [existing.definition.filter && !definition.filter ? 'promote' : 'widget_link'],
+      });
     return { widget, compiledSql: sql };
   }
 

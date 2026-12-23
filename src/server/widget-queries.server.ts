@@ -1,3 +1,4 @@
+import { scopedDefinition, groups, filterError, validNumber } from '#/domain/filters';
 import type { WidgetQueryResult } from '#/domain/export-data';
 import { platform } from '#/platform/index.server';
 import { dashboardControlWidgets, dashboardWidgets } from '#/domain/schema';
@@ -43,10 +44,18 @@ import { connectorFor, normalize, datasourceOperation } from './datasource-opera
 
 export async function previewWidget(request: Extract<ApiRequest, { action: 'previewWidget' }>) {
   const access = await authorizeDashboard(request.dashboardId, 'editor');
+  if (request.widgetId) widgetById(access.document, request.widgetId);
+  else if (request.pageId && !access.document.pages.some((p) => p.id === request.pageId))
+    throw new ApiError(404, 'page_not_found', 'Page not found.');
   await validateDefinition(access.document, request.definition);
   return runDefinition(
     access.document,
-    request.definition,
+    scopedDefinition(
+      access.document,
+      request.definition,
+      request.widgetId,
+      request.pageId ?? access.document.pages[0]?.id,
+    ),
     request.controlState ?? {},
     request.width,
     request.drillPath,
@@ -80,7 +89,10 @@ export async function queryDashboardWidget(
 ) {
   const dashboardId = dashboard.id;
   const widget = widgetById(dashboard, widgetId);
-  const definition = viewerSortedDefinition(widget.definition, sort);
+  const definition = viewerSortedDefinition(
+    scopedDefinition(dashboard, widget.definition, widget.id),
+    sort,
+  );
   const { controlState, query } = await prepareWidgetQuery(
     dashboard,
     definition,
@@ -346,18 +358,19 @@ export async function explainWidget(dashboardId: string, widgetId: string, share
     widget.definition.dataSourceId,
     access.document.workspaceId,
   );
+  const definition = scopedDefinition(access.document, widget.definition, widget.id);
   const explanation = await datasourceOperation(() =>
     connectorFor(dataSource).explainQuery(dataSource, {
       kind: 'widget',
       dashboard: access.document,
-      definition: widget.definition,
+      definition,
       metadata,
       controlState: {},
       dateBucketTarget: dateBucketTarget(widget.layout.width),
     }),
   );
   const calculatedDefinitions = metadata.calculatedFields
-    .filter((field) => definitionFieldIds(widget.definition).includes(field.id))
+    .filter((field) => definitionFieldIds(definition).includes(field.id))
     .map((field) => ({
       name: field.label,
       expression: field.expression,
@@ -379,10 +392,27 @@ export async function getControlOptions(
   const control = widgetById(access.document, controlId);
   if (control.definition.type !== 'control')
     throw new ApiError(400, 'not_a_control', 'The selected widget is not a filter control.');
-  const controlDefinition = control.definition;
+  const controlDefinition = scopedDefinition(access.document, control.definition, control.id);
+  if (controlDefinition.type !== 'control') throw new Error('Invalid control.');
+  return options(access.document.workspaceId, controlDefinition, search);
+}
+export async function suggestFilterValues(
+  request: Extract<ApiRequest, { action: 'suggestFilterValues' }>,
+) {
+  const access = await authorizeDashboard(request.dashboardId, 'editor');
+  return options(access.document.workspaceId, request, request.search);
+}
+async function options(
+  workspaceId: string,
+  controlDefinition: Pick<
+    Extract<WidgetDefinition, { type: 'control' }>,
+    'dataSourceId' | 'fieldId' | 'filter' | 'optionsSortDirection'
+  >,
+  search?: string,
+) {
   const { dataSource, metadata } = await loadQueryContext(
     controlDefinition.dataSourceId,
-    access.document.workspaceId,
+    workspaceId,
   );
   const field =
     metadata.fields.find((item) => item.id === controlDefinition.fieldId) ??
@@ -395,6 +425,7 @@ export async function getControlOptions(
       field,
       metadata,
       search,
+      filter: controlDefinition.filter,
       direction,
     }),
   );
@@ -443,6 +474,35 @@ export async function validateDefinition(
   if (!('dataSourceId' in definition)) return;
   const { dataSource, metadata } =
     context ?? (await loadQueryContext(definition.dataSourceId, dashboard.workspaceId));
+  if (
+    definition.filterIds?.some(
+      (id) =>
+        !dashboard.filterLibrary?.some(
+          (f) => f.id === id && f.dataSourceId === definition.dataSourceId,
+        ),
+    )
+  )
+    throw new ApiError(400, 'invalid_filter', 'Choose a saved filter for this datasource.');
+  const filter = definition.filter;
+  if (
+    filter &&
+    (filter.and ||
+      filter.conditions.some(
+        (c) =>
+          c.exclude !== undefined ||
+          [
+            'between',
+            'literalContains',
+            'regexMatch',
+            'regexContains',
+            'startsWith',
+            'endsWith',
+          ].includes(c.operator),
+      ))
+  ) {
+    const error = filterError(filter, [...metadata.fields, ...metadata.calculatedFields]);
+    if (error) throw new ApiError(400, 'invalid_filter', error);
+  }
   const referenced = definitionFieldIds(definition);
   const known = new Set(
     [...metadata.fields, ...metadata.calculatedFields].map((field) => field.id),
@@ -700,7 +760,7 @@ export async function compiledSql(
       connectorFor(dataSource).explainQuery(dataSource, {
         kind: 'widget',
         dashboard,
-        definition: widget.definition,
+        definition: scopedDefinition(dashboard, widget.definition, widget.id),
         metadata,
         controlState: {},
         dateBucketTarget: dateBucketTarget(widget.layout.width),
@@ -837,13 +897,13 @@ function assertNumericFilterValues(
   fields: Array<Pick<FieldRecord, 'id' | 'label' | 'semanticType'>>,
 ) {
   if (!('filter' in definition)) return;
-  for (const [index, condition] of (definition.filter?.conditions ?? []).entries()) {
+  for (const [index, condition] of groups(definition.filter)
+    .flatMap((g) => g.conditions)
+    .entries()) {
     if (condition.operator === 'contains' || condition.operator === 'notContains') continue;
     const field = fields.find((item) => item.id === condition.fieldId);
     if (!field || formulaTypeForSemanticType(field.semanticType) !== 'number') continue;
-    const invalid = filterConditionValues(condition).find(
-      (value) => typeof value !== 'number' && !/^-?(?:\d+(?:\.\d+)?|\.\d+)$/u.test(String(value)),
-    );
+    const invalid = filterConditionValues(condition).find((value) => !validNumber(value));
     if (invalid !== undefined)
       throw new ApiError(
         400,
@@ -870,7 +930,7 @@ function definitionFieldIds(definition: WidgetDefinition) {
   if ('dateRangeFieldId' in definition) ids.push(definition.dateRangeFieldId);
   if ('fieldId' in definition) ids.push(definition.fieldId);
   if ('filter' in definition)
-    ids.push(...(definition.filter?.conditions.map((condition) => condition.fieldId) ?? []));
+    ids.push(...groups(definition.filter).flatMap((g) => g.conditions.map((c) => c.fieldId)));
   if ('dimension' in definition) ids.push(definition.dimension.fieldId);
   if ('drillDimensions' in definition)
     ids.push(...(definition.drillDimensions?.map((dimension) => dimension.fieldId) ?? []));

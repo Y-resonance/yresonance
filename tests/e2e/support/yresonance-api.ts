@@ -223,6 +223,7 @@ export async function mockYresonanceApi(page: Page, options: MockOptions = {}) {
         const index = state.dashboard.pages.indexOf(targetPage);
         const updated = {
           ...targetPage,
+          filterIds: request.filterIds ?? targetPage.filterIds,
           name: request.name ?? targetPage.name,
           hidden: request.hidden ?? targetPage.hidden,
         };
@@ -251,6 +252,11 @@ export async function mockYresonanceApi(page: Page, options: MockOptions = {}) {
         return ok(route, moved);
       }
       case 'updateDashboard':
+        if (request.saveFilter)
+          state.dashboard.filterLibrary = [
+            ...(state.dashboard.filterLibrary ?? []).filter((f) => f.id !== request.saveFilter?.id),
+            request.saveFilter,
+          ];
         state.dashboard = {
           ...state.dashboard,
           name: request.name ?? state.dashboard.name,
@@ -374,6 +380,7 @@ export async function mockYresonanceApi(page: Page, options: MockOptions = {}) {
         };
         return ok(route, persisted);
       }
+      case 'suggestFilterValues':
       case 'getControlOptions':
         return ok(route, { values: ['FB', 'IG', 'TikTok'] });
       case 'getDataAvailability':

@@ -143,9 +143,12 @@ explain. Update it when a decision changes, not when an implementation detail do
 - Date and filter selections survive page navigation. Removing a populated page requires explicit
   confirmation, and widget IDs stay unique across the dashboard so query and control references
   remain stable when a widget moves.
-- A widget filter without a value is left out of the query until it gets one, and the inspector
-  says so. Saving accepts any value, so switching a filter to another field is never blocked; a
-  number field with a non-numeric value fails its query with a message naming the filter.
+- Named filters belong to one dashboard and one datasource. Resolve the owning page at query
+  time and intersect its applicable filters with widget links, inline conditions and selections.
+  OR is confined to each group. Control options inherit the scope of the control's own page.
+  Filters define reporting scope and provide no access-control guarantees.
+- The editor requires complete, typed conditions. Legacy flat filters still skip missing values
+  and keep wildcard Contains semantics. New Contains conditions use literal text.
 
 - Controls work across datasources like in Looker Studio: a control applies to every widget whose
   datasource has a field with the same canonical name. Where none matches, the control is ignored

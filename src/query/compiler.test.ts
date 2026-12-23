@@ -931,3 +931,64 @@ it('keeps the BigQuery date range typed when the editor changed the field semant
     'CAST(CAST(`DateStart` AS STRING) AS DATE) BETWEEN CAST(? AS DATE) AND CAST(? AS DATE)',
   );
 });
+
+it('intersects grouped literal, regex and typed filters with dates and viewer selections before summing', async () => {
+  const instance = await DuckDBInstance.create(':memory:');
+  const connection = await instance.connect();
+  try {
+    const query = compileWidgetQuery({
+      dashboard: {
+        ...dashboard,
+        defaultDateRange: { startDate: { fixed: '2025-01-01' }, endDate: { fixed: '2025-01-31' } },
+      },
+      definition: {
+        type: 'scorecard',
+        title: 'Cost',
+        dataSourceId: 'source',
+        dateRangeFieldId: 'date',
+        metric: {
+          source: { kind: 'field', fieldId: 'cost', aggregation: 'sum' },
+          dataType: 'currency',
+        },
+        filter: {
+          connector: 'or',
+          conditions: [
+            { fieldId: 'campaign', operator: 'literalContains', value: '%_' },
+            { fieldId: 'campaign', operator: 'regexMatch', value: 'Summer|Sommer' },
+          ],
+          and: [
+            {
+              connector: 'or',
+              conditions: [
+                { fieldId: 'campaign', operator: 'regexContains', exclude: true, value: 'Test' },
+              ],
+            },
+            {
+              connector: 'or',
+              conditions: [{ fieldId: 'cost', operator: 'between', value: ['1', '10'] }],
+            },
+            {
+              connector: 'or',
+              conditions: [{ fieldId: 'platform', operator: 'in', value: ['DE', 'AT'] }],
+            },
+          ],
+        },
+      },
+      dataSource,
+      fields,
+      calculatedFields: [],
+      libraryMetrics: [],
+      controlState: {},
+      bucketName: '',
+      resolvedControls: [{ fieldId: 'platform', values: ['DE'] }],
+      sourceSql: `(VALUES ('Summer','DE',DATE '2025-01-02',4),('x%_','DE',DATE '2025-01-02',2),('Test%_','DE',DATE '2025-01-02',1),('Summer sale','DE',DATE '2025-01-02',1),('Summer','DE',DATE '2024-01-02',1),('Sommer','AT',DATE '2025-01-02',1),('Summer','FR',DATE '2025-01-02',8),('Sommer','DE',DATE '2025-01-02',12)) AS source("Campaign","Platform","DateStart","MediaCost")`,
+    });
+    const run = async (values: string[]) =>
+      Number((await connection.runAndReadAll(query.sql, values)).getRowObjectsJson()[0]?.metric_1);
+    expect(await run(query.parameters.map(String))).toBe(6);
+    expect(await run([...query.parameters.slice(0, -1).map(String), 'FR'])).toBe(0);
+  } finally {
+    connection.closeSync();
+    instance.closeSync();
+  }
+});

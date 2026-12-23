@@ -27,6 +27,7 @@ export function widgetQueryRequest({
   return preview
     ? {
         action: 'previewWidget',
+        widgetId: widget.id,
         dashboardId,
         definition:
           widget.definition.type === 'table'

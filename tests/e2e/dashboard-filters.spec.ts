@@ -1,0 +1,56 @@
+import { test, expect } from '@playwright/test';
+import { mockYresonanceApi } from './support/yresonance-api';
+test('a page filter is inherited and a promoted inline filter can be reused', async ({ page }) => {
+  const state = await mockYresonanceApi(page, { role: 'editor' });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/dashboards/dash_demo');
+  await page.getByRole('button', { name: 'Page actions for Overview' }).click();
+  await page.getByRole('menuitem', { name: 'Filters' }).click();
+  const dialog = page.getByRole('dialog', { name: /filter/i });
+  await dialog.getByText('Create filter').click();
+  await expect(dialog.getByText('Datasource', { exact: true })).toHaveCount(0);
+  await dialog.getByLabel('Filter name').fill('Live summer campaigns');
+  const add = async (value: string) => {
+    await dialog.getByText('Select field').click();
+    await page
+      .getByRole('option', { name: /Campaign/ })
+      .first()
+      .click();
+    await dialog.getByLabel('Operator').last().selectOption('literalContains');
+    await dialog.getByLabel('Value', { exact: true }).last().fill(value);
+  };
+  await add('Summer');
+  await dialog.getByRole('button', { name: 'OR', exact: true }).click();
+  await add('Sommer');
+  await dialog.getByText('AND group').click();
+  await add('Test');
+  await dialog.getByLabel('Include or exclude').last().selectOption('exclude');
+  await dialog.getByText('Save and attach').click();
+  await expect(dialog).toBeHidden();
+
+  await page.getByRole('button', { name: 'Edit Media spend' }).click();
+  await expect(page.getByText('Inherited from Overview · Live summer campaigns')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Add filter', exact: true }).click();
+  await dialog.getByText('Add inline filter').click();
+  await add('Berlin');
+  await dialog.getByText('Save filter').click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole('button', { name: 'Manage filters' }).click();
+  await dialog.getByText('Save to filter library').click();
+  await dialog.getByLabel('Filter name').fill('Berlin campaigns');
+  await dialog.getByText('Save filter').click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText('Berlin campaigns', { exact: true })).toBeVisible();
+  const saved = state.dashboard.filterLibrary?.find((f) => f.name === 'Berlin campaigns');
+  expect(saved?.conditions[0]).toMatchObject({ operator: 'literalContains', value: 'Berlin' });
+  const spend = state.dashboard.pages[0].widgets.find((w) => w.id === 'w_spend')!.definition;
+  expect(spend).toMatchObject({ filterIds: [saved!.id] });
+  expect(spend).not.toHaveProperty('filter');
+  await page.getByRole('button', { name: 'Page actions for Overview' }).click();
+  await page.getByRole('menuitem', { name: 'Filters' }).click();
+  await dialog.getByPlaceholder('Search filter library').fill('Berlin');
+  await dialog.getByRole('button', { name: 'Attach', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  expect(state.dashboard.pages[0].filterIds).toContain(saved!.id);
+});

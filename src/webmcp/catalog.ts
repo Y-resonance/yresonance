@@ -108,7 +108,7 @@ export function pageTools(options: WebMcpOptions) {
           {
             action: 'updateDashboard',
             description:
-              'Update the dashboard name, timezone, default date range, or theme. theme replaces the stored theme: brandColor, canvasBackground, chartPalette (brand derives series colors from brandColor), widgetDefaults, the appearance every widget inherits unless it sets its own, tableDefaults, the tableStyle every table inherits, and header, a logo ({ assetId, darkAssetId, alt } from listAssets) and tagline shown above every page. Colors are theme:brand, theme:surface, theme:muted, theme:foreground, or #rrggbb. Theme references follow the viewer light or dark mode; a hex background pins the mode its text reads on, so prefer theme:surface and theme:muted for neutral surfaces.',
+              'Manage filterLibrary with saveFilter (id, name, dataSourceId, conditions, connector or, optional and array of OR groups) or deleteFilterId. Use literalContains for literal search and exclude to negate. To promote, save the inline filter with a new id and name, then replace filter with a filterIds link via updateWidget. Update the dashboard name, timezone, default date range, or theme. theme replaces the stored theme: brandColor, canvasBackground, chartPalette (brand derives series colors from brandColor), widgetDefaults, the appearance every widget inherits unless it sets its own, tableDefaults, the tableStyle every table inherits, and header, a logo ({ assetId, darkAssetId, alt } from listAssets) and tagline shown above every page. Colors are theme:brand, theme:surface, theme:muted, theme:foreground, or #rrggbb. Theme references follow the viewer light or dark mode; a hex background pins the mode its text reads on, so prefer theme:surface and theme:muted for neutral surfaces.',
             readOnly: false,
             fixed,
           },
@@ -122,7 +122,7 @@ export function pageTools(options: WebMcpOptions) {
           {
             action: 'updatePage',
             description:
-              'Rename, hide, publish, or reorder a page using its zero-based position. Returns the stored dashboard.',
+              'Set filterIds to the desired saved filter IDs ([] detaches all). Rename, hide, publish, or reorder a page using its zero-based position. Returns the stored dashboard.',
             readOnly: false,
             fixed,
           },
@@ -463,6 +463,35 @@ export function toolSchema(option: z.ZodObject, fixed?: Record<string, unknown>)
         delete jsonSchema.propertyNames;
     },
   });
+  // The seven data cards share their filter, source and presentation schemas. Describe
+  // those once, keeping the per-card required lists and discriminators in the inner oneOf.
+  const definition = json.properties?.definition;
+  if (definition && typeof definition === 'object' && definition.oneOf) {
+    const cards = definition.oneOf.filter(
+      (item) => typeof item === 'object' && item.properties?.dateRangeFieldId,
+    );
+    if (cards.length > 1) {
+      const first = cards[0]!;
+      if (typeof first === 'object') {
+        const properties = Object.fromEntries(
+          Object.entries(first.properties ?? {}).filter(([key, value]) =>
+            cards.every(
+              (card) =>
+                typeof card === 'object' &&
+                JSON.stringify(card.properties?.[key]) === JSON.stringify(value),
+            ),
+          ),
+        );
+        for (const card of cards)
+          if (typeof card === 'object' && card.properties)
+            for (const key of Object.keys(properties)) delete card.properties[key];
+        definition.oneOf = [
+          ...definition.oneOf.filter((item) => !cards.includes(item)),
+          { type: 'object', properties, oneOf: cards },
+        ];
+      }
+    }
+  }
   // The host already interprets this as a JSON Schema; omit the repeated dialect URI.
   delete json.$schema;
   const removed = new Set(['action', ...Object.keys(fixed ?? {})]);

@@ -68,6 +68,7 @@ test('aggregation options explain their calculations', async ({ page }) => {
   await aggregation.click();
 
   const sum = page.getByRole('option', { name: 'SUM' });
+  await expect(sum).toBeVisible();
   const helpIconPositions = await page
     .locator('[data-slot="aggregation-help"]')
     .evaluateAll((icons) => icons.map((icon) => Math.round(icon.getBoundingClientRect().x)));

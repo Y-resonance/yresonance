@@ -17,6 +17,7 @@ export interface WidgetEntry {
 
 /** A page without its widgets. `index` only places a page that returns. */
 export interface PageEntry {
+  filterIds?: string[];
   index: number;
   name: string;
   hidden: boolean;
@@ -25,6 +26,7 @@ export interface PageEntry {
 }
 
 export interface SettingsEntry {
+  filterLibrary?: DashboardDocument['filterLibrary'];
   name: string;
   timezone: string;
   defaultDateRange: DashboardDocument['defaultDateRange'];
@@ -42,8 +44,8 @@ export type RevertResult =
   | { ok: false; widget?: DashboardWidget; pageId?: string };
 
 const widgetFields = ['pageId', 'layout', 'definition'] as const;
-const pageFields = ['name', 'hidden'] as const;
-const settingsFields = ['name', 'timezone', 'defaultDateRange', 'theme'] as const;
+const pageFields = ['name', 'filterIds', 'hidden'] as const;
+const settingsFields = ['name', 'timezone', 'defaultDateRange', 'theme', 'filterLibrary'] as const;
 
 // Documents built in code can carry `undefined` keys that stored JSON never has.
 function same(left: unknown, right: unknown) {
@@ -72,6 +74,7 @@ function pageEntry(page: DashboardPage, index: number): PageEntry {
   return {
     index,
     name: page.name,
+    filterIds: page.filterIds,
     hidden: page.hidden,
     canvasRows: page.canvasRows,
     widgetOrder: page.widgets.map((widget) => widget.id),
@@ -81,6 +84,7 @@ function pageEntry(page: DashboardPage, index: number): PageEntry {
 function settingsEntry(document: DashboardDocument): SettingsEntry {
   return {
     name: document.name,
+    filterLibrary: document.filterLibrary,
     timezone: document.timezone,
     defaultDateRange: document.defaultDateRange,
     theme: document.theme ?? null,
@@ -97,7 +101,7 @@ function widgetChanged(before: WidgetEntry, after: WidgetEntry) {
 
 function pageChanged(before: PageEntry, after: PageEntry) {
   return (
-    pageFields.some((field) => before[field] !== after[field]) ||
+    pageFields.some((field) => !same(before[field], after[field])) ||
     before.canvasRows !== after.canvasRows ||
     !sameRelativeOrder(before.widgetOrder, after.widgetOrder)
   );
@@ -270,6 +274,7 @@ export function revertChanges(
       id: change.id,
       name: target.name,
       hidden: target.hidden,
+      filterIds: target.filterIds,
       canvasRows: target.canvasRows,
       widgets: [],
     });
@@ -330,18 +335,22 @@ export function revertChanges(
     if (!source) continue;
     // A page goes away only once every widget on it went with this step and nobody renamed it.
     if (!target) {
-      if (!page || page.widgets.length || pageFields.some((field) => page[field] !== source[field]))
+      if (
+        !page ||
+        page.widgets.length ||
+        pageFields.some((field) => !same(page[field], source[field]))
+      )
         return { ok: false, pageId: change.id };
       pages = pages.filter((item) => item.id !== change.id);
       continue;
     }
     if (!page) return { ok: false, pageId: change.id };
     for (const field of pageFields)
-      if (source[field] !== target[field] && page[field] !== source[field])
+      if (!same(source[field], target[field]) && !same(page[field], source[field]))
         return { ok: false, pageId: change.id };
     // Only fields this step changed; a colleague may have changed the others since.
     for (const field of [...pageFields, 'canvasRows'] as const)
-      if (source[field] !== target[field]) Object.assign(page, { [field]: target[field] });
+      if (!same(source[field], target[field])) Object.assign(page, { [field]: target[field] });
     if (!sameRelativeOrder(source.widgetOrder, target.widgetOrder))
       page.widgets = reorder(page.widgets, (widget) => widget.id, target.widgetOrder);
   }

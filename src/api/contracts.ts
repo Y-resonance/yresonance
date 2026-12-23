@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import {
   aggregationSchema,
+  namedFilterSchema,
+  filterIdsSchema,
   formulaDialectSchema,
   bigqueryDatasetIdSchema,
   bigqueryProjectIdSchema,
@@ -66,6 +68,8 @@ export const apiRequestSchema = z.discriminatedUnion('action', [
   }),
   z.object({
     action: z.literal('updateDashboard'),
+    saveFilter: namedFilterSchema.optional(),
+    deleteFilterId: z.string().min(1).optional(),
     dashboardId: z.string().min(1),
     name: z.string().trim().min(1).optional(),
     timezone: timezoneSchema.optional(),
@@ -87,6 +91,7 @@ export const apiRequestSchema = z.discriminatedUnion('action', [
   }),
   z.object({
     action: z.literal('updatePage'),
+    filterIds: filterIdsSchema,
     hidden: z.boolean().optional(),
     dashboardId: z.string().min(1),
     pageId: z.string().min(1),
@@ -161,6 +166,8 @@ export const apiRequestSchema = z.discriminatedUnion('action', [
   }),
   z.object({
     action: z.literal('previewWidget'),
+    widgetId: z.string().optional(),
+    pageId: z.string().optional(),
     dashboardId: z.string().min(1),
     definition: widgetDefinitionSchema,
     width: z.number().int().positive(),
@@ -189,6 +196,13 @@ export const apiRequestSchema = z.discriminatedUnion('action', [
     refresh: z.boolean().optional(),
   }),
   z.object({ action: z.literal('explainWidget'), ...dashboardRef, widgetId: z.string().min(1) }),
+  z.object({
+    action: z.literal('suggestFilterValues'),
+    dashboardId: z.string().min(1),
+    dataSourceId: z.string().min(1),
+    fieldId: z.string().min(1),
+    search: z.string().optional(),
+  }),
   z.object({
     action: z.literal('getControlOptions'),
     ...dashboardRef,

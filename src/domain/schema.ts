@@ -202,12 +202,19 @@ const colorScaleSchema = z.object({
 });
 
 export const filterConditionSchema = z.object({
+  exclude: z.boolean().optional(),
   fieldId: z.string().min(1),
   operator: z.enum([
     'equals',
     'notEquals',
     'contains',
     'notContains',
+    'literalContains',
+    'startsWith',
+    'endsWith',
+    'regexContains',
+    'regexMatch',
+    'between',
     'in',
     'notIn',
     'greaterThan',
@@ -220,10 +227,24 @@ export const filterConditionSchema = z.object({
   value: z.unknown().optional(),
 });
 
-export const filterSchema = z.object({
+const filterGroupSchema = z.object({
   conditions: z.array(filterConditionSchema),
   connector: z.enum(['and', 'or']).default('and'),
 });
+
+export const filterSchema = filterGroupSchema.extend({
+  and: z.array(filterGroupSchema).optional(),
+});
+export const namedFilterSchema = filterSchema.extend({
+  id: z.string().min(1),
+  name: z.string().trim().min(1),
+  dataSourceId: z.string().min(1),
+});
+export type NamedFilter = z.infer<typeof namedFilterSchema>;
+export const filterIdsSchema = z
+  .array(z.string().min(1))
+  .refine((ids) => new Set(ids).size === ids.length, 'Filter links must be unique.')
+  .optional();
 
 export const formulaDialectSchema = z
   .enum(['duckdb', 'clickhouse', 'bigquery'])
@@ -314,6 +335,7 @@ const cardBase = {
   dataSourceId: z.string().min(1),
   dateRangeFieldId: z.string().min(1),
   filter: filterSchema.optional(),
+  filterIds: filterIdsSchema,
   appearance: optionalAppearance,
 };
 
@@ -326,6 +348,7 @@ export const widgetDefinitionSchema = z.discriminatedUnion('type', [
     defaultValues: z.array(z.unknown()).optional(),
     allowMultiple: z.boolean().default(true),
     filter: filterSchema.optional(),
+    filterIds: filterIdsSchema,
     optionsSortDirection: z.enum(['asc', 'desc']).optional(),
     appearance: optionalAppearance,
   }),
@@ -491,6 +514,7 @@ export const dashboardPageSchema = z
     name: z.string().trim().min(1),
     canvasRows: z.number().int().min(10),
     widgets: z.array(dashboardWidgetSchema),
+    filterIds: filterIdsSchema,
   })
   .refine(
     (page) =>
@@ -505,6 +529,7 @@ const currentDashboardSchema = z
   .object({
     ...dashboardFields,
     schemaVersion: z.literal(3),
+    filterLibrary: z.array(namedFilterSchema).optional(),
     pages: z.array(dashboardPageSchema).min(1),
   })
   .refine(

@@ -18,6 +18,16 @@ For `updateWidget`, pass the widget’s `revision` from `getDashboard` as `baseR
 edit landed first, the server returns `widget_conflict`. Read the dashboard again and apply just the
 intended edit to the latest definition before retrying.
 
+Editors can read `filterLibrary` from `getDashboard`. Use `updateDashboard.saveFilter` with
+`id`, `name`, `dataSourceId`, `connector: "or"` and `conditions`. Additional OR groups go in
+`and`. Conditions take `fieldId`, `operator`, optional `exclude` and `value` (an array for
+`between` or `in`). Use `literalContains` for ordinary text. Saving alone changes no attachments.
+Set `updatePage.filterIds` or the widget definition's `filterIds` to the desired list of IDs.
+To promote an inline filter, save its conditions under a new ID, then remove `filter` and append
+the ID to `filterIds` in one widget update. Detach all uses before calling
+`updateDashboard` with `deleteFilterId`. Pass `widgetId` to preview a widget in its owning page
+or `pageId` to preview a new widget on a specific page.
+
 Tools by page, read-only first, then writes. Dashboard settings registers the same tools as the
 dashboard editor, so an agent can set the theme from either page:
 

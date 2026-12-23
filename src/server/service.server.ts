@@ -28,6 +28,7 @@ import {
   queryWidget,
   explainWidget,
   getControlOptions,
+  suggestFilterValues,
   getDataAvailability,
 } from './widget-queries.server';
 import {
@@ -167,6 +168,8 @@ async function dispatchRequest(request: ApiRequest, signal?: AbortSignal): Promi
       );
     case 'explainWidget':
       return explainWidget(request.dashboardId, request.widgetId, request.shareToken);
+    case 'suggestFilterValues':
+      return suggestFilterValues(request);
     case 'getControlOptions':
       return getControlOptions(
         request.dashboardId,
