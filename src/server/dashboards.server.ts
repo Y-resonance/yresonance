@@ -464,6 +464,8 @@ export async function updateDashboard(request: Extract<ApiRequest, { action: 'up
   let filterLibrary = access.document.filterLibrary;
   if (saveFilter) {
     const previous = filterLibrary?.find((f) => f.id === saveFilter.id);
+    if (previous?.revision !== saveFilter.revision)
+      throw new ApiError(409, 'filter_conflict', 'Filter changed. Refresh and retry.');
     if (previous && previous.dataSourceId !== saveFilter.dataSourceId)
       throw new ApiError(400, 'invalid_filter', 'A saved filter cannot change datasource.');
     const { metadata } = await loadQueryContext(
@@ -472,7 +474,10 @@ export async function updateDashboard(request: Extract<ApiRequest, { action: 'up
     );
     const error = filterError(saveFilter, [...metadata.fields, ...metadata.calculatedFields]);
     if (error) throw new ApiError(400, 'invalid_filter', error);
-    filterLibrary = [...(filterLibrary ?? []).filter((f) => f.id !== saveFilter.id), saveFilter];
+    filterLibrary = [
+      ...(filterLibrary ?? []).filter((f) => f.id !== saveFilter.id),
+      { ...saveFilter, revision: crypto.randomUUID() },
+    ];
   }
   if (deleteFilterId) {
     const uses = filterUses(access.document, deleteFilterId);

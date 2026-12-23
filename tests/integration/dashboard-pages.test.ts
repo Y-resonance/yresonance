@@ -367,11 +367,12 @@ test('shared filters follow page ownership, scope control options and invalidate
   const dashboardId = dashboard.id;
   const pageId = dashboard.pages[0].id;
   const control = await addWidget(dashboardId, regionControlDefinition(source));
-  const save = (value: string) =>
+  const save = (value: string, revision?: string) =>
     callService({
       action: 'updateDashboard',
       dashboardId,
       saveFilter: {
+        revision,
         id: 'markets',
         name: 'Markets',
         dataSourceId: source.id,
@@ -379,7 +380,8 @@ test('shared filters follow page ownership, scope control options and invalidate
         conditions: [{ fieldId: source.fieldIds.region, operator: 'equals', value }],
       },
     });
-  await save('EMEA');
+  const created = (await save('EMEA')) as DashboardDocument;
+  const revision = created.filterLibrary?.[0]?.revision;
   for (const condition of [
     { fieldId: source.fieldIds.region, operator: 'regexContains', value: 'a{1001}' },
     { fieldId: source.fieldIds.region, operator: 'regexContains', value: '\\u0041' },
@@ -392,6 +394,7 @@ test('shared filters follow page ownership, scope control options and invalidate
         action: 'updateDashboard',
         dashboardId,
         saveFilter: {
+          revision,
           id: 'markets',
           name: 'Markets',
           dataSourceId: source.id,
@@ -418,7 +421,9 @@ test('shared filters follow page ownership, scope control options and invalidate
   queryEngine.reset();
   expect(await run(card.id)).toContain('EMEA');
   expect(await run(independent.id)).not.toContain('EMEA');
-  await save('APAC');
+  await save('APAC', revision);
+  await expectApiError(save('EMEA', revision), { status: 409, code: 'filter_conflict' });
+  await expectApiError(save('EMEA'), { status: 409, code: 'filter_conflict' });
   expect(await run(card.id)).toContain('APAC');
   await expectApiError(
     callService({ action: 'updateDashboard', dashboardId, deleteFilterId: 'markets' }),

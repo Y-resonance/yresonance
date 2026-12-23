@@ -86,7 +86,7 @@ export function FilterDialog({
   const [mode, setMode] = useState<Mode>();
   const [name, setName] = useState('');
   const [draftId, setDraftId] = useState('');
-  const [savedDraft, setSavedDraft] = useState('');
+  const [savedDraft, setSavedDraft] = useState<{ snapshot: string; revision?: string }>();
   const [editing, setEditing] = useState<NamedFilter>();
   const [rows, setRows] = useState<Condition[][]>([]);
   const [error, setError] = useState('');
@@ -102,7 +102,7 @@ export function FilterDialog({
   const blank: Condition = { fieldId: '', operator: 'equals' };
   function start(next: Mode, saved?: NamedFilter) {
     setDraftId(saved?.id ?? crypto.randomUUID());
-    setSavedDraft('');
+    setSavedDraft(undefined);
     setMode(next);
     setEditing(saved);
     setName(saved?.name ?? '');
@@ -157,9 +157,16 @@ export function FilterDialog({
     const id = draftId;
     const saveFilter = { ...draft, id, name, dataSourceId: source };
     const snapshot = JSON.stringify(saveFilter);
-    if (savedDraft !== snapshot) {
-      await api({ action: 'updateDashboard', dashboardId, saveFilter });
-      setSavedDraft(snapshot);
+    if (savedDraft?.snapshot !== snapshot) {
+      const updated = await api<DashboardDocument>({
+        action: 'updateDashboard',
+        dashboardId,
+        saveFilter: { ...saveFilter, revision: savedDraft?.revision ?? editing?.revision },
+      });
+      setSavedDraft({
+        snapshot,
+        revision: updated.filterLibrary?.find((f) => f.id === id)?.revision,
+      });
     }
     const links = ids.includes(id) ? ids : [...ids, id];
     if (mode === 'promote' && widget) {
@@ -286,7 +293,7 @@ export function FilterDialog({
                   <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} />
                 </label>
               )}
-              {mode === 'new' && sourceIds.length > 1 && (
+              {mode === 'new' && !savedDraft && !busy && sourceIds.length > 1 && (
                 <FieldPicker
                   label="Datasource"
                   value={source}

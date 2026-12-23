@@ -238,6 +238,7 @@ export const filterSchema = filterGroupSchema.extend({
   and: z.array(filterGroupSchema).optional(),
 });
 export const namedFilterSchema = filterSchema.extend({
+  revision: z.string().min(1).optional(),
   id: z.string().min(1),
   name: z.string().trim().min(1),
   dataSourceId: z.string().min(1),

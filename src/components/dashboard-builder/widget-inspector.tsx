@@ -120,6 +120,11 @@ export function WidgetSettings({
   const [fieldEditorOpen, setFieldEditorOpen] = useState(false);
   const [editedField, setEditedField] = useState<DatasourceFieldRow>();
   const [settingsError, setSettingsError] = useState<string>();
+  const [blockedByFilters, setBlockedByFilters] = useState(false);
+  const links = 'dataSourceId' in definition ? definition.filterIds : undefined;
+  useEffect(() => {
+    if (!links?.length) setBlockedByFilters(false);
+  }, [links?.length]);
   const sourceRequestRef = useRef(0);
   const definitionRef = useRef(widget.definition);
   const sourceId = 'dataSourceId' in definition ? definition.dataSourceId : undefined;
@@ -130,6 +135,7 @@ export function WidgetSettings({
   useEffect(() => {
     sourceRequestRef.current += 1;
     setSettingsError(undefined);
+    setBlockedByFilters(false);
   }, [widget.id]);
   const sourceQuery = useApiQuery<SourceDescription>(
     { action: 'describeDatasource', dataSourceId: sourceId ?? '', dashboardId },
@@ -157,14 +163,11 @@ export function WidgetSettings({
     const currentDefinition = definitionRef.current;
     if (!('dataSourceId' in currentDefinition)) return;
     if (dataSourceId !== currentDefinition.dataSourceId && currentDefinition.filterIds?.length) {
-      const names = dashboard.filterLibrary
-        ?.filter((f) => currentDefinition.filterIds?.includes(f.id))
-        .map((f) => f.name);
-      setSettingsError(
-        `Detach these widget filters before changing datasource: ${names?.join(', ')}.`,
-      );
+      setSettingsError(undefined);
+      setBlockedByFilters(true);
       return;
     }
+    setBlockedByFilters(false);
     const request = ++sourceRequestRef.current;
     setSettingsError(undefined);
     try {
@@ -184,6 +187,13 @@ export function WidgetSettings({
     }
   }
 
+  const error =
+    blockedByFilters && links?.length
+      ? `Detach these widget filters before changing datasource: ${dashboard.filterLibrary
+          ?.filter((f) => links.includes(f.id))
+          .map((f) => f.name)
+          .join(', ')}.`
+      : (settingsError ?? sourceQuery.error?.message);
   const fields = [...(source?.fields ?? []), ...(source?.calculatedFields ?? [])];
 
   /** Opens the formula editor on an existing calculated field the widget already references. */
@@ -219,9 +229,9 @@ export function WidgetSettings({
           </Button>
         ) : null}
       </div>
-      {settingsError || sourceQuery.error ? (
+      {error ? (
         <Alert variant="destructive">
-          <AlertDescription>{settingsError ?? sourceQuery.error?.message}</AlertDescription>
+          <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
       {'title' in definition && definition.type !== 'image' ? (

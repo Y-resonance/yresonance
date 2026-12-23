@@ -389,7 +389,12 @@ export function compileFilter(
     const typed = condition.typed || condition.operator === 'between';
     const date = typed && isDateField(condition.fieldId, context);
     const rawField = comparisonField(condition.fieldId, context);
-    const field = date && context.dialect !== 'bigquery' ? `CAST(${rawField} AS DATE)` : rawField;
+    const field =
+      !date || context.dialect === 'bigquery'
+        ? rawField
+        : context.dialect === 'clickhouse'
+          ? `toDate32(${rawField})`
+          : `CAST(${rawField} AS DATE)`;
     const text =
       context.dialect === 'clickhouse'
         ? `toString(${field})`
@@ -398,16 +403,28 @@ export function compileFilter(
       context.fields.find((f) => f.id === condition.fieldId) ??
       context.calculatedFields.find((f) => f.id === condition.fieldId);
     const numeric =
-      context.dialect === 'clickhouse' &&
+      context.dialect !== 'bigquery' &&
       typed &&
       metadata &&
       formulaTypeForSemanticType(metadata.semanticType) === 'number';
     function parameter(value: unknown) {
       parameters.push(value);
       // Keep string-encoded integers and decimal thresholds exact, even beyond 2^53.
-      if (numeric && typeof value === 'string')
-        return `toDecimal256(?, ${value.split('.')[1]?.length ?? 0})`;
-      if (context.dialect === 'clickhouse' && date) return 'toDate(?)';
+      if (numeric) {
+        const scale = String(value).split('.')[1]?.length ?? 0;
+        if (context.dialect === 'clickhouse') {
+          // Float32 equality needs the same rounding as the physical column.
+          const type = `toTypeName(${field})`;
+          const fallback =
+            typeof value === 'number' && !Number.isInteger(value)
+              ? 'Float64'
+              : `Decimal(76,${scale})`;
+          return `CAST(?, multiIf(position(${type}, 'Float32') > 0, 'Float32', position(${type}, 'Float64') > 0, 'Float64', '${fallback}'))`;
+        }
+        // DuckDB otherwise rounds a string threshold to the integer column type.
+        if (typeof value === 'string') return `CAST(? AS DECIMAL(38, ${scale}))`;
+      }
+      if (context.dialect === 'clickhouse' && date) return 'toDate32(?)';
       return comparisonParameter(condition.fieldId, context);
     }
     if (condition.operator === 'between') {
@@ -467,7 +484,7 @@ export function compileFilter(
     }
     const values = filterConditionValues(condition);
     // ClickHouse IN coerces each value to the column type, losing fractional thresholds.
-    if (numeric)
+    if (numeric && context.dialect === 'clickhouse')
       return `${condition.operator === 'notIn' ? 'NOT ' : ''}(${values.map((v) => `${field} = ${parameter(v)}`).join(' OR ')})`;
     return `${field} ${condition.operator === 'notIn' ? 'NOT ' : ''}IN (${values.map(parameter).join(', ')})`;
   }

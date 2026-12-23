@@ -19,7 +19,7 @@ edit landed first, the server returns `widget_conflict`. Read the dashboard agai
 intended edit to the latest definition before retrying.
 
 Editors can read `filterLibrary` from `getDashboard`. Use `updateDashboard.saveFilter` with
-`id`, `name`, `dataSourceId`, `connector: "or"` and `conditions`. Additional OR groups go in
+`id`, `name`, `dataSourceId`, `connector: "or"` and `conditions`. For edits, include the filter’s current `revision` from `getDashboard`. A stale edit returns a conflict. Additional OR groups go in
 `and`. Conditions take `fieldId`, `operator`, optional `exclude` and `value` (an array for
 `between` or `in`). Use `literalContains` for ordinary text and `typed: true` for day and numeric comparisons. Search field values with `suggestFilterValues`. Saving alone changes no attachments.
 Set `updatePage.filterIds` or the widget definition's `filterIds` to the desired list of IDs.
