@@ -12,6 +12,9 @@ export class ApiClientError extends Error {
   }
 }
 
+// Direct calls such as exports and presence updates bypass React Query.
+export const sessionEvents = new EventTarget();
+
 let sessionId: string | undefined;
 
 /**
@@ -49,6 +52,8 @@ export async function callApi<T>(
         error_code: body.error.code,
         status: response.status,
       });
+      if (response.status === 401 && body.error.code === 'unauthenticated')
+        sessionEvents.dispatchEvent(new Event('unauthenticated'));
       const ray = response.headers.get('cf-ray');
       throw new ApiClientError(
         body.error.code,

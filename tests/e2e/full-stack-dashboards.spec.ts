@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { seedDashboard, seedDataSource, seedImpressionsDashboard } from './support/seed';
+import { callApi, seedDashboard, seedDataSource, seedImpressionsDashboard } from './support/seed';
 
 // The seeded CSV totals 445 across both regions and 320 in the north.
 const TOTAL_REVENUE = '445';
@@ -18,6 +18,28 @@ test.describe('signed-in dashboard flow', () => {
     expect(new URL((await login).url()).searchParams.get('returnTo')).toBe('/datasources');
     await expect(page.getByRole('heading', { name: 'Datasources', exact: true })).toBeVisible();
     await expect(page).toHaveURL('/datasources');
+  });
+
+  test('an expired Excel export returns to the same dashboard preview', async ({ page }) => {
+    await signIn(page);
+    const { id } = await callApi<{ id: string }>(page, {
+      action: 'createDashboard',
+      name: `Session ${uniqueSuffix()}`,
+      dataSourceIds: [],
+      timezone: 'Europe/Berlin',
+    });
+    const path = `/dashboards/${id}?preview=viewer`;
+    await page.goto(path);
+    const excel = page.getByRole('button', { name: 'Export to Excel' });
+    await expect(excel).toBeEnabled();
+    await page.context().clearCookies();
+    const login = page.waitForRequest(
+      (request) => new URL(request.url()).pathname === '/auth/login',
+    );
+    await excel.click();
+    expect(new URL((await login).url()).searchParams.get('returnTo')).toBe(path);
+    await expect(page).toHaveURL(path);
+    await expect(excel).toBeEnabled();
   });
 
   test('an editor opens a seeded dashboard, edits it, filters it, and shares it', async ({

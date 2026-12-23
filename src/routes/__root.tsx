@@ -7,20 +7,27 @@ import {
   useLocation,
   createRootRouteWithContext,
 } from '@tanstack/react-router';
-import { useQuery, type QueryClient } from '@tanstack/react-query';
+import { queryOptions, useQuery, type QueryClient } from '@tanstack/react-query';
 import { ApiSessionBoundary } from '#/api/query';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
+import { sessionEvents } from '#/api/client';
 import { SidebarPreference } from '#/components/ui/sidebar';
 import { TooltipProvider } from '#/components/ui/tooltip';
 import { AnalyticsProvider } from '#/analytics/provider';
 import { isDocsPath } from '#/docs/path';
 import { browserAnalytics } from '#/analytics/browser';
 import { AuthProvider } from '#/platform/index.ui';
-import { shellQuery } from '#/platform/session-function';
+import { getShellData } from '#/platform/session-function';
 import { appName } from '#/lib/app-name';
 import { pageTitle } from '#/lib/page-title';
 
 import appCss from '../styles.css?url';
+
+const shellQuery = queryOptions({
+  queryKey: ['shell'],
+  queryFn: () => getShellData(),
+  staleTime: Infinity,
+});
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   loader: async ({ context, location }) => {
@@ -59,7 +66,17 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootDocument({ children }: { children: ReactNode }) {
   const docs = useLocation({ select: (location) => isDocsPath(location.pathname) });
-  const { data, isPending } = useQuery({ ...shellQuery, enabled: typeof window !== 'undefined' });
+  const { data, isPending, refetch } = useQuery({
+    ...shellQuery,
+    enabled: typeof window !== 'undefined',
+  });
+  useEffect(() => {
+    // SDK-backed providers own their session. Concurrent failures share one recheck.
+    if (!data?.session) return;
+    const checkSession = () => void refetch({ cancelRefetch: false });
+    sessionEvents.addEventListener('unauthenticated', checkSession);
+    return () => sessionEvents.removeEventListener('unauthenticated', checkSession);
+  }, [data?.session, refetch]);
   return (
     // The pre-paint theme script owns this element's class before React hydrates.
     <html lang="en" suppressHydrationWarning>
