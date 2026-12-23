@@ -1,3 +1,4 @@
+import { RE2JS } from 're2js';
 import { z } from 'zod';
 import type { DashboardDocument, NamedFilter, WidgetDefinition } from './schema';
 import { filterConditionValues, type WidgetFilter } from './widget-editing';
@@ -91,9 +92,7 @@ export function filterError(filter: WidgetFilter, fields: { id: string; semantic
       if (c.operator === 'regexContains' || c.operator === 'regexMatch') {
         const pattern = String(c.value);
         try {
-          if (/\(\?[=!<]|\\[1-9]/.test(pattern))
-            return 'Lookaround and backreferences are unsupported.';
-          new RegExp(pattern, 'u');
+          RE2JS.compile(pattern);
         } catch {
           return 'Invalid regular expression.';
         }

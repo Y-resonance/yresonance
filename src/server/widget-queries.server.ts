@@ -489,6 +489,7 @@ export async function validateDefinition(
     (filter.and ||
       filter.conditions.some(
         (c) =>
+          c.typed ||
           c.exclude !== undefined ||
           [
             'between',

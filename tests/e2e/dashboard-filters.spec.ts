@@ -34,6 +34,10 @@ test('a page filter is inherited and a promoted inline filter can be reused', as
   await page.getByRole('button', { name: 'Add filter', exact: true }).click();
   await dialog.getByText('Add inline filter').click();
   await add('Berlin');
+  await dialog.getByLabel('Operator').selectOption('in');
+  await dialog.getByLabel('Value', { exact: true }).fill('Berlin, Germany');
+  await dialog.getByRole('button', { name: 'Add value' }).click();
+  await dialog.getByLabel('Value', { exact: true }).last().fill('Hamburg');
   await dialog.getByText('Save filter').click();
   await expect(dialog).toBeHidden();
   await page.getByRole('button', { name: 'Manage filters' }).click();
@@ -43,7 +47,10 @@ test('a page filter is inherited and a promoted inline filter can be reused', as
   await expect(dialog).toBeHidden();
   await expect(page.getByText('Berlin campaigns', { exact: true })).toBeVisible();
   const saved = state.dashboard.filterLibrary?.find((f) => f.name === 'Berlin campaigns');
-  expect(saved?.conditions[0]).toMatchObject({ operator: 'literalContains', value: 'Berlin' });
+  expect(saved?.conditions[0]).toMatchObject({
+    operator: 'in',
+    value: ['Berlin, Germany', 'Hamburg'],
+  });
   const spend = state.dashboard.pages[0].widgets.find((w) => w.id === 'w_spend')!.definition;
   expect(spend).toMatchObject({ filterIds: [saved!.id] });
   expect(spend).not.toHaveProperty('filter');

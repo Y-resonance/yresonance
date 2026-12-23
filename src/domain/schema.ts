@@ -202,6 +202,8 @@ const colorScaleSchema = z.object({
 });
 
 export const filterConditionSchema = z.object({
+  // Legacy timestamp and numeric comparisons must survive grouping and promotion unchanged.
+  typed: z.boolean().optional(),
   exclude: z.boolean().optional(),
   fieldId: z.string().min(1),
   operator: z.enum([

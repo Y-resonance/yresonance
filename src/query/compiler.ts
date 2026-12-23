@@ -386,7 +386,8 @@ export function compileFilter(
   // A condition still waiting for its value is left out rather than compared against nothing.
   const complete = filter.conditions.filter((condition) => !isIncompleteFilterCondition(condition));
   function predicate(condition: (typeof complete)[number]): string {
-    const date = isDateField(condition.fieldId, context);
+    const typed = condition.typed || condition.operator === 'between';
+    const date = typed && isDateField(condition.fieldId, context);
     const rawField = comparisonField(condition.fieldId, context);
     const field = date && context.dialect !== 'bigquery' ? `CAST(${rawField} AS DATE)` : rawField;
     const text =
@@ -400,6 +401,7 @@ export function compileFilter(
       context.dialect === 'clickhouse' && date
         ? 'toDate(?)'
         : context.dialect === 'clickhouse' &&
+            typed &&
             metadata &&
             formulaTypeForSemanticType(metadata.semanticType) === 'number'
           ? 'toFloat64(?)'

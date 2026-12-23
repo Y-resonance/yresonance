@@ -21,7 +21,7 @@ intended edit to the latest definition before retrying.
 Editors can read `filterLibrary` from `getDashboard`. Use `updateDashboard.saveFilter` with
 `id`, `name`, `dataSourceId`, `connector: "or"` and `conditions`. Additional OR groups go in
 `and`. Conditions take `fieldId`, `operator`, optional `exclude` and `value` (an array for
-`between` or `in`). Use `literalContains` for ordinary text. Saving alone changes no attachments.
+`between` or `in`). Use `literalContains` for ordinary text and `typed: true` for day and numeric comparisons. Search field values with `suggestFilterValues`. Saving alone changes no attachments.
 Set `updatePage.filterIds` or the widget definition's `filterIds` to the desired list of IDs.
 To promote an inline filter, save its conditions under a new ID, then remove `filter` and append
 the ID to `filterIds` in one widget update. Detach all uses before calling

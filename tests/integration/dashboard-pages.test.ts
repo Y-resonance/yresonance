@@ -379,7 +379,10 @@ test('shared filters follow page ownership, scope control options and invalidate
         conditions: [{ fieldId: source.fieldIds.region, operator: 'equals', value }],
       },
     });
+  await save('EMEA');
   for (const condition of [
+    { fieldId: source.fieldIds.region, operator: 'regexContains', value: 'a{1001}' },
+    { fieldId: source.fieldIds.region, operator: 'regexContains', value: '\\u0041' },
     { fieldId: 'missing', operator: 'equals', value: 'EMEA' },
     { fieldId: source.fieldIds.region, operator: 'regexContains', value: '[' },
     { fieldId: source.fieldIds.revenue, operator: 'between', value: [1, ''] },
@@ -399,7 +402,6 @@ test('shared filters follow page ownership, scope control options and invalidate
       { status: 400, code: 'invalid_filter' },
     );
   }
-  await save('EMEA');
   const attach = (filterIds: string[]) =>
     callService({ action: 'updatePage', dashboardId, pageId, filterIds });
   await attach(['markets']);
@@ -442,4 +444,42 @@ test('shared filters follow page ownership, scope control options and invalidate
   expect(await run(card.id)).not.toContain('APAC');
   await attach([]);
   expect((await openDashboard(dashboardId)).dashboard.filterLibrary?.[0].name).toBe('Markets');
+});
+
+test('copying a widget across dashboards keeps its rules independent of matching library IDs', async () => {
+  const workspace = await signInToNewWorkspace();
+  const source = await seedDataSource(workspace);
+  const from = await createDashboard();
+  const to = await createDashboard();
+  for (const dashboard of [from, to]) {
+    await callService({
+      action: 'updateDashboard',
+      dashboardId: dashboard.id,
+      saveFilter: {
+        id: 'markets',
+        name: 'Markets',
+        dataSourceId: source.id,
+        connector: 'or',
+        conditions: [
+          {
+            fieldId: source.fieldIds.region,
+            operator: 'equals',
+            value: dashboard === from ? 'APAC' : 'EMEA',
+          },
+        ],
+      },
+    });
+  }
+  const definition = { ...scorecardDefinition(source), filterIds: ['markets'] };
+  const card = await addWidget(from.id, definition);
+  const copy = (await callService({
+    action: 'copyWidget',
+    fromDashboardId: from.id,
+    dashboardId: to.id,
+    pageId: to.pages[0].id,
+    widgetId: card.id,
+  })) as { widget: DashboardWidget };
+  await callService({ action: 'queryWidget', dashboardId: to.id, widgetId: copy.widget.id });
+  expect(queryEngine.queryCalls.at(-1)?.parameters).toContain('APAC');
+  expect(queryEngine.queryCalls.at(-1)?.parameters).not.toContain('EMEA');
 });

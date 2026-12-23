@@ -11,6 +11,7 @@ describe('WebMCP input schemas', () => {
       inputSchemaFor('queryWidget', dashboardId),
       inputSchemaFor('explainWidget', dashboardId),
       inputSchemaFor('getControlOptions', dashboardId),
+      inputSchemaFor('suggestFilterValues', dashboardId),
       inputSchemaFor('describeDatasource', dashboardId),
       inputSchemaFor('updateDashboard', dashboardId),
       inputSchemaFor('addWidget', dashboardId),

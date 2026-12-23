@@ -12,7 +12,7 @@ import {
   type Condition,
 } from '#/domain/filters';
 import type { DashboardDocument, DashboardPage, NamedFilter } from '#/domain/schema';
-import { filterInputValue, type WidgetFilter } from '#/domain/widget-editing';
+import { type WidgetFilter } from '#/domain/widget-editing';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { NativeSelect } from './ui/native-select';
@@ -422,23 +422,7 @@ function ConditionRow({
   if (!options.includes(c.operator)) options.push(c.operator);
   const list = c.operator === 'in' || c.operator === 'notIn';
   const range = c.operator === 'between';
-  const [focused, setFocused] = useState(false);
-  const id = useId();
-  const value = filterInputValue(c.value, list || range);
-  const search = useDebouncedValue(list ? value.split(',').at(-1)?.trim() : value);
-  const suggestions = useApiQuery<{ values: unknown[] }>(
-    {
-      action: 'suggestFilterValues',
-      dashboardId,
-      dataSourceId: source,
-      fieldId: c.fieldId,
-      search,
-    },
-    {
-      enabled: focused && !!c.fieldId && !range && !c.operator.startsWith('regex'),
-      staleTime: 60000,
-    },
-  );
+  const values: unknown[] = Array.isArray(c.value) ? c.value : [c.value ?? ''];
   return (
     <div className="grid min-w-0 items-end gap-2 sm:grid-cols-[auto_minmax(0,1fr)_auto_minmax(0,1fr)_2rem]">
       <NativeSelect
@@ -453,7 +437,9 @@ function ConditionRow({
         label="Field"
         value={c.fieldId}
         fields={fieldChoices(fields)}
-        onChange={(fieldId) => change({ fieldId, exclude: c.exclude, operator: 'equals' })}
+        onChange={(fieldId) =>
+          change({ fieldId, typed: true, exclude: c.exclude, operator: 'equals' })
+        }
       />
       <NativeSelect
         aria-label="Operator"
@@ -491,29 +477,46 @@ function ConditionRow({
           : c.operator !== 'isEmpty' &&
             c.operator !== 'isNotEmpty' && (
               <>
-                <Input
-                  aria-label="Value"
-                  type={type === 'date' ? 'date' : 'text'}
-                  placeholder={list ? 'Comma-separated values' : 'Value'}
-                  list={id}
-                  onFocus={() => setFocused(true)}
-                  onBlur={() => setFocused(false)}
-                  value={list && Array.isArray(c.value) ? c.value.join(',') : value}
-                  onChange={(e) =>
-                    change({
-                      ...c,
-                      value: list ? e.target.value.split(',').map((v) => v.trim()) : e.target.value,
-                    })
-                  }
-                />
-                <datalist id={id}>
-                  {suggestions.data?.values.map((v) => (
-                    <option
-                      key={String(v)}
-                      value={list ? [...value.split(',').slice(0, -1), v].join(',') : String(v)}
+                {(list ? values : [c.value ?? '']).map((value, index) => (
+                  <div className="flex gap-1" key={index}>
+                    <ValueInput
+                      dashboardId={dashboardId}
+                      source={source}
+                      fieldId={c.fieldId}
+                      date={type === 'date'}
+                      regex={c.operator.startsWith('regex')}
+                      value={String(value)}
+                      change={(next) =>
+                        change({
+                          ...c,
+                          value: list ? values.map((v, i) => (i === index ? next : v)) : next,
+                        })
+                      }
                     />
-                  ))}
-                </datalist>
+                    {list && values.length > 1 && (
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label="Remove value"
+                        onClick={() =>
+                          change({ ...c, value: values.filter((_, i) => i !== index) })
+                        }
+                      >
+                        <X />
+                      </Button>
+                    )}
+                  </div>
+                ))}
+                {list && (
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    onClick={() => change({ ...c, value: [...values, ''] })}
+                  >
+                    <Plus />
+                    Add value
+                  </Button>
+                )}
               </>
             )}
       </div>
@@ -523,5 +526,50 @@ function ConditionRow({
         </Button>
       )}
     </div>
+  );
+}
+
+function ValueInput({
+  dashboardId,
+  source,
+  fieldId,
+  date,
+  regex,
+  value,
+  change,
+}: {
+  dashboardId: string;
+  source: string;
+  fieldId: string;
+  date: boolean;
+  regex: boolean;
+  value: string;
+  change: (value: string) => void;
+}) {
+  const [focused, setFocused] = useState(false);
+  const id = useId();
+  const search = useDebouncedValue(value);
+  const suggestions = useApiQuery<{ values: unknown[] }>(
+    { action: 'suggestFilterValues', dashboardId, dataSourceId: source, fieldId, search },
+    { enabled: focused && !!fieldId && !regex, staleTime: 60000 },
+  );
+  return (
+    <>
+      <Input
+        aria-label="Value"
+        type={date ? 'date' : 'text'}
+        placeholder="Value"
+        list={id}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        value={value}
+        onChange={(e) => change(e.target.value)}
+      />
+      <datalist id={id}>
+        {suggestions.data?.values.map((v) => (
+          <option key={String(v)} value={String(v)} />
+        ))}
+      </datalist>
+    </>
   );
 }

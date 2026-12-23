@@ -27,11 +27,6 @@ export function clearControlValue(state: ControlState, controlId: string): Contr
   };
 }
 
-export function filterInputValue(value: unknown, list: boolean) {
-  if (list && Array.isArray(value)) return value.map(String).join(', ');
-  return value == null ? '' : String(value);
-}
-
 // Picks the axis for a combo metric of this data type. An edited metric keeps its current axis
 // while that still fits; otherwise the metric joins the axis already showing its unit, then an empty
 // axis. When neither exists the result keeps the conflict, which validation reports.

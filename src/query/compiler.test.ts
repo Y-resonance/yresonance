@@ -4,6 +4,7 @@ import { pivotTableRows } from '#/domain/widget-results';
 import { defaultDateRange, type DashboardDocument, type WidgetDefinition } from '#/domain/schema';
 import {
   assertCalculatedFieldNameAvailable,
+  compileFilter,
   compileLibraryExpression,
   compileSourceSqlFromBaseUrl,
   compileWidgetQuery,
@@ -987,6 +988,32 @@ it('intersects grouped literal, regex and typed filters with dates and viewer se
       Number((await connection.runAndReadAll(query.sql, values)).getRowObjectsJson()[0]?.metric_1);
     expect(await run(query.parameters.map(String))).toBe(6);
     expect(await run([...query.parameters.slice(0, -1).map(String), 'FR'])).toBe(0);
+  } finally {
+    connection.closeSync();
+    instance.closeSync();
+  }
+});
+
+it('retains legacy timestamp precision when another group uses calendar days', async () => {
+  const instance = await DuckDBInstance.create(':memory:');
+  const connection = await instance.connect();
+  try {
+    const condition = { fieldId: 'date', operator: 'equals' as const, value: '2025-01-02' };
+    const parameters: unknown[] = [];
+    const sql = compileFilter(
+      {
+        connector: 'or',
+        conditions: [{ ...condition, typed: true }],
+        and: [{ connector: 'or', conditions: [condition] }],
+      },
+      { fields, calculatedFields: [] },
+      parameters,
+    );
+    const rows = await connection.runAndReadAll(
+      `SELECT ${sql} AS matches FROM (VALUES (TIMESTAMP '2025-01-02 00:00:00'),(TIMESTAMP '2025-01-02 12:00:00')) AS source("DateStart") ORDER BY "DateStart"`,
+      parameters.map(String),
+    );
+    expect(rows.getRowObjectsJson()).toEqual([{ matches: true }, { matches: false }]);
   } finally {
     connection.closeSync();
     instance.closeSync();

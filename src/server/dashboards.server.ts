@@ -803,6 +803,20 @@ export async function copyWidget(request: Extract<ApiRequest, { action: 'copyWid
       request.targetDataSourceId ?? original.definition.dataSourceId,
       target.document.workspaceId,
     );
+    if (
+      original.definition.filterIds?.length &&
+      (source.document.id !== target.document.id || sourceDataSource.id !== targetDataSource.id)
+    ) {
+      if (source.role === 'viewer')
+        throw new ApiError(
+          403,
+          'filter_access_denied',
+          'Only editors can copy linked filter conditions.',
+        );
+      // Dashboard-local links have no meaning in another library. Copy only widget rules.
+      const resolved = scopedDefinition(source.document, original.definition);
+      if ('dataSourceId' in resolved) definition = { ...resolved, filterIds: undefined };
+    }
     if (sourceDataSource.id !== targetDataSource.id) {
       const [sourceMetadata, targetMetadata] = await Promise.all([
         loadQueryMetadata(sourceDataSource.id, source.document.workspaceId),
@@ -810,7 +824,7 @@ export async function copyWidget(request: Extract<ApiRequest, { action: 'copyWid
       ]);
       try {
         definition = remapWidgetDefinition(
-          original.definition,
+          definition,
           sourceMetadata,
           targetDataSource.id,
           targetMetadata,
