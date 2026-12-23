@@ -192,7 +192,18 @@ test('a numeric custom dimension is added to the table and can be reopened', asy
   await page.getByLabel('Name', { exact: true }).fill('Impressions in hundreds');
   await page.locator('.cm-content').click();
   await page.keyboard.type('impressions / 100');
-  await page.getByRole('dialog').getByRole('button', { name: 'Add dimension' }).click();
+  const releaseSave = Promise.withResolvers<void>();
+  await page.route('**/api/yresonance', async (route) => {
+    if (route.request().postDataJSON()?.action === 'upsertCalculatedField')
+      await releaseSave.promise;
+    await route.fallback();
+  });
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Add dimension' }).click();
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeVisible();
+  releaseSave.resolve();
 
   await expect
     .poll(() => {

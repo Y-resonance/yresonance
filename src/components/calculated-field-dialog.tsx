@@ -204,6 +204,7 @@ export function CalculatedFieldDialog({
     remoteValidation?.valid === true;
 
   function changeOpen(nextOpen: boolean) {
+    if (!nextOpen && saving) return;
     if (!nextOpen && dirty && !allowClose.current) {
       if (!window.confirm('Discard your unsaved calculated field changes?')) return;
     }
@@ -409,7 +410,12 @@ export function CalculatedFieldDialog({
               ) : null}
               {saveError ? <p className="text-sm text-destructive">{saveError}</p> : null}
               <div className="flex flex-wrap justify-end gap-2 border-t pt-4">
-                <Button type="button" variant="outline" onClick={() => changeOpen(false)}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={saving}
+                  onClick={() => changeOpen(false)}
+                >
                   Cancel
                 </Button>
                 <Button
