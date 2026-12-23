@@ -354,3 +354,111 @@ html:has([data-app-header]) {
     }
   }
 }
+
+/* The formula itself becomes the editor header. Keep the final layout in flow
+   so the animation never changes where the next section starts. */
+.query-story {
+  container-type: inline-size;
+}
+.query-stage {
+  display: grid;
+  align-items: center;
+  padding-block: 5rem;
+  gap: 2rem;
+}
+.query-editor {
+  order: -1;
+}
+.query-editor::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+}
+.query-formula {
+  font-size: clamp(0.75rem, 3.8cqw, 1.125rem);
+}
+@media (min-width: 64rem) {
+  .query-stage {
+    grid-template-columns: 38% 58%;
+    gap: 4%;
+  }
+  .query-editor {
+    order: 0;
+  }
+  .query-formula {
+    font-size: 1.45cqw;
+  }
+}
+
+@keyframes dock-formula {
+  from {
+    transform: translate(var(--formula-x), var(--formula-y)) rotate(-3deg)
+      scale(var(--formula-scale));
+    background-color: var(--card);
+    border-color: var(--border);
+    box-shadow: 0 16px 40px -18px rgb(0 0 0 / 25%);
+  }
+}
+@keyframes open-editor {
+  from {
+    opacity: 0;
+    transform: scaleY(0.2);
+  }
+}
+
+@supports (animation-timeline: view()) and (animation-range: contain 0% contain 100%) {
+  @media (prefers-reduced-motion: no-preference) and (min-height: 46rem),
+    (prefers-reduced-motion: no-preference) and (min-width: 64rem) and (min-height: 32rem) {
+    .query-story {
+      view-timeline-name: --query;
+      height: 195svh;
+    }
+    .query-stage {
+      position: sticky;
+      top: 0;
+      height: 100svh;
+      align-content: center;
+      padding-block: 0;
+      --formula-x: calc(50cqw - 50%);
+      --formula-y: 15rem;
+      --formula-scale: 1.45;
+    }
+    @media (min-width: 40rem) {
+      .query-stage {
+        --formula-scale: 1.4;
+      }
+    }
+    @media (min-width: 64rem) {
+      .query-stage {
+        /* The editor starts 42% across the container. */
+        --formula-x: calc(8cqw - 50%);
+        --formula-y: 8rem;
+        --formula-scale: 2.4;
+      }
+    }
+    .query-formula {
+      animation: dock-formula ease-in-out both;
+      animation-timeline: --query;
+      animation-range: contain 0% contain 40%;
+    }
+    .query-editor::before {
+      transform-origin: top;
+      animation: open-editor ease-out both;
+      animation-timeline: --query;
+      animation-range: contain 30% contain 57%;
+    }
+    .query-code,
+    .query-line,
+    .query-copy {
+      animation: reveal-on-scroll ease-out both;
+      animation-timeline: --query;
+      animation-range: contain 34% contain 44%;
+    }
+    .query-copy {
+      animation-range: contain 52% contain 85%;
+    }
+  }
+}

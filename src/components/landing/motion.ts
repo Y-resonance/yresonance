@@ -17,11 +17,7 @@ export function usePrefersReducedMotion() {
   );
 }
 
-/**
- * Reports whether the referenced element is on screen. With `once`, the value latches to true so
- * one-shot reveals do not replay when the visitor scrolls back.
- */
-export function useInView<T extends Element>({ threshold = 0.3, once = false } = {}) {
+export function useInView<T extends Element>({ threshold = 0.3 } = {}) {
   const ref = useRef<T>(null);
   const [inView, setInView] = useState(false);
   useEffect(() => {
@@ -31,13 +27,12 @@ export function useInView<T extends Element>({ threshold = 0.3, once = false } =
       ([entry]) => {
         if (!entry) return;
         setInView(entry.isIntersecting);
-        if (once && entry.isIntersecting) observer.disconnect();
       },
       { threshold },
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [threshold, once]);
+  }, [threshold]);
   return [ref, inView] as const;
 }
 

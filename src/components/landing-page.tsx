@@ -6,7 +6,6 @@ import { ReportPreview } from '#/components/landing/report-preview';
 import { useState } from 'react';
 import { BuildDemo } from '#/components/landing/build-demo';
 
-import { useInView } from '#/components/landing/motion';
 import { Button } from '#/components/ui/button';
 import { cn } from '#/lib/utils';
 import { landingFaqs } from '#/lib/seo';
@@ -26,17 +25,17 @@ const screenshots = {
 
 // An illustration of what a widget compiles to. Tokens are pre-split so keywords can be tinted
 // without a highlighter.
-const sqlLines: Array<Array<{ text: string; keyword?: boolean }>> = [
+const sqlLines: Array<Array<{ text: string; keyword?: boolean; breakOnMobile?: boolean }>> = [
   [{ text: 'SELECT', keyword: true }, { text: ' date,' }],
   [
-    { text: '       ' },
+    { text: '  ' },
     { text: 'SUM', keyword: true },
     { text: '(impressions) ' },
     { text: 'AS', keyword: true },
     { text: ' impressions,' },
   ],
   [
-    { text: '       ' },
+    { text: '  ' },
     { text: 'SUM', keyword: true },
     { text: '(clicks) / ' },
     { text: 'SUM', keyword: true },
@@ -50,7 +49,7 @@ const sqlLines: Array<Array<{ text: string; keyword?: boolean }>> = [
     { text: ' date ' },
     { text: 'BETWEEN', keyword: true },
     { text: " '2026-01-01' " },
-    { text: 'AND', keyword: true },
+    { text: 'AND', keyword: true, breakOnMobile: true },
     { text: " '2026-03-31'" },
   ],
   [{ text: '  ' }, { text: 'AND', keyword: true }, { text: " market = 'DE'" }],
@@ -113,30 +112,26 @@ function Screenshot({
   );
 }
 
-/** The compiled query writes itself line by line the first time it scrolls into view. */
 function CompiledQuery() {
-  const [ref, inView] = useInView<HTMLDivElement>({ threshold: 0.5, once: true });
   return (
-    <div
-      ref={ref}
-      className="reveal-on-scroll overflow-x-auto rounded-xl border bg-card font-mono text-xs leading-6 shadow-sm sm:text-sm sm:leading-7"
-    >
-      <p className="border-b px-4 py-3 text-muted-foreground">
-        ctr = <span className="text-foreground">SUM(clicks) / SUM(impressions)</span>
+    <div className="query-editor relative min-w-0 font-mono text-xs leading-6 sm:text-sm sm:leading-7">
+      <p className="query-formula relative z-10 w-fit rounded-xl border border-transparent px-3 py-4 font-medium whitespace-nowrap sm:px-5">
+        <span className="text-primary">ctr</span> = <span className="text-primary">SUM</span>
+        (clicks){' '}
+        <span className="max-sm:block max-sm:pl-[4ch]">
+          / <span className="text-primary">SUM</span>(impressions)
+        </span>
       </p>
-      <pre className="px-4 py-3">
+      <pre className="query-code relative border-t px-3 py-4 whitespace-pre-wrap sm:px-5">
         {sqlLines.map((tokens, line) => (
           <span
             key={line}
-            className={cn(
-              'block transition-[opacity,transform] duration-500 ease-out motion-reduce:transition-none',
-              !inView &&
-                'translate-x-2 opacity-0 motion-reduce:translate-x-0 motion-reduce:opacity-100',
-            )}
-            style={{ transitionDelay: `${line * 110}ms` }}
+            className="query-line block"
+            style={{ animationRange: `contain ${38 + line * 5}% contain ${53 + line * 5}%` }}
           >
             {tokens.map((token, index) => (
               <span key={index} className={token.keyword ? 'text-primary' : undefined}>
+                {token.breakOnMobile && <span className="sm:hidden">{'\n  '}</span>}
                 {token.text}
               </span>
             ))}
@@ -168,7 +163,7 @@ export function LandingPage() {
             Turn a CSV, Parquet file or ClickHouse table into a report. Fine-tune the charts and
             share a link.
           </p>
-          <div className="relative z-20 mx-auto mt-8 flex w-fit flex-wrap items-center justify-center gap-3">
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
             <GetAccessButton className="group h-11 px-5 text-sm">
               <ArrowRightIcon
                 data-icon="inline-end"
@@ -266,26 +261,28 @@ export function LandingPage() {
         </div>
       </section>
 
-      <section
-        className={cn(section, 'grid items-center gap-12 py-20 sm:py-28 lg:grid-cols-[2fr_3fr]')}
-      >
-        <div className="reveal-on-scroll">
-          <h2 className={sectionTitle}>Queries stay readable</h2>
-          <p className={sectionBody}>
-            Widgets compile to SQL over CSV, Parquet or ClickHouse data. Inspect the formulas and
-            choose how long query results stay cached.
-          </p>
-          <ul className="relative z-20 mx-auto mt-8 flex w-fit flex-wrap items-center gap-x-6 gap-y-3 text-sm text-muted-foreground">
-            <li>Runs on</li>
-            {backends.map((backend) => (
-              <li key={backend.name} className="flex items-center gap-2 text-foreground">
-                <img src={backend.logo} alt="" width={20} height={20} className="size-5" />
-                {backend.name}
-              </li>
-            ))}
-          </ul>
+      <section className={cn(section, 'query-story')}>
+        <div className="query-stage">
+          <div className="query-copy">
+            <h2 className="text-4xl leading-none font-semibold tracking-tighter text-balance sm:text-6xl">
+              Queries stay readable
+            </h2>
+            <p className={sectionBody}>
+              Widgets compile to SQL over CSV, Parquet or ClickHouse data. Inspect the formulas and
+              choose how long query results stay cached.
+            </p>
+            <ul className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-muted-foreground">
+              <li>Runs on</li>
+              {backends.map((backend) => (
+                <li key={backend.name} className="flex items-center gap-2 text-foreground">
+                  <img src={backend.logo} alt="" width={20} height={20} className="size-5" />
+                  {backend.name}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <CompiledQuery />
         </div>
-        <CompiledQuery />
       </section>
 
       <section className={cn(section, 'py-20 sm:py-28')}>
