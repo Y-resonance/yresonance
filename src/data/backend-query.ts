@@ -7,6 +7,7 @@ import { quoteSqlIdentifier } from '#/query/dialect';
 import { controlOptionsQuery } from '#/domain/control-options';
 import {
   compileWidgetQuery,
+  compileFilter,
   validateAggregateFormula,
   validateRowFormula,
   type CompiledQuery,
@@ -30,7 +31,18 @@ export function compileDatasourceQuery(
     'columnName' in query.field
       ? quoteSqlIdentifier(query.field.columnName, dialect)
       : `(${validateRowFormula(query.field.expression, { ...query.metadata, dialect }, query.field.semanticType, query.field.formulaDialect).sql})`;
-  return controlOptionsQuery(expression, query.search, query.direction, sourceSql, dialect);
+  const parameters: unknown[] = [];
+  const predicate = query.filter
+    ? { sql: compileFilter(query.filter, { ...query.metadata, dialect }, parameters), parameters }
+    : undefined;
+  return controlOptionsQuery(
+    expression,
+    query.search,
+    query.direction,
+    sourceSql,
+    dialect,
+    predicate,
+  );
 }
 
 export function compileDatasourceWidget(

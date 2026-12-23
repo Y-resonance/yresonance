@@ -53,6 +53,7 @@
         "pg": "^8.16.3",
         "posthog-js": "^1.435.8",
         "posthog-node": "^6.0.0",
+        "re2js": "^2.12.0",
         "react": "19.3.1",
         "react-day-picker": "^10.0.1",
         "react-dom": "19.3.1",
@@ -1638,6 +1639,8 @@
     "query-selector-shadow-dom": ["query-selector-shadow-dom@1.0.1", "", {}, "sha512-lT5yCqEBgfoMYpf3F2xQRK7zEr1rhIIZuceDK6+xRkJQ4NMbHTwXqk4NkwDwQMNqXgG9r9fyHnzwNVs6zV5KRw=="],
 
     "queue-microtask": ["queue-microtask@1.2.3", "", {}, "sha512-NuaNSa6flKT5JaSYQzJok04JzTL1CA6aGhv5rfLW3PgqA+M2ChpZQnAC8h8i4ZFkBS8X5RqkDBHA7r4hej3K9A=="],
+
+    "re2js": ["re2js@2.12.0", "", {}, "sha512-8S7gr9MkhrcdWTW90sQ/Qr9tpe2yljKXRyLznvrTAjxyz1oa3ZJ21el3Sjiyt9noQ7C9AZnvsKsvACW8WOyGEw=="],
 
     "react": ["react@19.3.1", "", {}, "sha512-QNhWdt7nrgVWWQG58QuGsAR3jv3Hbe4mb4vz7w2csnHavciZJgda1CPNaldF6eVxv90ud3jUXpKlHL69gO38yw=="],
 

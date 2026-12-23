@@ -497,13 +497,17 @@ test.describe('desktop', () => {
     await expect(page.getByRole('status', { name: 'Changes saved' })).toBeVisible();
     await page.getByRole('button', { name: 'Edit Media spend' }).click();
 
+    const firstRefreshSent = Promise.withResolvers<void>();
     const secondSaveSent = Promise.withResolvers<void>();
     const releaseRefresh = Promise.withResolvers<void>();
     const releaseSecondSave = Promise.withResolvers<void>();
     let saves = 0;
     await page.route('**/api/yresonance', async (route) => {
       const { action } = route.request().postDataJSON();
-      if (action === 'getDashboard' && saves === 1) await releaseRefresh.promise;
+      if (action === 'getDashboard' && saves === 1) {
+        firstRefreshSent.resolve();
+        await releaseRefresh.promise;
+      }
       if (action === 'updateWidget') {
         saves += 1;
         if (saves === 2) {
@@ -524,6 +528,7 @@ test.describe('desktop', () => {
     await weight.click();
     await page.keyboard.type('6');
     await corner.click();
+    await firstRefreshSent.promise;
     await page.keyboard.type('20');
     await expect(corner).toBeFocused();
     await page.mouse.click(5, 5);

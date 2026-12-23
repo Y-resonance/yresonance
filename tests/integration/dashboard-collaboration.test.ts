@@ -10,6 +10,8 @@ import {
   signInAsOwner,
   signInAsUser,
   signInToNewWorkspace,
+  seedDataSource,
+  scorecardDefinition,
   type TestWorkspace,
 } from './fixtures';
 
@@ -368,4 +370,46 @@ test('undo moves a widget back even while someone else holds it', async () => {
     redoDepth: 1,
   });
   expect((await storedWidgets(dashboard.id))[0].layout).toEqual(original);
+});
+
+test('undo skips a filter creation another tab linked and reaches the earlier step', async () => {
+  const workspace = await signInToNewWorkspace();
+  const source = await seedDataSource(workspace);
+  const dashboard = await createDashboard();
+  const dashboardId = dashboard.id;
+  await addWidget(dashboardId, scorecardDefinition(source));
+  await inTab(ownerTab, {
+    action: 'addWidget',
+    dashboardId,
+    pageId: dashboard.pages[0].id,
+    definition: note('Earlier'),
+    width: 3,
+    height: 2,
+  });
+  await inTab(ownerTab, {
+    action: 'updateDashboard',
+    dashboardId,
+    saveFilter: {
+      id: 'markets',
+      dataSourceId: source.id,
+      name: 'Markets',
+      connector: 'or',
+      conditions: [{ fieldId: source.fieldIds.region, operator: 'equals', value: 'APAC' }],
+    },
+  });
+  await inTab(ownerOtherTab, {
+    action: 'updatePage',
+    dashboardId,
+    pageId: dashboard.pages[0].id,
+    filterIds: ['markets'],
+  });
+  expect(await inTab(ownerTab, { action: 'undo', dashboardId })).toMatchObject({
+    result: 'dropped',
+    undoDepth: 1,
+  });
+  expect(await inTab(ownerTab, { action: 'undo', dashboardId })).toMatchObject({
+    result: 'applied',
+    undoDepth: 0,
+  });
+  expect(await storedWidgets(dashboardId)).toHaveLength(1);
 });

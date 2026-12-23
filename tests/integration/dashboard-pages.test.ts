@@ -1,4 +1,8 @@
+import { eq } from 'drizzle-orm';
+import { dashboards } from '#/db/schema';
+import { database } from '#/server/database.server';
 import { describe, expect, test } from 'vitest';
+import type { Condition } from '#/domain/filters';
 import type { DashboardDocument, DashboardWidget } from '#/domain/schema';
 import { signOut, setDirectory } from './doubles/auth';
 import { queryEngine } from './doubles/query-engine';
@@ -357,4 +361,209 @@ describe('dashboard pages', () => {
       await callService({ action: 'getSharedDashboard', shareToken: link.token }),
     ).toMatchObject({ dashboard: { pages: [] }, controlState: {} });
   });
+});
+
+test('shared filters follow page ownership, scope control options and invalidate cached results without exposing rules', async () => {
+  const workspace = await signInToNewWorkspace();
+  const source = await seedDataSource(workspace);
+  const other = await seedDataSource(workspace);
+  const dashboard = await createDashboard();
+  const dashboardId = dashboard.id;
+  const pageId = dashboard.pages[0].id;
+  const control = await addWidget(dashboardId, regionControlDefinition(source));
+  const save = (value: string, revision?: string) =>
+    callService({
+      action: 'updateDashboard',
+      dashboardId,
+      saveFilter: {
+        revision,
+        id: 'markets',
+        name: 'Markets',
+        dataSourceId: source.id,
+        connector: 'or',
+        conditions: [{ fieldId: source.fieldIds.region, operator: 'equals', value }],
+      },
+    });
+  const created = (await save('EMEA')) as DashboardDocument;
+  const revision = created.filterLibrary?.[0]?.revision;
+  for (const condition of [
+    { fieldId: source.fieldIds.region, operator: 'regexMatch', value: '(?<word>test)' },
+    { fieldId: source.fieldIds.region, operator: 'regexContains', value: '\\p{Emoji}' },
+    { fieldId: source.fieldIds.region, operator: 'regexMatch', value: '\\Qtest' },
+    { fieldId: source.fieldIds.region, operator: 'regexContains', value: 'a{1001}' },
+    { fieldId: source.fieldIds.region, operator: 'regexContains', value: '\\u0041' },
+    { fieldId: 'missing', operator: 'equals', value: 'EMEA' },
+    { fieldId: source.fieldIds.region, operator: 'regexContains', value: '[' },
+    { fieldId: source.fieldIds.revenue, operator: 'between', value: [1, ''] },
+  ]) {
+    await expectApiError(
+      callService({
+        action: 'updateDashboard',
+        dashboardId,
+        saveFilter: {
+          revision,
+          id: 'markets',
+          name: 'Markets',
+          dataSourceId: source.id,
+          connector: 'or',
+          conditions: [condition],
+        },
+      }),
+      { status: 400, code: 'invalid_filter' },
+    );
+  }
+  const attach = (filterIds: string[]) =>
+    callService({ action: 'updatePage', dashboardId, pageId, filterIds });
+  await attach(['markets']);
+  await expectApiError(
+    callService({ action: 'updatePage', dashboardId, pageId, baseFilterIds: [], filterIds: [] }),
+    { status: 409, code: 'filter_conflict' },
+  );
+  const card = await addWidget(dashboardId, scorecardDefinition(source));
+  const independent = await addWidget(dashboardId, scorecardDefinition(other));
+  const run = async (widgetId: string) => {
+    await callService({ action: 'queryWidget', dashboardId, widgetId });
+    return queryEngine.queryCalls.at(-1)?.parameters;
+  };
+  queryEngine.reset();
+  expect(await run(card.id)).toContain('EMEA');
+  expect(await run(independent.id)).not.toContain('EMEA');
+  await save('APAC', revision);
+  await expectApiError(save('EMEA', revision), { status: 409, code: 'filter_conflict' });
+  await expectApiError(save('EMEA'), { status: 409, code: 'filter_conflict' });
+  expect(await run(card.id)).toContain('APAC');
+  await expectApiError(
+    callService({ action: 'updateDashboard', dashboardId, deleteFilterId: 'markets' }),
+    { status: 400, code: 'filter_in_use' },
+  );
+  const link = (await callService({
+    action: 'shareDashboard',
+    dashboardId,
+    operation: { kind: 'createLink' },
+  })) as { token: string };
+  const ref = { dashboardId, shareToken: link.token };
+  const shared = (await callService({ action: 'getDashboard', ...ref })) as {
+    dashboard: DashboardDocument;
+  };
+  expect(shared.dashboard.filterLibrary).toBeUndefined();
+  expect(shared.dashboard.pages[0].filterIds).toBeUndefined();
+  await callService({ action: 'getControlOptions', ...ref, controlId: control.id, search: 'A' });
+  expect(queryEngine.queryCalls.at(-1)?.parameters).toEqual(['%A%', 'APAC', 'A']);
+  const page = await addPage(dashboardId, 'Other');
+  await callService({
+    action: 'moveWidget',
+    dashboardId,
+    widgetId: card.id,
+    pageId: page.id,
+    placement: { x: 0, y: 0, width: 4, height: 3 },
+  });
+  expect(await run(card.id)).not.toContain('APAC');
+  await attach([]);
+  expect((await openDashboard(dashboardId)).dashboard.filterLibrary?.[0].name).toBe('Markets');
+});
+
+test('promoting legacy date and text comparisons preserves their operators', async () => {
+  const workspace = await signInToNewWorkspace();
+  const { id: dataSourceId, fieldIds } = await seedDataSource(workspace);
+  const { id: dashboardId } = await createDashboard();
+  const timestamp = '2026-08-01T12:00:00Z';
+  const conditions: Condition[] = [
+    { fieldId: fieldIds.day, operator: 'greaterThanOrEqual', value: timestamp },
+    { fieldId: fieldIds.day, operator: 'lessThanOrEqual', value: timestamp },
+    { fieldId: fieldIds.day, operator: 'in', value: [timestamp, '2026-08-02'] },
+    ...(['greaterThan', 'greaterThanOrEqual', 'lessThan', 'lessThanOrEqual'] as const).map(
+      (operator) => ({
+        fieldId: fieldIds.region,
+        operator,
+        value: 'EMEA',
+      }),
+    ),
+  ];
+  const save = (id: string, rules: Condition[]) =>
+    callService({
+      action: 'updateDashboard',
+      dashboardId,
+      saveFilter: { id, name: 'Legacy rules', dataSourceId, connector: 'or', conditions: rules },
+    });
+  const updated = (await save('legacy', conditions)) as DashboardDocument;
+  expect(updated.filterLibrary?.[0].conditions).toEqual(conditions);
+  await expectApiError(
+    save('typed', [
+      { fieldId: fieldIds.region, operator: 'greaterThan', value: 'EMEA', typed: true },
+    ]),
+    { status: 400, code: 'invalid_filter' },
+  );
+});
+
+test('a stale edit cannot recreate a deleted filter stored without a revision', async () => {
+  const workspace = await signInToNewWorkspace();
+  const source = await seedDataSource(workspace);
+  const dashboard = await createDashboard();
+  const dashboardId = dashboard.id;
+  const filter = {
+    id: 'markets',
+    name: 'Markets',
+    dataSourceId: source.id,
+    connector: 'or',
+    conditions: [{ fieldId: source.fieldIds.region, operator: 'equals', value: 'EMEA' }],
+  };
+  await database()
+    .update(dashboards)
+    .set({ document: { ...dashboard, filterLibrary: [filter] } })
+    .where(eq(dashboards.id, dashboardId));
+  const opened = (await openDashboard(dashboardId)).dashboard.filterLibrary![0];
+  await callService({ action: 'updateDashboard', dashboardId, deleteFilterId: opened.id });
+  await expectApiError(
+    callService({
+      action: 'updateDashboard',
+      dashboardId,
+      saveFilter: { ...opened, name: 'Renamed' },
+    }),
+    { status: 409, code: 'filter_conflict' },
+  );
+});
+
+test('copying a widget across dashboards keeps its rules independent of matching library IDs', async () => {
+  const workspace = await signInToNewWorkspace();
+  const source = await seedDataSource(workspace);
+  const from = await createDashboard();
+  const to = await createDashboard();
+  for (const dashboard of [from, to]) {
+    await callService({
+      action: 'updateDashboard',
+      dashboardId: dashboard.id,
+      saveFilter: {
+        id: 'markets',
+        name: 'Markets',
+        dataSourceId: source.id,
+        connector: 'or',
+        conditions: [
+          {
+            fieldId: source.fieldIds.region,
+            operator: 'equals',
+            value: dashboard === from ? 'APAC' : 'EMEA',
+          },
+        ],
+      },
+    });
+  }
+  const definition = {
+    ...scorecardDefinition(source),
+    filterIds: ['markets'],
+    filter: {
+      connector: 'and' as const,
+      conditions: [{ fieldId: source.fieldIds.region, operator: 'equals' as const }],
+    },
+  };
+  const card = await addWidget(from.id, definition);
+  const copy = (await callService({
+    action: 'copyWidget',
+    fromDashboardId: from.id,
+    dashboardId: to.id,
+    pageId: to.pages[0].id,
+    widgetId: card.id,
+  })) as { widget: DashboardWidget };
+  await callService({ action: 'queryWidget', dashboardId: to.id, widgetId: copy.widget.id });
+  expect(queryEngine.queryCalls.at(-1)?.parameters).toContain('APAC');
+  expect(queryEngine.queryCalls.at(-1)?.parameters).not.toContain('EMEA');
 });

@@ -5,6 +5,7 @@ export function controlOptionsQuery(
   direction: string,
   sourceTable = 'yresonance_source',
   dialect?: SqlDialect,
+  predicate?: { sql: string; parameters: unknown[] },
 ) {
   const parameters: unknown[] = [];
   const text =
@@ -24,10 +25,11 @@ export function controlOptionsQuery(
         ? search
         : `%${search.replace(/[!%_]/g, (character) => `!${character}`)}%`,
     );
+  if (predicate) parameters.push(...predicate.parameters);
   const exactFirst = search ? `MIN(CASE WHEN ${text} = ? THEN 0 ELSE 1 END), ` : '';
   if (search) parameters.push(search);
   return {
-    sql: `SELECT ${expression} AS value FROM ${sourceTable}${where} GROUP BY 1 ORDER BY ${exactFirst}1 ${direction} LIMIT 100`,
+    sql: `SELECT ${expression} AS value FROM ${sourceTable}${where}${predicate ? ` AND ${predicate.sql}` : ''} GROUP BY 1 ORDER BY ${exactFirst}1 ${direction} LIMIT 100`,
     parameters,
   };
 }

@@ -1,3 +1,5 @@
+import { FilterDialog } from './filter-dialog';
+import { ListFilter } from 'lucide-react';
 import { actionFailed } from '#/components/action-feedback';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { DashboardDocument } from '#/domain/schema';
@@ -81,8 +83,10 @@ export function usePageEditor({
   pageId,
   onPageChange,
   refresh,
+  dataSources,
 }: {
   dashboard: DashboardDocument;
+  dataSources?: { id: string; name: string }[];
   /** The page being viewed, which decides where to go after a removal. */
   pageId?: string;
   onPageChange: (id: string) => void;
@@ -90,7 +94,7 @@ export function usePageEditor({
 }) {
   const callApi = useApi();
   const [dialog, setDialog] = useState<
-    { kind: 'add' } | { kind: 'rename' | 'remove'; page: Page }
+    { kind: 'add' } | { kind: 'filters' | 'rename' | 'remove'; page: Page }
   >();
   const [name, setName] = useState('');
   const [hidden, setHidden] = useState(false);
@@ -134,6 +138,9 @@ export function usePageEditor({
       setError(undefined);
       setDialog({ kind: 'add' });
     },
+    refresh,
+    dataSources,
+    startFilters: (page: Page) => setDialog({ kind: 'filters', page }),
     startRename: (page: Page) => {
       setName(page.name);
       setError(undefined);
@@ -195,6 +202,10 @@ export function PageActionItems({
         <Pencil aria-hidden="true" />
         Rename page
       </DropdownMenuItem>
+      <DropdownMenuItem onClick={() => editor.startFilters(page)}>
+        <ListFilter />
+        Filters
+      </DropdownMenuItem>
       <DropdownMenuItem onClick={() => editor.toggleHidden(page)}>
         {page.hidden ? <Eye aria-hidden="true" /> : <EyeOff aria-hidden="true" />}
         {page.hidden ? 'Publish page' : 'Hide page'}
@@ -224,6 +235,23 @@ export function PageActionItems({
 
 export function PageEditorDialog({ editor }: { editor: PageEditor }) {
   const { dialog, saving, name } = editor;
+  const filterPage =
+    dialog?.kind === 'filters'
+      ? editor.dashboard.pages.find((page) => page.id === dialog.page.id)
+      : undefined;
+  useEffect(() => {
+    if (dialog?.kind === 'filters' && !filterPage) editor.close();
+  }, [dialog, filterPage, editor.close]);
+  if (dialog?.kind === 'filters')
+    return !filterPage ? null : (
+      <FilterDialog
+        dashboard={editor.dashboard}
+        page={filterPage}
+        sources={editor.dataSources}
+        close={editor.close}
+        refresh={editor.refresh}
+      />
+    );
   return (
     <Dialog open={Boolean(dialog)} onOpenChange={(open) => (open ? undefined : editor.close())}>
       <DialogContent>

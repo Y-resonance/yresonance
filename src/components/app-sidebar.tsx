@@ -182,6 +182,7 @@ function DashboardPagesList({
     : { ...payload.dashboard, pages: payload.dashboard.pages.filter((page) => !page.hidden) };
   const activeId = activeDashboardPage(dashboard, search.page)?.id;
   const editor = usePageEditor({
+    dataSources: payload.dataSources,
     dashboard,
     pageId: activeId,
     refresh,

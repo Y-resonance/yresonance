@@ -1,5 +1,6 @@
 import { DuckDBInstance, type DuckDBValue } from '@duckdb/node-api';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
+import { compileFilter } from '#/query/compiler';
 import { compileDatasourceQuery } from '#/data/backend-query';
 import { clickhouseBackend } from '#/data/connectors/clickhouse.server';
 import {
@@ -613,3 +614,71 @@ test('native ClickHouse expressions use built-ins, validate context, and reject 
 });
 
 vi.mock('#/platform/index.server', () => ({ platform: {} }));
+
+test('typed filters keep adjacent large integers distinct and regex dot matches newlines only by request', async () => {
+  const exact = '9007199254740993';
+  for (const [operator, value] of [
+    ['equals', exact],
+    ['in', [exact, '3']],
+    ['between', [exact, exact]],
+  ] as const) {
+    const parameters: unknown[] = [];
+    const sql = compileFilter(
+      { connector: 'and', conditions: [{ fieldId: 'impressions', typed: true, operator, value }] },
+      { ...metadata, dialect: 'clickhouse' },
+      parameters,
+    );
+    const rows = await clickhouseRequest(
+      workspaceId,
+      `SELECT toString(impressions) AS result FROM (SELECT number AS impressions FROM numbers(9007199254740992,2)) WHERE ${sql} FORMAT JSON`,
+      parameters,
+    );
+    expect(rows?.data).toEqual([{ result: exact }]);
+  }
+  for (const operator of ['regexMatch', 'regexContains'] as const) {
+    const parameters: unknown[] = [];
+    const predicates = ['a.b', '(?s)a.b'].map((value) =>
+      compileFilter(
+        { connector: 'or', conditions: [{ fieldId: 'name', operator, value }] },
+        { ...metadata, dialect: 'clickhouse' },
+        parameters,
+      ),
+    );
+    const result = await clickhouseRequest(
+      workspaceId,
+      `SELECT toUInt8(${predicates[0]}) AS normal, toUInt8(${predicates[1]}) AS explicit FROM (SELECT 'a\\nb' AS name) FORMAT JSON`,
+      parameters,
+    );
+    expect(result?.data).toEqual([{ normal: 0, explicit: 1 }]);
+  }
+});
+
+test('typed filters respect float precision, fractional thresholds and extended dates', async () => {
+  for (const dialect of ['duckdb', 'clickhouse'] as const) {
+    const parameters: unknown[] = [];
+    const predicate = compileFilter(
+      {
+        connector: 'and',
+        conditions: [
+          { fieldId: 'impressions', typed: true, operator: 'lessThan', value: '1.2' },
+          { fieldId: 'impressions', typed: true, operator: 'notIn', value: ['1.2', '2'] },
+          { fieldId: 'amount', typed: true, operator: 'equals', value: '0.1' },
+          { fieldId: 'amount', typed: true, operator: 'in', value: ['0.1', '1'] },
+          { fieldId: 'day', typed: true, operator: 'equals', value: '1960-05-01' },
+        ],
+      },
+      { ...metadata, dialect },
+      parameters,
+    );
+    const columns =
+      dialect === 'clickhouse'
+        ? "toNullable(toFloat32(0.1)) AS amount, toDate32('1960-05-01') AS day"
+        : "0.1::FLOAT AS amount, DATE '1960-05-01' AS day";
+    const sql = `SELECT 1 AS result FROM (SELECT 1 AS impressions, ${columns} UNION ALL SELECT 1, CAST(0.1 AS FLOAT), NULL) WHERE ${predicate}`;
+    const rows =
+      dialect === 'clickhouse'
+        ? (await clickhouseRequest(workspaceId, `${sql} FORMAT JSON`, parameters))?.data
+        : (await connection.runAndReadAll(sql, parameters as DuckDBValue[])).getRowObjectsJson();
+    expect(rows).toEqual([{ result: 1 }]);
+  }
+});

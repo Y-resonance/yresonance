@@ -53,12 +53,7 @@ import { textStyleClasses } from '#/domain/text-style';
 import { cn } from '#/lib/utils';
 import { NativeSelect, NativeSelectOption } from '#/components/ui/native-select';
 import { Separator } from '#/components/ui/separator';
-import {
-  patchFilterCondition,
-  filterInputValue,
-  filterValueFromInput,
-  isIncompleteFilterCondition,
-} from '#/domain/widget-editing';
+import { WidgetFilters } from '../filter-dialog';
 import { Switch } from '#/components/ui/switch';
 import { Tooltip, TooltipTrigger, TooltipContent } from '#/components/ui/tooltip';
 import {
@@ -87,6 +82,9 @@ import { ImageSettings } from './image-asset-picker';
 const RichTextEditor = lazy(() => import('./rich-text-editor'));
 
 export function WidgetSettings({
+  dashboard,
+  pageId,
+  refresh,
   dashboardId,
   dashboardDefaultDateRange,
   theme,
@@ -99,6 +97,9 @@ export function WidgetSettings({
   onRemoveEmptyRowBelow,
 }: {
   dashboardId: string;
+  dashboard: DashboardDocument;
+  pageId: string;
+  refresh: () => Promise<void>;
   dashboardDefaultDateRange: DashboardDocument['defaultDateRange'];
   theme: DashboardDocument['theme'];
   timezone: string;
@@ -119,6 +120,11 @@ export function WidgetSettings({
   const [fieldEditorOpen, setFieldEditorOpen] = useState(false);
   const [editedField, setEditedField] = useState<DatasourceFieldRow>();
   const [settingsError, setSettingsError] = useState<string>();
+  const [blockedByFilters, setBlockedByFilters] = useState(false);
+  const links = 'dataSourceId' in definition ? definition.filterIds : undefined;
+  useEffect(() => {
+    if (!links?.length) setBlockedByFilters(false);
+  }, [links?.length]);
   const sourceRequestRef = useRef(0);
   const definitionRef = useRef(widget.definition);
   const sourceId = 'dataSourceId' in definition ? definition.dataSourceId : undefined;
@@ -129,6 +135,7 @@ export function WidgetSettings({
   useEffect(() => {
     sourceRequestRef.current += 1;
     setSettingsError(undefined);
+    setBlockedByFilters(false);
   }, [widget.id]);
   const sourceQuery = useApiQuery<SourceDescription>(
     { action: 'describeDatasource', dataSourceId: sourceId ?? '', dashboardId },
@@ -155,6 +162,12 @@ export function WidgetSettings({
   async function selectSource(dataSourceId: string) {
     const currentDefinition = definitionRef.current;
     if (!('dataSourceId' in currentDefinition)) return;
+    if (dataSourceId !== currentDefinition.dataSourceId && currentDefinition.filterIds?.length) {
+      setSettingsError(undefined);
+      setBlockedByFilters(true);
+      return;
+    }
+    setBlockedByFilters(false);
     const request = ++sourceRequestRef.current;
     setSettingsError(undefined);
     try {
@@ -174,6 +187,13 @@ export function WidgetSettings({
     }
   }
 
+  const error =
+    blockedByFilters && links?.length
+      ? `Detach these widget filters before changing datasource: ${dashboard.filterLibrary
+          ?.filter((f) => links.includes(f.id))
+          .map((f) => f.name)
+          .join(', ')}.`
+      : (settingsError ?? sourceQuery.error?.message);
   const fields = [...(source?.fields ?? []), ...(source?.calculatedFields ?? [])];
 
   /** Opens the formula editor on an existing calculated field the widget already references. */
@@ -209,9 +229,9 @@ export function WidgetSettings({
           </Button>
         ) : null}
       </div>
-      {settingsError || sourceQuery.error ? (
+      {error ? (
         <Alert variant="destructive">
-          <AlertDescription>{settingsError ?? sourceQuery.error?.message}</AlertDescription>
+          <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
       {'title' in definition && definition.type !== 'image' ? (
@@ -338,7 +358,7 @@ export function WidgetSettings({
                   onChange={(valueStyle) => void commit({ ...definition, valueStyle })}
                 />
               ) : null}
-              <FilterSettings definition={definition} fields={fields} commit={commit} />
+
               <TypeSettings
                 definition={definition}
                 fields={fields}
@@ -358,6 +378,13 @@ export function WidgetSettings({
               </Button>
             </>
           )}
+          <WidgetFilters
+            dashboard={dashboard}
+            page={dashboard.pages.find((p) => p.id === pageId)!}
+            sources={dataSources}
+            refresh={refresh}
+            widget={{ definition, save: onChange }}
+          />
           {source ? (
             <DatasourceDialog
               open={sourceOpen}
@@ -1018,153 +1045,6 @@ function DateGranularitySetting({
         </SelectContent>
       </Select>
     </PanelSetting>
-  );
-}
-
-function FilterSettings({ definition, fields, commit }: QuerySettingsProps) {
-  const filter = definition.filter;
-  const conditions = filter?.conditions ?? [];
-  function updateCondition(index: number, patch: Partial<(typeof conditions)[number]>) {
-    const currentFilter = filter ?? { connector: 'and' as const, conditions };
-    return commit({
-      ...definition,
-      filter: patchFilterCondition(currentFilter, index, patch),
-    });
-  }
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-2">
-        <FieldLabel>Filters</FieldLabel>
-        {conditions.length > 1 ? (
-          <NativeSelect
-            className="w-24"
-            aria-label="Filter connector"
-            value={filter?.connector ?? 'and'}
-            onChange={(event) =>
-              void commit({
-                ...definition,
-                filter: {
-                  connector: event.target.value as 'and' | 'or',
-                  conditions,
-                },
-              })
-            }
-          >
-            <NativeSelectOption value="and">Match all</NativeSelectOption>
-            <NativeSelectOption value="or">Match any</NativeSelectOption>
-          </NativeSelect>
-        ) : null}
-      </div>
-      {conditions.map((condition, index) => (
-        <div key={`${condition.fieldId}-${index}`} className="grid gap-2 border-l-2 pl-3">
-          <FieldPicker
-            label={`Filter ${index + 1}`}
-            value={condition.fieldId}
-            fields={fieldChoices(fields)}
-            onChange={(fieldId) => void updateCondition(index, { fieldId })}
-          />
-          <NativeSelect
-            aria-label={`Filter ${index + 1} operator`}
-            value={condition.operator}
-            onChange={(event) =>
-              void updateCondition(index, {
-                operator: event.target.value as typeof condition.operator,
-              })
-            }
-          >
-            {filterOperators.map((item) => (
-              <NativeSelectOption key={item} value={item}>
-                {item}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-          {!['isEmpty', 'isNotEmpty'].includes(condition.operator) ? (
-            <FilterValueInput
-              value={filterInputValue(
-                condition.value,
-                condition.operator === 'in' || condition.operator === 'notIn',
-              )}
-              onCommit={(value) =>
-                updateCondition(index, {
-                  value: filterValueFromInput(
-                    value,
-                    condition.operator === 'in' || condition.operator === 'notIn',
-                  ),
-                })
-              }
-            />
-          ) : null}
-          {isIncompleteFilterCondition(condition) ? (
-            <FieldDescription>Not applied until it has a value.</FieldDescription>
-          ) : null}
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              const next = conditions.filter((_, itemIndex) => itemIndex !== index);
-              void commit({
-                ...definition,
-                filter: next.length
-                  ? { connector: filter?.connector ?? 'and', conditions: next }
-                  : undefined,
-              });
-            }}
-          >
-            Remove filter
-          </Button>
-        </div>
-      ))}
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() =>
-          fields[0] &&
-          void commit({
-            ...definition,
-            filter: {
-              connector: filter?.connector ?? 'and',
-              conditions: [...conditions, { fieldId: fields[0].id, operator: 'equals', value: '' }],
-            },
-          })
-        }
-      >
-        <PlusIcon data-icon="inline-start" /> Add filter
-      </Button>
-    </div>
-  );
-}
-
-const filterOperators = [
-  'equals',
-  'notEquals',
-  'contains',
-  'notContains',
-  'in',
-  'notIn',
-  'greaterThan',
-  'greaterThanOrEqual',
-  'lessThan',
-  'lessThanOrEqual',
-  'isEmpty',
-  'isNotEmpty',
-] as const;
-
-function FilterValueInput({
-  value,
-  onCommit,
-}: {
-  value: string;
-  onCommit: (value: string) => Promise<void>;
-}) {
-  const [input, setInput] = useState(value);
-  useEffect(() => setInput(value), [value]);
-  return (
-    <Input
-      value={input}
-      placeholder="Value"
-      onChange={(event) => setInput(event.target.value)}
-      onBlur={() => void onCommit(input)}
-    />
   );
 }
 

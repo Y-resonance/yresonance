@@ -34,6 +34,7 @@ export interface WidgetDatasourceQuery {
 
 export interface ControlOptionsDatasourceQuery {
   kind: 'controlOptions';
+  filter?: import('#/domain/widget-editing').WidgetFilter;
   field: FieldRecord | CalculatedFieldRecord;
   metadata: Pick<DatasourceQueryMetadata, 'fields' | 'calculatedFields'>;
   search?: string;

@@ -59,6 +59,18 @@ export async function persistDashboard(
     inTransaction?: (tx: Transaction) => Promise<void>;
   } = {},
 ) {
+  // Undo can remove a library entry another editor has since attached.
+  const filters = new Map(next.filterLibrary?.map((filter) => [filter.id, filter.dataSourceId]));
+  for (const page of next.pages) {
+    if (
+      page.filterIds?.some((id) => !filters.has(id)) ||
+      page.widgets.some(
+        ({ definition: d }) =>
+          'dataSourceId' in d && d.filterIds?.some((id) => filters.get(id) !== d.dataSourceId),
+      )
+    )
+      throw new ApiError(409, 'filter_conflict', 'A linked filter has changed. Refresh and retry.');
+  }
   dashboardDocumentSchema.parse(next);
   const previous = access.document;
   const userId = access.session?.userId;

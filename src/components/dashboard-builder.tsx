@@ -809,6 +809,9 @@ function Builder({
       {selected ? (
         <>
           <WidgetSettings
+            dashboard={dashboard}
+            pageId={pageId}
+            refresh={refresh}
             key={selected.id}
             dashboardId={dashboard.id}
             dashboardDefaultDateRange={dashboard.defaultDateRange}

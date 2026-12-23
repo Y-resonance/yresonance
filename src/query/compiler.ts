@@ -9,7 +9,11 @@ import type {
 import { semanticTypeLabel } from '#/domain/datasource-fields';
 import { expressionMetricName } from '#/domain/query-result';
 import { resolveDateRange } from '#/domain/dates';
-import { filterConditionValues, isIncompleteFilterCondition } from '#/domain/widget-editing';
+import {
+  filterConditionValues,
+  filterRegexPattern,
+  isIncompleteFilterCondition,
+} from '#/domain/widget-editing';
 import { resolveDateGranularity } from '#/domain/date-granularity';
 import type {
   CalculatedFieldRecord,
@@ -309,7 +313,7 @@ function metricExpression(
   return compiled.sql;
 }
 
-function fieldExpression(fieldId: string, context: QueryContext) {
+function fieldExpression(fieldId: string, context: FilterContext) {
   const field = context.fields.find((item) => item.id === fieldId);
   if (field) {
     const identifier = quoteSqlIdentifier(field.columnName, context.dialect);
@@ -377,19 +381,93 @@ export function validateRowFormula(
   return compiled;
 }
 
-function compileFilter(
+type FilterContext = Pick<QueryContext, 'fields' | 'calculatedFields' | 'dialect'>;
+export function compileFilter(
   filter: NonNullable<Extract<WidgetDefinition, { type: 'table' }>['filter']>,
-  context: QueryContext,
+  context: FilterContext,
   parameters: unknown[],
-) {
+): string {
   // A condition still waiting for its value is left out rather than compared against nothing.
   const complete = filter.conditions.filter((condition) => !isIncompleteFilterCondition(condition));
-  const conditions = complete.map((condition) => {
-    const field = comparisonField(condition.fieldId, context);
-    if (condition.operator === 'isEmpty')
-      return `(${field} IS NULL OR ${context.dialect === 'clickhouse' ? `toString(${field})` : context.dialect === 'bigquery' ? `CAST(${field} AS STRING)` : field} = '')`;
-    if (condition.operator === 'isNotEmpty')
-      return `(${field} IS NOT NULL AND ${context.dialect === 'clickhouse' ? `toString(${field})` : context.dialect === 'bigquery' ? `CAST(${field} AS STRING)` : field} <> '')`;
+  function predicate(condition: (typeof complete)[number]): string {
+    const typed = condition.typed || condition.operator === 'between';
+    const date = typed && isDateField(condition.fieldId, context);
+    const rawField = comparisonField(condition.fieldId, context);
+    const field =
+      !date || context.dialect === 'bigquery'
+        ? rawField
+        : context.dialect === 'clickhouse'
+          ? `toDate32(${rawField})`
+          : `CAST(${rawField} AS DATE)`;
+    const text =
+      context.dialect === 'clickhouse'
+        ? `toString(${field})`
+        : `CAST(${field} AS ${context.dialect === 'bigquery' ? 'STRING' : 'VARCHAR'})`;
+    const metadata =
+      context.fields.find((f) => f.id === condition.fieldId) ??
+      context.calculatedFields.find((f) => f.id === condition.fieldId);
+    const numeric =
+      context.dialect !== 'bigquery' &&
+      typed &&
+      metadata &&
+      formulaTypeForSemanticType(metadata.semanticType) === 'number';
+    function parameter(value: unknown) {
+      parameters.push(value);
+      // Keep string-encoded integers and decimal thresholds exact, even beyond 2^53.
+      if (numeric) {
+        const scale = String(value).split('.')[1]?.length ?? 0;
+        if (context.dialect === 'clickhouse') {
+          // Float32 equality needs the same rounding as the physical column.
+          const type = `toTypeName(${field})`;
+          const fallback =
+            typeof value === 'number' && !Number.isInteger(value)
+              ? 'Float64'
+              : `Decimal(76,${scale})`;
+          return `CAST(?, multiIf(position(${type}, 'Float32') > 0, 'Float32', position(${type}, 'Float64') > 0, 'Float64', '${fallback}'))`;
+        }
+        // DuckDB otherwise rounds a string threshold to the integer column type.
+        if (typeof value === 'string') return `CAST(? AS DECIMAL(38, ${scale}))`;
+      }
+      if (context.dialect === 'clickhouse' && date) return 'toDate32(?)';
+      return comparisonParameter(condition.fieldId, context);
+    }
+    if (condition.operator === 'between') {
+      const [low, high] = filterConditionValues(condition);
+      return `(${field} BETWEEN ${parameter(low)} AND ${parameter(high)})`;
+    }
+    if (condition.operator === 'regexContains' || condition.operator === 'regexMatch') {
+      const pattern = filterRegexPattern(condition.operator, condition.value);
+      // ClickHouse alone enables dot-all by default. Explicit flags in the pattern still win.
+      parameters.push(context.dialect === 'clickhouse' ? `(?-s)${pattern}` : pattern);
+      const fn =
+        context.dialect === 'clickhouse'
+          ? 'match'
+          : context.dialect === 'bigquery'
+            ? 'REGEXP_CONTAINS'
+            : 'regexp_matches';
+      return `${fn}(${text}, ?)`;
+    }
+    if (
+      condition.operator === 'literalContains' ||
+      condition.operator === 'startsWith' ||
+      condition.operator === 'endsWith'
+    ) {
+      parameters.push(condition.value);
+      const fn =
+        condition.operator === 'literalContains'
+          ? context.dialect === 'clickhouse'
+            ? 'positionUTF8'
+            : 'strpos'
+          : context.dialect === 'clickhouse'
+            ? condition.operator
+            : condition.operator === 'startsWith'
+              ? 'STARTS_WITH'
+              : 'ENDS_WITH';
+      const lower = context.dialect === 'clickhouse' ? 'lowerUTF8' : 'LOWER';
+      return `${fn}(${lower}(${text}), ${lower}(?))${condition.operator === 'literalContains' ? ' > 0' : ''}`;
+    }
+    if (condition.operator === 'isEmpty') return `(${field} IS NULL OR ${text} = '')`;
+    if (condition.operator === 'isNotEmpty') return `(${field} IS NOT NULL AND ${text} <> '')`;
     const operators = {
       equals: '=',
       notEquals: '<>',
@@ -399,8 +477,7 @@ function compileFilter(
       lessThanOrEqual: '<=',
     } as const;
     if (condition.operator in operators) {
-      parameters.push(condition.value);
-      return `${field} ${operators[condition.operator as keyof typeof operators]} ${comparisonParameter(condition.fieldId, context)}`;
+      return `${field} ${operators[condition.operator as keyof typeof operators]} ${parameter(condition.value)}`;
     }
     if (condition.operator === 'contains' || condition.operator === 'notContains') {
       parameters.push(`%${String(condition.value ?? '')}%`);
@@ -409,10 +486,17 @@ function compileFilter(
       return `${field} ${condition.operator === 'notContains' ? 'NOT ' : ''}ILIKE ?`;
     }
     const values = filterConditionValues(condition);
-    parameters.push(...values);
-    return `${field} ${condition.operator === 'notIn' ? 'NOT ' : ''}IN (${values.map(() => comparisonParameter(condition.fieldId, context)).join(', ')})`;
-  });
-  return `(${conditions.join(filter.connector === 'or' ? ' OR ' : ' AND ') || 'TRUE'})`;
+    // ClickHouse IN coerces each value to the column type, losing fractional thresholds.
+    if (numeric && context.dialect === 'clickhouse')
+      return `${condition.operator === 'notIn' ? 'NOT ' : ''}(${values.map((v) => `${field} = ${parameter(v)}`).join(' OR ')})`;
+    return `${field} ${condition.operator === 'notIn' ? 'NOT ' : ''}IN (${values.map(parameter).join(', ')})`;
+  }
+  const conditions = complete.map((c) => (c.exclude ? `NOT (${predicate(c)})` : predicate(c)));
+  const first = `(${conditions.join(filter.connector === 'or' ? ' OR ' : ' AND ') || 'TRUE'})`;
+  return [
+    first,
+    ...(filter.and ?? []).map((group) => compileFilter(group, context, parameters)),
+  ].join(' AND ');
 }
 
 // Field side of a filter, control, drill or date range predicate. BigQuery date dimensions are
@@ -420,7 +504,7 @@ function compileFilter(
 // date range field is always a date predicate, whatever semantic type the editor assigned it.
 function comparisonField(
   fieldId: string,
-  context: QueryContext,
+  context: FilterContext,
   asDate = isDateField(fieldId, context),
 ) {
   const expression = fieldExpression(fieldId, context);
@@ -431,7 +515,7 @@ function comparisonField(
 // GoogleSQL does not coerce string parameters to numbers or dates, unlike string literals.
 function comparisonParameter(
   fieldId: string,
-  context: QueryContext,
+  context: FilterContext,
   asDate = isDateField(fieldId, context),
 ) {
   if (context.dialect !== 'bigquery') return '?';
@@ -446,7 +530,7 @@ function comparisonParameter(
   return type ? `CAST(? AS ${type})` : '?';
 }
 
-function isDateField(fieldId: string, context: QueryContext) {
+function isDateField(fieldId: string, context: FilterContext) {
   const field =
     context.fields.find((field) => field.id === fieldId) ??
     context.calculatedFields.find((field) => field.id === fieldId);

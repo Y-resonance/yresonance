@@ -1,4 +1,4 @@
-import { widgetDefinitionSchema, type WidgetDefinition } from './schema';
+import { type NamedFilter, widgetDefinitionSchema, type WidgetDefinition } from './schema';
 import { rewriteSqlIdentifiers } from '#/query/sql-identifiers';
 
 interface FieldIdentity {
@@ -26,14 +26,7 @@ export class UnmatchedFieldsError extends Error {
   }
 }
 
-// Points a widget at another datasource by matching every referenced field by canonical name.
-export function remapWidgetDefinition(
-  definition: WidgetDefinition,
-  source: RemapMetadata,
-  targetDataSourceId: string,
-  target: RemapMetadata,
-) {
-  if (!('dataSourceId' in definition)) return definition;
+function fieldMapping(source: RemapMetadata, target: RemapMetadata) {
   const targetByCanonicalName = uniqueCanonicalFields(target);
   const fieldIdMap = new Map(
     [...source.fields, ...source.calculatedFields].map((field) => [
@@ -52,16 +45,40 @@ export function remapWidgetDefinition(
     missing.add(sourceCanonicalNames.get(id) ?? id);
     return id;
   };
-  const filter = (value: Filter | undefined) =>
-    value
-      ? {
-          ...value,
-          conditions: value.conditions.map((condition) => ({
-            ...condition,
-            fieldId: fieldId(condition.fieldId),
-          })),
-        }
-      : undefined;
+  return { fieldId, expressionFields, missing };
+}
+
+function remapFilter<T extends Filter>(value: T, fieldId: (id: string) => string) {
+  const map = (conditions: Filter['conditions']) =>
+    conditions.map((c) => ({ ...c, fieldId: fieldId(c.fieldId) }));
+  return {
+    ...value,
+    conditions: map(value.conditions),
+    and: value.and?.map((group) => ({ ...group, conditions: map(group.conditions) })),
+  };
+}
+
+export function remapNamedFilter(
+  filter: NamedFilter,
+  source: RemapMetadata,
+  dataSourceId: string,
+  target: RemapMetadata,
+) {
+  const { fieldId, missing } = fieldMapping(source, target);
+  const mapped = remapFilter({ ...filter, dataSourceId }, fieldId);
+  if (missing.size) throw new UnmatchedFieldsError([...missing]);
+  return mapped;
+}
+
+// Points a widget at another datasource by matching every referenced field by canonical name.
+export function remapWidgetDefinition(
+  definition: WidgetDefinition,
+  source: RemapMetadata,
+  targetDataSourceId: string,
+  target: RemapMetadata,
+) {
+  if (!('dataSourceId' in definition)) return definition;
+  const { fieldId, expressionFields, missing } = fieldMapping(source, target);
   const metric = (value: Metric): Metric => ({
     ...value,
     source:
@@ -94,7 +111,7 @@ export function remapWidgetDefinition(
     ...('dateRangeFieldId' in definition
       ? { dateRangeFieldId: fieldId(definition.dateRangeFieldId) }
       : {}),
-    filter: filter(definition.filter),
+    filter: definition.filter && remapFilter(definition.filter, fieldId),
   };
 
   // Field lookups record gaps instead of throwing, so one error lists every missing field.

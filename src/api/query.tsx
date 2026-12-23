@@ -27,6 +27,7 @@ const reads = new Set<ApiRequest['action']>([
   'previewWidget',
   'queryWidget',
   'explainWidget',
+  'suggestFilterValues',
   'getControlOptions',
   'getDataAvailability',
   'listAssets',
@@ -46,6 +47,7 @@ const reads = new Set<ApiRequest['action']>([
 const analyticsReads = new Set<ApiRequest['action']>([
   'queryWidget',
   'previewWidget',
+  'suggestFilterValues',
   'getControlOptions',
   'getDataAvailability',
   'previewCalculatedFieldValues',

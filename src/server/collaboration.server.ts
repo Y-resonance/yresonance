@@ -393,24 +393,30 @@ export async function undoStep(request: Extract<ApiRequest, { action: 'undo' | '
       `${verb} skipped: ${reverted.widget ? widgetLabel(reverted.widget) : 'This change'} was changed by someone else since.`,
     );
   let depths = { undoDepth: 0, redoDepth: 0 };
-  await persistDashboard(
-    access,
-    { ...reverted.document, updatedAt: nextDashboardTimestamp(access.row.updatedAt) },
-    {
-      undo: false,
-      // A new row puts the step on top of the other stack.
-      inTransaction: async (tx) => {
-        const { seq, ...moved } = step;
-        await tx.delete(dashboardEditSteps).where(eq(dashboardEditSteps.seq, seq));
-        await tx.insert(dashboardEditSteps).values({
-          ...moved,
-          stack: direction === 'undo' ? 'redo' : 'undo',
-          mergeKey: null,
-          updatedAt: new Date().toISOString(),
-        });
-        depths = await stackDepths(tx);
+  try {
+    await persistDashboard(
+      access,
+      { ...reverted.document, updatedAt: nextDashboardTimestamp(access.row.updatedAt) },
+      {
+        undo: false,
+        // A new row puts the step on top of the other stack.
+        inTransaction: async (tx) => {
+          const { seq, ...moved } = step;
+          await tx.delete(dashboardEditSteps).where(eq(dashboardEditSteps.seq, seq));
+          await tx.insert(dashboardEditSteps).values({
+            ...moved,
+            stack: direction === 'undo' ? 'redo' : 'undo',
+            mergeKey: null,
+            updatedAt: new Date().toISOString(),
+          });
+          depths = await stackDepths(tx);
+        },
       },
-    },
-  );
+    );
+  } catch (error) {
+    if (error instanceof ApiError && error.code === 'filter_conflict')
+      return drop(`${verb} skipped because another edit changed the linked filters.`);
+    throw error;
+  }
   return outcome('applied', depths);
 }
