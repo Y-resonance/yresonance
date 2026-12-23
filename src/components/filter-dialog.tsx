@@ -420,6 +420,10 @@ export function FilterDialog({
   );
 }
 
+function dateInputType(value: string) {
+  return !value || /^\d{4}-\d{2}-\d{2}$/u.test(value) ? 'date' : 'text';
+}
+
 function ConditionRow({
   dashboardId,
   source,
@@ -481,10 +485,10 @@ function ConditionRow({
           ? [0, 1].map((i) => (
               <Input
                 key={i}
-                type={type === 'date' ? 'date' : 'number'}
+                type={type === 'date' ? dateInputType(String(values[i] ?? '')) : 'number'}
                 aria-label={i ? 'To' : 'From'}
                 placeholder={i ? 'To' : 'From'}
-                value={String(Array.isArray(c.value) ? (c.value[i] ?? '') : '')}
+                value={String(values[i] ?? '')}
                 onChange={(e) => {
                   const values = Array.isArray(c.value) ? [...c.value] : ['', ''];
                   values[i] = e.target.value;
@@ -575,7 +579,7 @@ function ValueInput({
     <>
       <Input
         aria-label="Value"
-        type={date ? 'date' : 'text'}
+        type={date ? dateInputType(value) : 'text'}
         placeholder="Value"
         list={id}
         onFocus={() => setFocused(true)}

@@ -19,11 +19,20 @@ edit landed first, the server returns `widget_conflict`. Read the dashboard agai
 intended edit to the latest definition before retrying.
 
 Editors can read `filterLibrary` from `getDashboard`. Use `updateDashboard.saveFilter` with
-`id`, `name`, `dataSourceId`, `connector: "or"` and `conditions`. For edits, include the filter’s current `revision` from `getDashboard`. A stale edit returns a conflict. Additional OR groups go in
-`and`. Conditions take `fieldId`, `operator`, optional `exclude` and `value` (an array for
-`between` or `in`). Use `literalContains` for ordinary text and `typed: true` for day and numeric comparisons. Search field values with `suggestFilterValues`. Saving alone changes no attachments.
-Set `updatePage.filterIds` or the widget definition's `filterIds` to the desired list of IDs.
-To promote an inline filter, save its conditions under a new ID, then remove `filter` and append
+`id`, `name`, `dataSourceId`, `connector` and `conditions`. For edits, include the filter’s current
+`revision` from `getDashboard`. A stale edit returns a conflict. Each group's `connector` is
+`"and"` (the default) or `"or"`. Every additional group in `and` must also match.
+Conditions take `fieldId`, `operator`, optional `exclude` and `value` (an array for `between` or
+`in`). Use `literalContains` for ordinary text and `typed: true` for day and numeric comparisons.
+Search field values with `suggestFilterValues`. Saving alone changes no attachments.
+
+For page filters, send the page’s current `filterIds` from `getDashboard` as `baseFilterIds`
+(use `[]` if absent) and the desired full list as `filterIds` in `updatePage`. On `filter_conflict`,
+read the page again and reapply only the intended change to its latest list.
+
+For widget filters, set the definition’s `filterIds` to the desired list. To promote an inline
+filter, copy the entire `filter` into `saveFilter`, preserving all connectors, conditions and
+`and` groups. Add a new ID, a name and the widget’s datasource ID. Then remove `filter` and append
 the ID to `filterIds` in one widget update. Detach all uses before calling
 `updateDashboard` with `deleteFilterId`. Pass `widgetId` to preview a widget in its owning page
 or `pageId` to preview a new widget on a specific page.

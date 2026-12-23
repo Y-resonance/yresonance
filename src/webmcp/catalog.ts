@@ -115,7 +115,7 @@ export function pageTools(options: WebMcpOptions) {
           {
             action: 'updateDashboard',
             description:
-              'Manage filterLibrary with saveFilter (id, name, dataSourceId, current revision for edits, conditions, connector or, optional and array of OR groups) or deleteFilterId. Use typed: true for day and numeric comparisons, literalContains for literal search and exclude to negate. To promote, save the inline filter with a new id and name, then replace filter with a filterIds link via updateWidget. Update the dashboard name, timezone, default date range, or theme. theme replaces the stored theme: brandColor, canvasBackground, chartPalette (brand derives series colors from brandColor), widgetDefaults, the appearance every widget inherits unless it sets its own, tableDefaults, the tableStyle every table inherits, and header, a logo ({ assetId, darkAssetId, alt } from listAssets) and tagline shown above every page. Colors are theme:brand, theme:surface, theme:muted, theme:foreground, or #rrggbb. Theme references follow the viewer light or dark mode; a hex background pins the mode its text reads on, so prefer theme:surface and theme:muted for neutral surfaces.',
+              'Manage filterLibrary with saveFilter (id, name, dataSourceId, current revision for edits, conditions, connector "and" or "or", optional groups in "and") or deleteFilterId. Use typed: true for day and numeric comparisons, literalContains for literal search and exclude to negate. To promote, copy the full inline filter including connectors and groups with a new id, name and dataSourceId, then replace filter with a filterIds link via updateWidget. Update the dashboard name, timezone, default date range, or theme. theme replaces the stored theme: brandColor, canvasBackground, chartPalette (brand derives series colors from brandColor), widgetDefaults, the appearance every widget inherits unless it sets its own, tableDefaults, the tableStyle every table inherits, and header, a logo ({ assetId, darkAssetId, alt } from listAssets) and tagline shown above every page. Colors are theme:brand, theme:surface, theme:muted, theme:foreground, or #rrggbb. Theme references follow the viewer light or dark mode; a hex background pins the mode its text reads on, so prefer theme:surface and theme:muted for neutral surfaces.',
             readOnly: false,
             fixed,
           },
@@ -129,7 +129,7 @@ export function pageTools(options: WebMcpOptions) {
           {
             action: 'updatePage',
             description:
-              'Set filterIds to the desired saved filter IDs ([] detaches all). Rename, hide, publish, or reorder a page using its zero-based position. Returns the stored dashboard.',
+              'Send current filterIds as baseFilterIds ([] if absent) and the full new filterIds ([] detaches all). On filter_conflict reread and reapply the change. Rename, hide, publish, or reorder a page using its zero-based position. Returns the stored dashboard.',
             readOnly: false,
             fixed,
           },

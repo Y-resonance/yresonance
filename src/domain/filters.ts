@@ -64,6 +64,9 @@ export function validNumber(value: unknown) {
     : /^-?(?:\d+(?:\.\d+)?|\.\d+)$/u.test(String(value));
 }
 
+const calendarDay = z.iso.date();
+const legacyDate = z.union([calendarDay, z.iso.datetime({ offset: true, local: true })]);
+
 export function filterError(filter: WidgetFilter, fields: { id: string; semanticType: string }[]) {
   for (const group of groups(filter)) {
     if (!group.conditions.length) return 'Add a condition.';
@@ -87,8 +90,10 @@ export function filterError(filter: WidgetFilter, fields: { id: string; semantic
         return 'Enter all required values.';
       const type = formulaTypeForSemanticType(field.semanticType);
       if (type === 'number' && values.some((v) => !validNumber(v))) return 'Enter a number.';
-      if (type === 'date' && values.some((v) => !z.iso.date().safeParse(v).success))
-        return 'Enter a valid date.';
+      if (type === 'date') {
+        const date = c.typed || c.operator === 'between' ? calendarDay : legacyDate;
+        if (values.some((v) => !date.safeParse(v).success)) return 'Enter a valid date.';
+      }
       if (c.operator === 'regexContains' || c.operator === 'regexMatch') {
         const pattern = String(c.value);
         try {

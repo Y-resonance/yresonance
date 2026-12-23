@@ -78,3 +78,25 @@ test('a page filter is inherited and a promoted inline filter can be reused', as
   await expect(dialog).toBeHidden();
   expect(state.dashboard.pages[0].filterIds).toContain(saved!.id);
 });
+
+test('editing an inline date filter preserves its stored timestamp', async ({ page }) => {
+  const state = await mockYresonanceApi(page, { role: 'editor' });
+  const spend = state.dashboard.pages[0].widgets.find((w) => w.id === 'w_spend')!;
+  if (spend.definition.type !== 'scorecard') throw new Error('Expected scorecard');
+  const timestamp = '2026-08-01T12:00:00Z';
+  spend.definition.filter = {
+    connector: 'and',
+    conditions: [{ fieldId: 'f_date', operator: 'greaterThan', value: timestamp }],
+  };
+  await page.goto('/dashboards/dash_demo');
+  await page.getByRole('button', { name: 'Edit Media spend' }).click();
+  await page.getByRole('button', { name: 'Manage filters' }).click();
+  const dialog = page.getByRole('dialog', { name: /filter/i });
+  await dialog.getByText('Edit inline filter').click();
+  await expect(dialog.getByLabel('Value', { exact: true })).toHaveValue(timestamp);
+  await dialog.getByText('Save filter', { exact: true }).click();
+  await expect(dialog).toBeHidden();
+  expect(
+    state.dashboard.pages[0].widgets.find((w) => w.id === 'w_spend')?.definition,
+  ).toMatchObject({ filter: { conditions: [{ value: timestamp }] } });
+});
