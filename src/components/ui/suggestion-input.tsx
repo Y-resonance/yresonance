@@ -18,7 +18,14 @@ export function SuggestionInput({
   onBlur?: () => void;
 }) {
   return (
-    <Combobox items={items} inputValue={value} onInputValueChange={onChange}>
+    <Combobox
+      items={items}
+      inputValue={value}
+      onInputValueChange={(next, { reason }) => {
+        // Closing the popup otherwise restores the selected label over a typed prefix.
+        if (reason === 'input-change' || reason === 'item-press') onChange(next);
+      }}
+    >
       <ComboboxInput {...props} showTrigger={false} className="min-w-0 flex-1" />
       <Suggestions />
     </Combobox>
