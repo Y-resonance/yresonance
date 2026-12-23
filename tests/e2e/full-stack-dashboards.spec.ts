@@ -8,6 +8,18 @@ const TOTAL_IMPRESSIONS = '44,500';
 const NARROWED_IMPRESSIONS = '25,080';
 
 test.describe('signed-in dashboard flow', () => {
+  test('an expired session returns to the requested page after sign-in', async ({ page }) => {
+    await signIn(page);
+    await page.context().clearCookies();
+    const login = page.waitForRequest(
+      (request) => new URL(request.url()).pathname === '/auth/login',
+    );
+    await page.getByRole('link', { name: /Datasources/ }).click();
+    expect(new URL((await login).url()).searchParams.get('returnTo')).toBe('/datasources');
+    await expect(page.getByRole('heading', { name: 'Datasources', exact: true })).toBeVisible();
+    await expect(page).toHaveURL('/datasources');
+  });
+
   test('an editor opens a seeded dashboard, edits it, filters it, and shares it', async ({
     page,
     browser,

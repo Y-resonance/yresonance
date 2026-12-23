@@ -1,15 +1,13 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { lazy, Suspense } from 'react';
 import { AppShell } from '#/components/app-shell';
-import { SignInRedirect } from '#/components/auth-actions';
-import { SignedIn, SignedOut } from '#/components/auth-gate';
 import { LandingPage } from '#/components/landing-page';
 import { LoadingState } from '#/components/request-state';
 import { SiteFooter } from '#/components/site-footer';
 import { appName } from '#/lib/app-name';
 import { pageTitle } from '#/lib/page-title';
 import { landingFaqs, publicPageHead } from '#/lib/seo';
-import { useAuthCapabilities } from '#/platform/index.ui';
+import { useAuth, useAuthCapabilities } from '#/platform/index.ui';
 
 const DashboardIndex = lazy(() => import('#/components/dashboard-index'));
 
@@ -40,24 +38,20 @@ export const Route = createFileRoute('/')({
 
 function Home() {
   const { landing } = useAuthCapabilities();
+  const { isLoaded, isSignedIn } = useAuth();
+  if (landing && isLoaded && !isSignedIn) {
+    return (
+      <AppShell>
+        <LandingPage />
+        <SiteFooter />
+      </AppShell>
+    );
+  }
   return (
     <AppShell requireWorkspace>
-      <SignedOut>
-        {landing ? (
-          <>
-            <LandingPage />
-            <SiteFooter />
-          </>
-        ) : (
-          // Reached by navigating inside the app, where no page request triggers the login.
-          <SignInRedirect />
-        )}
-      </SignedOut>
-      <SignedIn>
-        <Suspense fallback={<LoadingState />}>
-          <DashboardIndex />
-        </Suspense>
-      </SignedIn>
+      <Suspense fallback={<LoadingState />}>
+        <DashboardIndex />
+      </Suspense>
     </AppShell>
   );
 }

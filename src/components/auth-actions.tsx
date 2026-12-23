@@ -26,8 +26,8 @@ export function GetAccessButton({ children, ...props }: ComponentProps<typeof Bu
 }
 
 /** Stands in for a credential form when the provider hosts its own login page. */
-export function SignInRedirect() {
+export function SignInRedirect({ redirectUrl = '/' }: { redirectUrl?: string }) {
   const { signIn } = useAuthActions();
-  useEffect(() => signIn('/'), [signIn]);
+  useEffect(() => signIn(redirectUrl), [signIn, redirectUrl]);
   return null;
 }

@@ -288,6 +288,7 @@ describe('OIDC session lifetime', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 301_000 });
 
     expect(await identity(visitor, '/api/yresonance')).toMatchObject({ userId: null });
+    expect(await identity(visitor, '/_serverFn/session')).toMatchObject({ status: 503 });
     provider.failRefresh = false;
     expect(await identity(visitor, '/api/yresonance')).toMatchObject({ userId: sub });
   });

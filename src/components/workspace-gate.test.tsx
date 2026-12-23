@@ -9,8 +9,12 @@ const auth = vi.hoisted(() => ({
 
 vi.mock('#/platform/index.ui', () => ({
   useAuth: () => auth.state,
-  useAuthCapabilities: () => ({ workspaces: auth.workspaces }),
+  useAuthCapabilities: () => ({ workspaces: auth.workspaces, landing: true }),
   WorkspaceSetup: () => 'Provider workspace setup',
+}));
+
+vi.mock('./auth-actions', () => ({
+  SignInAction: ({ children }: { children: React.ReactNode }) => children,
 }));
 
 const gate = () => renderToStaticMarkup(<WorkspaceGate>Private route</WorkspaceGate>);
@@ -19,6 +23,13 @@ describe('WorkspaceGate', () => {
   beforeEach(() => {
     auth.state = { isLoaded: true, isSignedIn: true, orgId: null };
     auth.workspaces = 'multiple';
+  });
+
+  it('offers sign-in without mounting private content for signed-out visitors', () => {
+    auth.state.isSignedIn = false;
+    const markup = gate();
+    expect(markup).toContain('Sign in to continue');
+    expect(markup).not.toContain('Private route');
   });
 
   it('renders the private route when a workspace is already active', () => {

@@ -95,6 +95,10 @@ Users, passwords and roles are managed in the provider, not in yresonance.
   session can stay, and the next visit to a protected page may sign the user in again without a
   prompt.
 - Signed-out page visits are redirected to the login and return to the requested page.
+  During in-app navigation, private pages wait for sign-in before loading workspace data.
+  If a read or write reports an unauthenticated session, the browser checks the session
+  again. A confirmed sign-out on a private page starts login with the current URL.
+  Failed writes are never replayed automatically.
   Unlisted share links (`/share/...`), the legal pages, health checks and documentation (`/docs` and its articles)
   stay reachable. Docs HTML is public and bypasses session resolution. Its browser request
   for account controls uses the usual authenticated middleware. Custom auth providers can

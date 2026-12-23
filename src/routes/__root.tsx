@@ -7,7 +7,7 @@ import {
   useLocation,
   createRootRouteWithContext,
 } from '@tanstack/react-router';
-import { queryOptions, useQuery, type QueryClient } from '@tanstack/react-query';
+import { useQuery, type QueryClient } from '@tanstack/react-query';
 import { ApiSessionBoundary } from '#/api/query';
 import type { ReactNode } from 'react';
 import { SidebarPreference } from '#/components/ui/sidebar';
@@ -16,17 +16,11 @@ import { AnalyticsProvider } from '#/analytics/provider';
 import { isDocsPath } from '#/docs/path';
 import { browserAnalytics } from '#/analytics/browser';
 import { AuthProvider } from '#/platform/index.ui';
-import { getShellData } from '#/platform/session-function';
+import { shellQuery } from '#/platform/session-function';
 import { appName } from '#/lib/app-name';
 import { pageTitle } from '#/lib/page-title';
 
 import appCss from '../styles.css?url';
-
-const shellQuery = queryOptions({
-  queryKey: ['shell'],
-  queryFn: () => getShellData(),
-  staleTime: Infinity,
-});
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   loader: async ({ context, location }) => {
