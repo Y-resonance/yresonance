@@ -146,6 +146,7 @@ export function ReportPreview() {
             className="absolute inset-y-0 border-l border-dashed border-current"
             style={{ left: (day / 29) * 100 + '%' }}
           />
+          {/* A native thumb reserves half its width at each end, shifting taps away from the plotted days. */}
           <input
             aria-label={selected.name + ' by day in June'}
             aria-valuetext={readout}
@@ -159,7 +160,7 @@ export function ReportPreview() {
               setDay(Math.round((29 * (event.clientX - left)) / width));
             }}
             onChange={(event) => setDay(event.currentTarget.valueAsNumber)}
-            className="absolute inset-0 h-full w-full cursor-crosshair opacity-0"
+            className="absolute inset-0 h-full w-full cursor-crosshair appearance-none opacity-0 [&::-moz-range-thumb]:w-0 [&::-moz-range-thumb]:border-0 [&::-webkit-slider-thumb]:w-0 [&::-webkit-slider-thumb]:appearance-none"
           />
         </div>
         <div className="mt-2 ml-14 flex justify-between text-xs text-muted-foreground">

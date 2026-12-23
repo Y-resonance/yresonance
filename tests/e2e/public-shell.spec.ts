@@ -43,7 +43,10 @@ test('the signed-out product shell is usable', async ({ page }) => {
   ).toBeVisible();
 });
 
-test('the sample report keeps the selected day when switching metrics', async ({ page }) => {
+test('the sample report keeps the selected day when switching metrics', async ({
+  page,
+  isMobile,
+}) => {
   await page.goto('/');
   // The server renders the slider before React attaches its keyboard handlers.
   await expect(
@@ -52,6 +55,13 @@ test('the sample report keeps the selected day when switching metrics', async ({
   await page.getByRole('button', { name: 'Explore report' }).click();
   const report = page.getByRole('region', { name: 'Interactive sample report' });
   const slider = report.getByRole('slider');
+  if (isMobile) {
+    const width = await slider.evaluate((element) => element.clientWidth);
+    for (const day of [2, 29]) {
+      await slider.tap({ position: { x: (width * (day - 1)) / 29, y: 40 } });
+      await expect(slider).toHaveAttribute('aria-valuetext', new RegExp(`^Jun ${day} ·`));
+    }
+  }
   await slider.press('Home');
   await expect(slider).toHaveAttribute('aria-valuetext', 'Jun 1 · 32,000');
   await report.getByRole('button', { name: /Clicks/ }).click();
