@@ -86,7 +86,7 @@ test('editing an inline date filter preserves its stored timestamp', async ({ pa
   const timestamp = '2026-08-01T12:00:00Z';
   spend.definition.filter = {
     connector: 'and',
-    conditions: [{ fieldId: 'f_date', operator: 'greaterThan', value: timestamp }],
+    conditions: [{ fieldId: 'f_date', operator: 'greaterThanOrEqual', value: timestamp }],
   };
   await page.goto('/dashboards/dash_demo');
   await page.getByRole('button', { name: 'Edit Media spend' }).click();

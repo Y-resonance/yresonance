@@ -64,6 +64,14 @@ export function validNumber(value: unknown) {
     : /^-?(?:\d+(?:\.\d+)?|\.\d+)$/u.test(String(value));
 }
 
+// The original editor allowed ordering and membership on every field type.
+const legacyComparisons = new Set<Condition['operator']>([
+  'greaterThan',
+  'greaterThanOrEqual',
+  'lessThan',
+  'lessThanOrEqual',
+  'in',
+]);
 const calendarDay = z.iso.date();
 const legacyDate = z.union([calendarDay, z.iso.datetime({ offset: true, local: true })]);
 
@@ -73,9 +81,9 @@ export function filterError(filter: WidgetFilter, fields: { id: string; semantic
     for (const c of group.conditions) {
       const field = fields.find((f) => f.id === c.fieldId);
       if (!field) return 'Select a field from this datasource.';
-      const legacy = ['contains', 'notContains', 'notEquals', 'notIn', 'isNotEmpty'].includes(
-        c.operator,
-      );
+      const legacy =
+        (!c.typed && legacyComparisons.has(c.operator)) ||
+        ['contains', 'notContains', 'notEquals', 'notIn', 'isNotEmpty'].includes(c.operator);
       if (!legacy && !choices(field.semanticType).includes(c.operator))
         return 'Choose an operator for this field type.';
       if (c.operator === 'isEmpty' || c.operator === 'isNotEmpty') continue;

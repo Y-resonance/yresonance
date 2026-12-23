@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { dashboards } from '#/db/schema';
 import { database } from '#/server/database.server';
 import { describe, expect, test } from 'vitest';
+import type { Condition } from '#/domain/filters';
 import type { DashboardDocument, DashboardWidget } from '#/domain/schema';
 import { signOut, setDirectory } from './doubles/auth';
 import { queryEngine } from './doubles/query-engine';
@@ -456,6 +457,39 @@ test('shared filters follow page ownership, scope control options and invalidate
   expect(await run(card.id)).not.toContain('APAC');
   await attach([]);
   expect((await openDashboard(dashboardId)).dashboard.filterLibrary?.[0].name).toBe('Markets');
+});
+
+test('promoting legacy date and text comparisons preserves their operators', async () => {
+  const workspace = await signInToNewWorkspace();
+  const { id: dataSourceId, fieldIds } = await seedDataSource(workspace);
+  const { id: dashboardId } = await createDashboard();
+  const timestamp = '2026-08-01T12:00:00Z';
+  const conditions: Condition[] = [
+    { fieldId: fieldIds.day, operator: 'greaterThanOrEqual', value: timestamp },
+    { fieldId: fieldIds.day, operator: 'lessThanOrEqual', value: timestamp },
+    { fieldId: fieldIds.day, operator: 'in', value: [timestamp, '2026-08-02'] },
+    ...(['greaterThan', 'greaterThanOrEqual', 'lessThan', 'lessThanOrEqual'] as const).map(
+      (operator) => ({
+        fieldId: fieldIds.region,
+        operator,
+        value: 'EMEA',
+      }),
+    ),
+  ];
+  const save = (id: string, rules: Condition[]) =>
+    callService({
+      action: 'updateDashboard',
+      dashboardId,
+      saveFilter: { id, name: 'Legacy rules', dataSourceId, connector: 'or', conditions: rules },
+    });
+  const updated = (await save('legacy', conditions)) as DashboardDocument;
+  expect(updated.filterLibrary?.[0].conditions).toEqual(conditions);
+  await expectApiError(
+    save('typed', [
+      { fieldId: fieldIds.region, operator: 'greaterThan', value: 'EMEA', typed: true },
+    ]),
+    { status: 400, code: 'invalid_filter' },
+  );
 });
 
 test('a stale edit cannot recreate a deleted filter stored without a revision', async () => {
