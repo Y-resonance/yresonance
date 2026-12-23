@@ -1,3 +1,6 @@
+import { eq } from 'drizzle-orm';
+import { dashboards } from '#/db/schema';
+import { database } from '#/server/database.server';
 import { describe, expect, test } from 'vitest';
 import type { DashboardDocument, DashboardWidget } from '#/domain/schema';
 import { signOut, setDirectory } from './doubles/auth';
@@ -453,6 +456,34 @@ test('shared filters follow page ownership, scope control options and invalidate
   expect(await run(card.id)).not.toContain('APAC');
   await attach([]);
   expect((await openDashboard(dashboardId)).dashboard.filterLibrary?.[0].name).toBe('Markets');
+});
+
+test('a stale edit cannot recreate a deleted filter stored without a revision', async () => {
+  const workspace = await signInToNewWorkspace();
+  const source = await seedDataSource(workspace);
+  const dashboard = await createDashboard();
+  const dashboardId = dashboard.id;
+  const filter = {
+    id: 'markets',
+    name: 'Markets',
+    dataSourceId: source.id,
+    connector: 'or',
+    conditions: [{ fieldId: source.fieldIds.region, operator: 'equals', value: 'EMEA' }],
+  };
+  await database()
+    .update(dashboards)
+    .set({ document: { ...dashboard, filterLibrary: [filter] } })
+    .where(eq(dashboards.id, dashboardId));
+  const opened = (await openDashboard(dashboardId)).dashboard.filterLibrary![0];
+  await callService({ action: 'updateDashboard', dashboardId, deleteFilterId: opened.id });
+  await expectApiError(
+    callService({
+      action: 'updateDashboard',
+      dashboardId,
+      saveFilter: { ...opened, name: 'Renamed' },
+    }),
+    { status: 409, code: 'filter_conflict' },
+  );
 });
 
 test('copying a widget across dashboards keeps its rules independent of matching library IDs', async () => {

@@ -255,7 +255,7 @@ export async function mockYresonanceApi(page: Page, options: MockOptions = {}) {
         if (request.saveFilter)
           state.dashboard.filterLibrary = [
             ...(state.dashboard.filterLibrary ?? []).filter((f) => f.id !== request.saveFilter?.id),
-            request.saveFilter,
+            { ...request.saveFilter, revision: crypto.randomUUID() },
           ];
         state.dashboard = {
           ...state.dashboard,

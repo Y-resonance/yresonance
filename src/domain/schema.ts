@@ -238,7 +238,8 @@ export const filterSchema = filterGroupSchema.extend({
   and: z.array(filterGroupSchema).optional(),
 });
 export const namedFilterSchema = filterSchema.extend({
-  revision: z.string().min(1).optional(),
+  // Only new save requests omit a revision. Older documents need a stable edit token.
+  revision: z.string().min(1).default('legacy'),
   id: z.string().min(1),
   name: z.string().trim().min(1),
   dataSourceId: z.string().min(1),

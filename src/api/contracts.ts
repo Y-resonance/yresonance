@@ -68,7 +68,7 @@ export const apiRequestSchema = z.discriminatedUnion('action', [
   }),
   z.object({
     action: z.literal('updateDashboard'),
-    saveFilter: namedFilterSchema.optional(),
+    saveFilter: namedFilterSchema.extend({ revision: z.string().min(1).optional() }).optional(),
     deleteFilterId: z.string().min(1).optional(),
     dashboardId: z.string().min(1),
     name: z.string().trim().min(1).optional(),
