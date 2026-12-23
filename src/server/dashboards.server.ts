@@ -237,16 +237,23 @@ export async function createDashboard(request: Extract<ApiRequest, { action: 'cr
       );
   }
   const now = new Date().toISOString();
-  const id = `dash_${crypto.randomUUID()}`;
   const document: DashboardDocument = {
-    id,
+    id: `dash_${crypto.randomUUID()}`,
     workspaceId: session.workspace.id,
     name: request.name,
     schemaVersion: 3,
     timezone: request.timezone,
     defaultDateRange: request.defaultDateRange ?? defaultDateRange,
     columns: 12,
-    pages: [{ id: `${id}_page`, name: 'Overview', hidden: false, canvasRows: 10, widgets: [] }],
+    pages: [
+      {
+        id: `page_${crypto.randomUUID()}`,
+        name: 'Overview',
+        hidden: false,
+        canvasRows: 10,
+        widgets: [],
+      },
+    ],
     createdBy: session.userId,
     createdAt: now,
     updatedAt: now,
