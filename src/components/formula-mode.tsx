@@ -1,4 +1,4 @@
-import { NativeSelect, NativeSelectOption } from '#/components/ui/native-select';
+import { SelectField } from '#/components/ui/select-field';
 import { Field, FieldLabel } from '#/components/ui/field';
 import type { SqlDialect } from '#/query/dialect';
 
@@ -14,14 +14,15 @@ export function FormulaModeSelect({
   return (
     <Field>
       <FieldLabel htmlFor="formula-language">Formula language</FieldLabel>
-      <NativeSelect
+      <SelectField
         id="formula-language"
         value={native ? 'native' : 'legacy'}
-        onChange={(event) => onChange(event.target.value === 'native')}
-      >
-        <NativeSelectOption value="legacy">Portable formula</NativeSelectOption>
-        <NativeSelectOption value="native">{dialect} SQL</NativeSelectOption>
-      </NativeSelect>
+        onValueChange={(selected) => onChange(selected === 'native')}
+        items={[
+          { value: 'legacy', label: 'Portable formula' },
+          { value: 'native', label: `${dialect} SQL` },
+        ]}
+      />
       {native ? (
         <p className="text-sm text-muted-foreground">
           Use {'{{canonical_field_name}}'} references. Validated by {dialect}.

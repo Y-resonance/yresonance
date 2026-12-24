@@ -29,7 +29,7 @@ import {
 import { Tooltip, TooltipTrigger, TooltipContent } from '#/components/ui/tooltip';
 import { CircleHelpIcon, Trash2Icon, PlusIcon } from 'lucide-react';
 import { Button } from '#/components/ui/button';
-import { NativeSelect, NativeSelectOption } from '#/components/ui/native-select';
+import { SelectField } from '#/components/ui/select-field';
 import { Input } from '#/components/ui/input';
 import { Switch } from '#/components/ui/switch';
 import { ToggleGroup, ToggleGroupItem } from '#/components/ui/toggle-group';
@@ -438,30 +438,28 @@ function ComboMetricSettings({
 }) {
   return (
     <div className="grid grid-cols-2 gap-1">
-      <NativeSelect
+      <SelectField
         className="w-full"
         size="sm"
         aria-label={`Chart type for metric ${index + 1}`}
         value={metric.mark}
-        onChange={(event) =>
-          onChange({ ...metric, mark: event.target.value as ComboMetric['mark'] })
-        }
-      >
-        <NativeSelectOption value="bar">Bars</NativeSelectOption>
-        <NativeSelectOption value="line">Line</NativeSelectOption>
-      </NativeSelect>
-      <NativeSelect
+        onValueChange={(selected) => onChange({ ...metric, mark: selected })}
+        items={[
+          { value: 'bar', label: 'Bars' },
+          { value: 'line', label: 'Line' },
+        ]}
+      />
+      <SelectField
         className="w-full"
         size="sm"
         aria-label={`Axis for metric ${index + 1}`}
         value={metric.axis}
-        onChange={(event) =>
-          onChange({ ...metric, axis: event.target.value as ComboMetric['axis'] })
-        }
-      >
-        <NativeSelectOption value="left">Left axis</NativeSelectOption>
-        <NativeSelectOption value="right">Right axis</NativeSelectOption>
-      </NativeSelect>
+        onValueChange={(selected) => onChange({ ...metric, axis: selected })}
+        items={[
+          { value: 'left', label: 'Left axis' },
+          { value: 'right', label: 'Right axis' },
+        ]}
+      />
     </div>
   );
 }
@@ -628,15 +626,12 @@ function ConditionalFormatSettings({
       </ToggleGroup>
       {scale ? (
         <div className="flex items-center gap-3">
-          <NativeSelect
+          <SelectField
             aria-label={`Scale color for ${metricLabel}`}
             value={scale.color}
-            onChange={(event) =>
-              void setScale({ ...scale, color: event.target.value as ColorScale['color'] })
-            }
-          >
-            <SemanticColorOptions />
-          </NativeSelect>
+            onValueChange={(selected) => void setScale({ ...scale, color: selected })}
+            items={semanticColors}
+          />
           <label className="flex items-center gap-2 text-sm">
             <Switch
               checked={scale.invert ?? false}
@@ -650,44 +645,43 @@ function ConditionalFormatSettings({
         <div
           key={index}
           // Compact controls so a full rule fits the sidebar beside the editor's indent.
-          className="grid grid-cols-[5.5rem_minmax(0,1fr)_5.75rem_auto] items-center gap-1 [&_[data-slot=native-select-icon]]:right-1.5 [&_input]:px-2 [&_input]:text-xs [&_select]:pr-6 [&_select]:pl-2 [&_select]:text-xs"
+          className="grid grid-cols-[5.5rem_minmax(0,1fr)_5.75rem_auto] items-center gap-1 [&_input]:px-2 [&_input]:text-xs [&_[data-slot=select-trigger]]:px-2 [&_[data-slot=select-trigger]]:text-xs"
         >
-          <NativeSelect
+          <SelectField
             aria-label={`Rule ${index + 1} comparator`}
             value={rule.comparator}
-            onChange={(event) => {
-              const comparator = event.target.value;
+            onValueChange={(comparator) => {
               void update(
                 index,
                 comparator === 'between'
                   ? { comparator, min: 0, max: 100, color: rule.color }
                   : {
-                      comparator: comparator as 'gt' | 'lt' | 'gte' | 'lte',
+                      comparator,
                       value: 'value' in rule ? rule.value : rule.min,
                       color: rule.color,
                     },
               );
             }}
-          >
-            <NativeSelectOption value="gt">&gt;</NativeSelectOption>
-            <NativeSelectOption value="gte">≥</NativeSelectOption>
-            <NativeSelectOption value="lt">&lt;</NativeSelectOption>
-            <NativeSelectOption value="lte">≤</NativeSelectOption>
-            <NativeSelectOption value="between">Between</NativeSelectOption>
-          </NativeSelect>
+            items={[
+              { value: 'gt', label: '>' },
+              { value: 'gte', label: '≥' },
+              { value: 'lt', label: '<' },
+              { value: 'lte', label: '≤' },
+              { value: 'between', label: 'Between' },
+            ]}
+          />
           <ThresholdInputs rule={rule} onChange={(next) => update(index, next)} />
-          <NativeSelect
+          <SelectField
             aria-label={`Rule ${index + 1} color`}
             value={rule.color}
-            onChange={(event) =>
+            onValueChange={(selected) =>
               void update(index, {
                 ...rule,
-                color: event.target.value as ConditionalFormat[number]['color'],
+                color: selected,
               })
             }
-          >
-            <SemanticColorOptions />
-          </NativeSelect>
+            items={semanticColors}
+          />
           <Button
             variant="ghost"
             size="icon-sm"
@@ -772,16 +766,12 @@ function DecimalSettings({
   );
 }
 
-function SemanticColorOptions() {
-  return (
-    <>
-      <NativeSelectOption value="positive">Positive</NativeSelectOption>
-      <NativeSelectOption value="warning">Warning</NativeSelectOption>
-      <NativeSelectOption value="negative">Negative</NativeSelectOption>
-      <NativeSelectOption value="neutral">Neutral</NativeSelectOption>
-    </>
-  );
-}
+const semanticColors = [
+  { value: 'positive', label: 'Positive' },
+  { value: 'warning', label: 'Warning' },
+  { value: 'negative', label: 'Negative' },
+  { value: 'neutral', label: 'Neutral' },
+] as const;
 
 function ThresholdInputs({
   rule,

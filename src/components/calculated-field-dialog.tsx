@@ -24,7 +24,7 @@ import {
 } from '#/components/ui/dialog';
 import { Field, FieldLabel } from '#/components/ui/field';
 import { Input } from '#/components/ui/input';
-import { NativeSelect, NativeSelectOption } from '#/components/ui/native-select';
+import { SelectField } from '#/components/ui/select-field';
 import { Textarea } from '#/components/ui/textarea';
 import {
   semanticTypeLabel,
@@ -326,58 +326,46 @@ export function CalculatedFieldDialog({
               <div className="grid gap-4 sm:grid-cols-3">
                 <Field>
                   <FieldLabel htmlFor="calculated-field-role">Role</FieldLabel>
-                  <NativeSelect
+                  <SelectField
                     id="calculated-field-role"
                     value={role}
-                    onChange={(event) => {
+                    onValueChange={(next) => {
                       roleWasChanged.current = true;
-                      const next = event.target.value as FieldRole;
                       setRole(next);
                       if (next === 'dimension') setAggregation('');
                     }}
-                  >
-                    {fieldRoleSchema.options.map((item) => (
-                      <NativeSelectOption key={item} value={item}>
-                        {item}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
+                    items={fieldRoleSchema.options.map((item) => ({ value: item, label: item }))}
+                  />
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="calculated-field-type">Type</FieldLabel>
-                  <NativeSelect
+                  <SelectField
                     id="calculated-field-type"
                     value={semanticType}
                     disabled={!compatibleTypes.length}
-                    onChange={(event) => {
+                    onValueChange={(selected) => {
                       typeWasChanged.current = true;
-                      setSemanticType(event.target.value as SemanticType);
+                      setSemanticType(selected);
                     }}
-                  >
-                    {(compatibleTypes.length ? compatibleTypes : [semanticType]).map((item) => (
-                      <NativeSelectOption key={item} value={item}>
-                        {semanticTypeLabel(item, 'option')}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
+                    items={(compatibleTypes.length ? compatibleTypes : [semanticType]).map(
+                      (item) => ({ value: item, label: semanticTypeLabel(item, 'option') }),
+                    )}
+                  />
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="calculated-field-aggregation">
                     Default aggregation
                   </FieldLabel>
-                  <NativeSelect
+                  <SelectField
                     id="calculated-field-aggregation"
                     value={aggregation}
                     disabled={role !== 'metric'}
-                    onChange={(event) => setAggregation(event.target.value as Aggregation | '')}
-                  >
-                    <NativeSelectOption value="">None</NativeSelectOption>
-                    {aggregationSchema.options.map((item) => (
-                      <NativeSelectOption key={item} value={item}>
-                        {item}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
+                    onValueChange={(selected) => setAggregation(selected)}
+                    items={[
+                      { value: '', label: 'None' },
+                      ...aggregationSchema.options.map((item) => ({ value: item, label: item })),
+                    ]}
+                  />
                 </Field>
               </div>
               <Field>

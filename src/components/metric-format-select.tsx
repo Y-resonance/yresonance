@@ -1,4 +1,4 @@
-import { NativeSelect, NativeSelectOption } from '#/components/ui/native-select';
+import { SelectField } from '#/components/ui/select-field';
 import { percentOptionLabel } from '#/domain/datasource-fields';
 import type { WidgetMetric } from '#/domain/schema';
 
@@ -23,23 +23,21 @@ export function MetricFormatSelect({
   onChange: (format: Format, auto: boolean) => void;
 }) {
   return (
-    <NativeSelect
+    <SelectField
       className="w-full"
       aria-label={label}
       value={value}
-      onChange={(event) => {
-        const selected = event.target.value;
+      onValueChange={(selected) => {
         if (selected === 'auto' && automatic) onChange(automatic, true);
-        else onChange(selected as Format, false);
+        else if (selected !== 'auto') onChange(selected, false);
       }}
-    >
-      {automatic && (
-        <NativeSelectOption value="auto">Auto ({labels[automatic]})</NativeSelectOption>
-      )}
-      <NativeSelectOption value="number">Number</NativeSelectOption>
-      <NativeSelectOption value="percent">{percentOptionLabel}</NativeSelectOption>
-      <NativeSelectOption value="currency">Currency</NativeSelectOption>
-      <NativeSelectOption value="duration">Duration (seconds)</NativeSelectOption>
-    </NativeSelect>
+      items={[
+        ...(automatic ? [{ value: 'auto' as const, label: `Auto (${labels[automatic]})` }] : []),
+        { value: 'number', label: labels.number },
+        { value: 'percent', label: percentOptionLabel },
+        { value: 'currency', label: labels.currency },
+        { value: 'duration', label: 'Duration (seconds)' },
+      ]}
+    />
   );
 }

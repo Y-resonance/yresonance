@@ -19,7 +19,7 @@ import {
 import type { MouseEventHandler, ReactNode } from 'react';
 import { Button } from '#/components/ui/button';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '#/components/ui/input-group';
-import { NativeSelect, NativeSelectOption } from '#/components/ui/native-select';
+import { SelectField } from '#/components/ui/select-field';
 import {
   Table,
   TableBody,
@@ -215,21 +215,18 @@ function MobileSort<TData extends RowData>({
   };
   return (
     <div className="flex items-center gap-2 sm:hidden">
-      <NativeSelect
+      <SelectField
         aria-label={label}
         className="flex-1"
         value={active?.id ?? ''}
-        onChange={(event) =>
-          table.setSorting(event.target.value ? [{ id: event.target.value, desc: false }] : [])
+        onValueChange={(selected) =>
+          table.setSorting(selected ? [{ id: selected, desc: false }] : [])
         }
-      >
-        <NativeSelectOption value="">Unsorted</NativeSelectOption>
-        {sortable.map((column) => (
-          <NativeSelectOption key={column.id} value={column.id}>
-            {name(column)}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
+        items={[
+          { value: '', label: 'Unsorted' },
+          ...sortable.map((column) => ({ value: column.id, label: name(column) })),
+        ]}
+      />
       <Button
         variant="outline"
         size="icon"

@@ -14,7 +14,7 @@ import {
 } from '#/components/ui/dialog';
 import { Field, FieldGroup, FieldLabel } from '#/components/ui/field';
 import { Input } from '#/components/ui/input';
-import { NativeSelect, NativeSelectOption } from '#/components/ui/native-select';
+import { SelectField } from '#/components/ui/select-field';
 import { Tooltip, TooltipContent, TooltipTrigger } from '#/components/ui/tooltip';
 
 /**
@@ -109,21 +109,19 @@ export function DuplicateDashboard({
                 <FieldLabel htmlFor={`duplicate-source-${dashboard.id}-${sourceId}`}>
                   {sourceName(sourceId)}
                 </FieldLabel>
-                <NativeSelect
+                <SelectField
                   id={`duplicate-source-${dashboard.id}-${sourceId}`}
                   className="w-full"
                   value={mapping[sourceId] ?? sourceId}
                   disabled={pending}
-                  onChange={(event) =>
-                    setMapping((current) => ({ ...current, [sourceId]: event.target.value }))
+                  onValueChange={(selected) =>
+                    setMapping((current) => ({ ...current, [sourceId]: selected }))
                   }
-                >
-                  {dataSources.map((source) => (
-                    <NativeSelectOption key={source.id} value={source.id}>
-                      {source.id === sourceId ? `${source.name} (keep)` : source.name}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
+                  items={dataSources.map((source) => ({
+                    value: source.id,
+                    label: source.id === sourceId ? `${source.name} (keep)` : source.name,
+                  }))}
+                />
               </Field>
             ))}
             {error ? (

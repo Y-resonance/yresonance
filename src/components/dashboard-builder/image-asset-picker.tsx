@@ -15,7 +15,7 @@ import type { WidgetDefinition } from '#/domain/schema';
 import { Alert, AlertDescription } from '#/components/ui/alert';
 import { Field, FieldDescription, FieldError, FieldLabel } from '#/components/ui/field';
 import { Input } from '#/components/ui/input';
-import { NativeSelect, NativeSelectOption } from '#/components/ui/native-select';
+import { SelectField } from '#/components/ui/select-field';
 import { Button } from '#/components/ui/button';
 import { Progress } from '#/components/ui/progress';
 import { cn } from '#/lib/utils';
@@ -313,16 +313,15 @@ export function ImageSettings({
           </Field>
           <Field>
             <FieldLabel htmlFor={`fit-${widgetId}`}>Fit</FieldLabel>
-            <NativeSelect
+            <SelectField
               id={`fit-${widgetId}`}
               value={definition.fit}
-              onChange={(event) =>
-                void commit({ ...definition, fit: event.target.value as ImageDefinition['fit'] })
-              }
-            >
-              <NativeSelectOption value="contain">Show whole image</NativeSelectOption>
-              <NativeSelectOption value="cover">Fill and crop</NativeSelectOption>
-            </NativeSelect>
+              onValueChange={(selected) => void commit({ ...definition, fit: selected })}
+              items={[
+                { value: 'contain', label: 'Show whole image' },
+                { value: 'cover', label: 'Fill and crop' },
+              ]}
+            />
           </Field>
           <Field data-invalid={Boolean(linkError)}>
             <FieldLabel htmlFor={`link-${widgetId}`}>Link</FieldLabel>

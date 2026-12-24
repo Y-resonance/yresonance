@@ -1,3 +1,4 @@
+import { SuggestionInput } from './ui/suggestion-input';
 import { actionFailed } from '#/components/action-feedback';
 import { useMutation } from '@tanstack/react-query';
 import { uploadFile, UploadCancelledError } from '#/api/upload';
@@ -20,7 +21,7 @@ import {
   FieldLegend,
 } from '#/components/ui/field';
 import { Input } from '#/components/ui/input';
-import { NativeSelect, NativeSelectOption } from '#/components/ui/native-select';
+import { SelectField } from '#/components/ui/select-field';
 import { Progress, ProgressLabel, ProgressValue } from '#/components/ui/progress';
 import { Switch } from '#/components/ui/switch';
 import {
@@ -367,18 +368,13 @@ export function DatasourceRegisterForm({
               <FieldLabel htmlFor="source-key">
                 {provider.supportsWorkspaceFiles ? 'R2 key or prefix' : 'Object key or prefix'}
               </FieldLabel>
-              <Input
+              <SuggestionInput
                 id="source-key"
-                list="workspace-objects"
                 value={key}
                 required
-                onChange={(event) => setKey(event.target.value)}
+                onChange={setKey}
+                items={objects.map((object) => object.key)}
               />
-              <datalist id="workspace-objects">
-                {objects.map((object) => (
-                  <option key={object.key} value={object.key} />
-                ))}
-              </datalist>
               {objectsCursor ? (
                 <Button
                   type="button"
@@ -392,26 +388,28 @@ export function DatasourceRegisterForm({
             </Field>
             <Field>
               <FieldLabel htmlFor="source-kind">Location</FieldLabel>
-              <NativeSelect
+              <SelectField
                 id="source-kind"
                 value={kind}
-                onChange={(event) => setKind(event.target.value as typeof kind)}
-              >
-                <NativeSelectOption value="object">Single object</NativeSelectOption>
-                <NativeSelectOption value="prefix">Partition prefix</NativeSelectOption>
-              </NativeSelect>
+                onValueChange={(selected) => setKind(selected)}
+                items={[
+                  { value: 'object', label: 'Single object' },
+                  { value: 'prefix', label: 'Partition prefix' },
+                ]}
+              />
             </Field>
             {!inferredExistingFormat ? (
               <Field>
                 <FieldLabel htmlFor="source-format">Format</FieldLabel>
-                <NativeSelect
+                <SelectField
                   id="source-format"
                   value={format}
-                  onChange={(event) => setFormat(event.target.value as typeof format)}
-                >
-                  <NativeSelectOption value="csv">CSV</NativeSelectOption>
-                  <NativeSelectOption value="parquet">Parquet</NativeSelectOption>
-                </NativeSelect>
+                  onValueChange={(selected) => setFormat(selected)}
+                  items={[
+                    { value: 'csv', label: 'CSV' },
+                    { value: 'parquet', label: 'Parquet' },
+                  ]}
+                />
               </Field>
             ) : null}
           </>
