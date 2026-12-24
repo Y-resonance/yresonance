@@ -98,7 +98,7 @@ describe('POST /api/yresonance', () => {
 
     const response = await postApiRequest({
       action: 'addWidget',
-      pageId: `${dashboard.id}_page`,
+      pageId: dashboard.pages[0].id,
       dashboardId: dashboard.id,
       definition: { ...scorecardDefinition(source), title: '' },
       width: 4,
@@ -152,7 +152,7 @@ describe('POST /api/yresonance', () => {
 
     const response = await postApiRequest({
       action: 'addWidget',
-      pageId: `${dashboard.id}_page`,
+      pageId: dashboard.pages[0].id,
       dashboardId: dashboard.id,
       definition: regionControlDefinition(source),
       width: 4,

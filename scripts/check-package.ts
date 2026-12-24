@@ -130,12 +130,16 @@ async function checkExcel() {
     });
   const created = await post({ action: 'createDashboard', name: 'Worker export' });
   const {
-    data: { id },
-  } = z.object({ data: z.object({ id: z.string() }) }).parse(await created.json());
+    data: { id, pages },
+  } = z
+    .object({
+      data: z.object({ id: z.string(), pages: z.array(z.object({ id: z.string() })).min(1) }),
+    })
+    .parse(await created.json());
   const widget = await post({
     action: 'addWidget',
     dashboardId: id,
-    pageId: id + '_page',
+    pageId: pages[0].id,
     width: 4,
     height: 3,
     definition: {

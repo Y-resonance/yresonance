@@ -45,6 +45,7 @@ describe('dashboard pages', () => {
     await signInToNewWorkspace();
     const dashboard = await createDashboard();
     const overview = dashboard.pages[0];
+    expect(overview.id).toMatch(/^page_[0-9a-f-]{36}$/);
     const widget = await addWidget(dashboard.id, {
       type: 'text',
       content: { schemaVersion: 'markdown-v1', document: 'Report' },
