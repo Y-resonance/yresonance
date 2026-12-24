@@ -29,6 +29,7 @@ import {
   Fragment,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -918,6 +919,63 @@ function handleFilterOptionKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
   options[(index + direction + options.length) % options.length]?.focus();
 }
 
+// Start visible cards first. Once a card has loaded, scrolling away must not
+// cancel its query or cause another request on the way back.
+function useCardVisibility() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [ready, setReady] = useState(false);
+  useLayoutEffect(() => {
+    const card = ref.current;
+    if (!card) return;
+    const { top, bottom } = card.getBoundingClientRect();
+    if ((top < window.innerHeight && bottom > 0) || !window.IntersectionObserver) {
+      setReady(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry?.isIntersecting) return;
+        setReady(true);
+        observer.disconnect();
+      },
+      { rootMargin: '400px 0px' },
+    );
+    observer.observe(card);
+    return () => observer.disconnect();
+  }, []);
+  return { ref, ready };
+}
+
+function WidgetSkeleton({ type }: { type: DashboardWidget['definition']['type'] }) {
+  if (type === 'scorecard' || type === 'gauge') return <Skeleton className="h-9 w-2/5" />;
+  if (type === 'table')
+    return (
+      <div className="grid grid-cols-3 gap-x-6 gap-y-4 overflow-hidden">
+        {Array.from({ length: 12 }, (_, i) => (
+          <Skeleton key={i} className="h-4" />
+        ))}
+      </div>
+    );
+  if (type === 'pie')
+    return <Skeleton className="mx-auto aspect-square h-full max-w-full rounded-full" />;
+  return (
+    <div className="flex h-full items-end gap-3">
+      {[40, 65, 50, 80, 60, 90].map((height) => (
+        <Skeleton key={height} className="flex-1" style={{ height: height + '%' }} />
+      ))}
+    </div>
+  );
+}
+
+function SlowQuery() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), 4000);
+    return () => clearTimeout(timer);
+  }, []);
+  return slow ? <CardDescription role="status">Still waiting for data…</CardDescription> : null;
+}
+
 function QueryCard({
   box,
   theme,
@@ -983,7 +1041,9 @@ function QueryCard({
     page,
     refresh: false,
   });
+  const { ref, ready } = useCardVisibility();
   const resultQuery = useApiQuery<WidgetQueryResult>(request, {
+    enabled: ready || revision !== refreshed.current,
     revision: [
       revision,
       inputsRevision,
@@ -1106,13 +1166,14 @@ function QueryCard({
     });
   }
   return (
-    <Card className="h-full min-h-0" {...box}>
+    <Card ref={ref} className="h-full min-h-0" {...box}>
       <CardHeader className="shrink-0">
         <CardTitle className={cn('pr-8', textStyleClasses(definition.titleStyle))}>
           {definition.title}
         </CardTitle>
         {drillPath.length ? <DrillBreadcrumb path={drillPath} onChange={changeDrillPath} /> : null}
-        {error ? <CardDescription>{error}</CardDescription> : null}
+        {resultQuery.isFetching && !displayed && <SlowQuery key={resultContext} />}
+        {error && displayed ? <CardDescription>{error}</CardDescription> : null}
         {definition.type === 'table' ? (
           <p
             role="status"
@@ -1135,7 +1196,7 @@ function QueryCard({
               </Button>
             </div>
           ) : (
-            <Skeleton className="h-28 w-full" />
+            <WidgetSkeleton type={definition.type} />
           )
         ) : (
           <div className="min-h-0 flex-1">

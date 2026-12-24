@@ -180,27 +180,30 @@ export async function getDashboard(id: string, shareToken?: string, includeShari
       ),
     ),
   ];
-  const sources =
+  const [sources, assets, sharing] = await Promise.all([
     access.role === 'admin' || access.role === 'editor'
-      ? await database()
+      ? database()
           .select({ id: dataSources.id, name: dataSources.name })
           .from(dataSources)
           .where(eq(dataSources.workspaceId, access.document.workspaceId))
       : referencedSourceIds.length
-        ? await database()
+        ? database()
             .select({ id: dataSources.id, name: dataSources.name })
             .from(dataSources)
             .where(inArray(dataSources.id, referencedSourceIds))
-        : [];
+        : [],
+    dashboardImageAssets(access.document),
+    includeSharing && (access.role === 'admin' || access.role === 'editor')
+      ? sharingState(access.document.id)
+      : undefined,
+  ]);
   return {
     dashboard: access.document,
     role: access.role,
     dataSources: sources,
-    assets: await dashboardImageAssets(access.document),
+    assets,
     controlState: defaultControlState(access.document),
-    ...(includeSharing && (access.role === 'admin' || access.role === 'editor')
-      ? { sharing: await sharingState(access.document.id) }
-      : {}),
+    ...(sharing && { sharing }),
   };
 }
 

@@ -3,18 +3,19 @@ import { useFailedText } from '#/components/dashboard-builder/text-drafts';
 import { actionFailed } from '#/components/action-feedback';
 import { DashboardSession, ExportButton } from '#/components/export/actions';
 import { DashboardRefreshButton } from '#/components/dashboard-query-refresh';
-import { setPageNavigationLocked, useTrackPageView } from '#/components/dashboard-pages';
+import { useTrackPageView } from '#/hooks/use-track-page-view';
+import { setPageNavigationLocked } from '#/components/dashboard-pages';
 import { dashboardWidgets } from '#/domain/schema';
 import { activeDashboardPage } from '#/domain/dashboard-pages';
 import { createSerialQueue } from '#/domain/serial-queue';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { SettingsIcon } from 'lucide-react';
-import { useCallback, useEffect, useState, useRef } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState, useRef } from 'react';
 import { z } from 'zod';
 import { useApi } from '#/api/query';
 import { AppShell } from '#/components/app-shell';
 import { Alert, AlertDescription } from '#/components/ui/alert';
-import { DashboardBuilder, type DashboardSaveStatus } from '#/components/dashboard-builder';
+import type { DashboardSaveStatus } from '#/components/dashboard-builder';
 import { type DashboardPayload, useDashboardPayload } from '#/components/dashboard-payload';
 import { DashboardSharing } from '#/components/dashboard-sharing';
 import {
@@ -41,6 +42,10 @@ import { stableStringify } from '#/domain/hash';
 import { pageTitle, usePageTitle } from '#/lib/page-title';
 import { useWebMcpTools } from '#/webmcp/use-webmcp-tools';
 import { appName } from '#/lib/app-name';
+
+const DashboardBuilder = lazy(async () => ({
+  default: (await import('#/components/dashboard-builder')).DashboardBuilder,
+}));
 
 export const Route = createFileRoute('/dashboards/$dashboardId')({
   validateSearch: z.object({
@@ -349,19 +354,21 @@ function DashboardContent() {
             ) : null}
             {activePage ? (
               editing ? (
-                <DashboardBuilder
-                  key={activePage.id}
-                  controlState={builderControlState}
-                  setControlState={setBuilderControlState}
-                  dashboard={payload.dashboard}
-                  pageId={activePage.id}
-                  dataSources={payload.dataSources}
-                  assets={payload.assets}
-                  refresh={refresh}
-                  onSaveStatusChange={setSaveStatus}
-                  locks={presence.locks}
-                  claim={presence.claim}
-                />
+                <Suspense fallback={<LoadingState />}>
+                  <DashboardBuilder
+                    key={activePage.id}
+                    controlState={builderControlState}
+                    setControlState={setBuilderControlState}
+                    dashboard={payload.dashboard}
+                    pageId={activePage.id}
+                    dataSources={payload.dataSources}
+                    assets={payload.assets}
+                    refresh={refresh}
+                    onSaveStatusChange={setSaveStatus}
+                    locks={presence.locks}
+                    claim={presence.claim}
+                  />
+                </Suspense>
               ) : (
                 <DashboardView
                   dashboard={displayedDashboard!}
