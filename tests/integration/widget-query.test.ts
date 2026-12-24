@@ -34,7 +34,13 @@ async function seedScorecardDashboard() {
   const source = await seedDataSource(workspace);
   const dashboard = await createDashboard();
   const widget = await addWidget(dashboard.id, scorecardDefinition(source));
-  return { workspace, source, dashboardId: dashboard.id, widgetId: widget.id };
+  return {
+    workspace,
+    source,
+    dashboardId: dashboard.id,
+    pageId: dashboard.pages[0].id,
+    widgetId: widget.id,
+  };
 }
 
 async function addRegionControl(
@@ -497,7 +503,7 @@ describe('drill-down', () => {
     await expectApiError(
       callService({
         action: 'addWidget',
-        pageId: `${dashboard.id}_page`,
+        pageId: dashboard.pages[0].id,
         dashboardId: dashboard.id,
         definition: {
           type: 'line',
@@ -561,12 +567,12 @@ describe('control validation', () => {
   });
 
   test('a single-select control refuses several default values', async () => {
-    const { source, dashboardId } = await seedScorecardDashboard();
+    const { source, dashboardId, pageId } = await seedScorecardDashboard();
 
     await expectApiError(
       callService({
         action: 'addWidget',
-        pageId: `${dashboardId}_page`,
+        pageId,
         dashboardId,
         definition: regionControlDefinition(source, {
           allowMultiple: false,
@@ -701,7 +707,7 @@ describe('query engine failures', () => {
 
     await callService({
       action: 'addWidget',
-      pageId: `${dashboard.id}_page`,
+      pageId: dashboard.pages[0].id,
       dashboardId: dashboard.id,
       definition: scorecardDefinition(source),
       width: 4,
@@ -724,7 +730,7 @@ describe('query engine failures', () => {
     await expectApiError(
       callService({
         action: 'addWidget',
-        pageId: `${dashboard.id}_page`,
+        pageId: dashboard.pages[0].id,
         dashboardId: dashboard.id,
         definition: {
           ...scorecardDefinition(source),
@@ -754,7 +760,7 @@ describe('query engine failures', () => {
       await expectApiError(
         callService({
           action: 'addWidget',
-          pageId: `${dashboard.id}_page`,
+          pageId: dashboard.pages[0].id,
           dashboardId: dashboard.id,
           definition: {
             ...scorecardDefinition(source),
@@ -780,7 +786,7 @@ describe('query engine failures', () => {
     await expectApiError(
       callService({
         action: 'addWidget',
-        pageId: `${dashboard.id}_page`,
+        pageId: dashboard.pages[0].id,
         dashboardId: dashboard.id,
         definition: {
           ...scorecardDefinition(source),
@@ -818,7 +824,7 @@ describe('query engine failures', () => {
     await expectApiError(
       callService({
         action: 'addWidget',
-        pageId: `${dashboard.id}_page`,
+        pageId: dashboard.pages[0].id,
         dashboardId: dashboard.id,
         definition: {
           ...scorecardDefinition(source),
@@ -876,7 +882,7 @@ describe('query engine failures', () => {
     await expectApiError(
       callService({
         action: 'addWidget',
-        pageId: `${dashboard.id}_page`,
+        pageId: dashboard.pages[0].id,
         dashboardId: dashboard.id,
         definition: {
           ...scorecardDefinition(source),

@@ -53,7 +53,7 @@ test('a deployed preview signs in, imports CSV, queries fresh data and serves an
   await callApi(page, {
     action: 'addWidget',
     dashboardId: dashboard.id,
-    pageId: `${dashboard.id}_page`,
+    pageId: dashboard.pages[0].id,
     definition: { type: 'image', assetId: asset.id, alt: 'Preview smoke image' },
     width: 4,
     height: 3,

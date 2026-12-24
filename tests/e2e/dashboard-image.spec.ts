@@ -326,7 +326,8 @@ test('an invalid link stays a draft and does not block other image settings', as
   await link.blur();
   await expect(page.getByText('Use an https:// link.')).toBeVisible();
 
-  await page.getByLabel('Fit').selectOption('cover');
+  await page.getByLabel('Fit').click();
+  await page.getByRole('option', { name: 'Fill and crop', exact: true }).click();
   const stored = () => state.dashboard.pages[0].widgets.find((item) => item.id === 'w_logo');
   await expect
     .poll(() => stored()?.definition)

@@ -272,7 +272,7 @@ test('undo reverts only this tab’s steps and drops one someone else changed si
   await updateNote(ownerTab, 'Draft, edited twice');
   const { widget: second } = await inTab<{ widget: { id: string } }>(ownerTab, {
     action: 'addWidget',
-    pageId: `${dashboard.id}_page`,
+    pageId: dashboard.pages[0].id,
     dashboardId: dashboard.id,
     definition: note('Second'),
     width: 4,
@@ -328,7 +328,7 @@ test('undo never brings back a second date control', async () => {
   asColleague();
   await inTab(colleagueTab, {
     action: 'addWidget',
-    pageId: `${dashboard.id}_page`,
+    pageId: dashboard.pages[0].id,
     dashboardId: dashboard.id,
     definition: { type: 'dateControl' },
     width: 4,

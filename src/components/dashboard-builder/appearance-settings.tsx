@@ -17,7 +17,7 @@ import {
 import { Button } from '#/components/ui/button';
 import { Field, FieldLabel } from '#/components/ui/field';
 import { Input } from '#/components/ui/input';
-import { NativeSelect, NativeSelectOption } from '#/components/ui/native-select';
+import { SelectField } from '#/components/ui/select-field';
 import { Popover, PopoverContent, PopoverTrigger } from '#/components/ui/popover';
 import { Switch } from '#/components/ui/switch';
 import { cn } from '#/lib/utils';
@@ -112,23 +112,22 @@ export function AppearanceSettings({
         {row(
           'borderStyle',
           'Border style',
-          <NativeSelect
+          <SelectField
             aria-label={`Style: border style`}
             className={cn('w-full', value?.borderStyle === undefined && 'text-muted-foreground')}
             value={value?.borderStyle ?? inherited.borderStyle}
-            onChange={(event) =>
+            onValueChange={(selected) =>
               update(
                 'borderStyle',
-                event.target.value === 'dashed' || event.target.value === 'dotted'
-                  ? event.target.value
-                  : 'solid',
+                selected === 'dashed' || selected === 'dotted' ? selected : 'solid',
               )
             }
-          >
-            <NativeSelectOption value="solid">Solid</NativeSelectOption>
-            <NativeSelectOption value="dashed">Dashed</NativeSelectOption>
-            <NativeSelectOption value="dotted">Dotted</NativeSelectOption>
-          </NativeSelect>,
+            items={[
+              { value: 'solid', label: 'Solid' },
+              { value: 'dashed', label: 'Dashed' },
+              { value: 'dotted', label: 'Dotted' },
+            ]}
+          />,
         )}
         {row(
           'borderRadius',
@@ -204,21 +203,16 @@ export function TableStyleSettings({
     row(
       key,
       rowLabel,
-      <NativeSelect
+      <SelectField
         aria-label={`${label}: ${rowLabel.toLowerCase()}`}
         className={cn('w-full', value?.[key] === undefined && 'text-muted-foreground')}
         value={value?.[key] ?? inherited[key]}
-        onChange={(event) => {
-          const parsed = tableStyleSchema.shape[key].safeParse(event.target.value);
+        onValueChange={(selected) => {
+          const parsed = tableStyleSchema.shape[key].safeParse(selected);
           if (parsed.success) update(key, parsed.data as TableStyle[K]);
         }}
-      >
-        {Object.entries(tableOptionLabels[key]).map(([option, optionLabel]) => (
-          <NativeSelectOption key={option} value={option}>
-            {optionLabel}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>,
+        items={Object.entries(tableOptionLabels[key]).map(([value, label]) => ({ value, label }))}
+      />,
     );
   return (
     <Field>
@@ -307,19 +301,18 @@ export function ThemeSettings({
             inherited={theme?.chartPalette === undefined}
             onReset={() => update('chartPalette', undefined)}
           >
-            <NativeSelect
+            <SelectField
               aria-label="Chart palette"
               className={cn('w-full', theme?.chartPalette === undefined && 'text-muted-foreground')}
               value={theme?.chartPalette ?? 'default'}
-              onChange={(event) =>
-                update('chartPalette', event.target.value === 'brand' ? 'brand' : 'default')
+              onValueChange={(selected) =>
+                update('chartPalette', selected === 'brand' ? 'brand' : 'default')
               }
-            >
-              <NativeSelectOption value="default">Default</NativeSelectOption>
-              <NativeSelectOption value="brand" disabled={!theme?.brandColor}>
-                Brand
-              </NativeSelectOption>
-            </NativeSelect>
+              items={[
+                { value: 'default', label: 'Default' },
+                { value: 'brand', label: 'Brand', disabled: !theme?.brandColor },
+              ]}
+            />
           </SettingRow>
           <SettingRow
             label="Canvas"

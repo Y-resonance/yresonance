@@ -48,7 +48,7 @@ test('overlapping add and move reject the stale write, then retry preserves both
   const requests = [
     {
       action: 'addWidget',
-      pageId: `${dashboard.id}_page`,
+      pageId: dashboard.pages[0].id,
       dashboardId: dashboard.id,
       definition: { type: 'text', content: { schemaVersion: 'markdown-v1', document: 'Added' } },
       width: 4,

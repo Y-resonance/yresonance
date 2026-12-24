@@ -16,7 +16,8 @@ test('a page filter is inherited and a promoted inline filter can be reused', as
       .getByRole('option', { name: /Campaign/ })
       .first()
       .click();
-    await dialog.getByLabel('Operator').last().selectOption('literalContains');
+    await dialog.getByLabel('Operator').last().click();
+    await page.getByRole('option', { name: 'Contains', exact: true }).click();
     await dialog.getByLabel('Value', { exact: true }).last().fill(value);
   };
   await add('Summer');
@@ -24,7 +25,8 @@ test('a page filter is inherited and a promoted inline filter can be reused', as
   await add('Sommer');
   await dialog.getByText('AND group').click();
   await add('Test');
-  await dialog.getByLabel('Include or exclude').last().selectOption('exclude');
+  await dialog.getByLabel('Include or exclude').last().click();
+  await page.getByRole('option', { name: 'Exclude', exact: true }).click();
   let failAttachment = true;
   let libraryWrites = 0;
   await page.route('**/api/yresonance', async (route) => {
@@ -51,10 +53,18 @@ test('a page filter is inherited and a promoted inline filter can be reused', as
   await page.getByRole('button', { name: 'Add filter', exact: true }).click();
   await dialog.getByText('Add inline filter').click();
   await add('Berlin');
-  await dialog.getByLabel('Operator').selectOption('in');
+  await dialog.getByLabel('Operator').click();
+  await page.getByRole('option', { name: 'In list', exact: true }).click();
   await dialog.getByLabel('Value', { exact: true }).fill('Berlin, Germany');
   await dialog.getByRole('button', { name: 'Add value' }).click();
-  await dialog.getByLabel('Value', { exact: true }).last().fill('Hamburg');
+  await dialog.getByLabel('Value', { exact: true }).last().fill('Tik');
+  const suggestion = page.getByRole('option', { name: 'TikTok' });
+  await expect(suggestion).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(suggestion).toBeHidden();
+  await dialog.getByRole('button', { name: 'Add value' }).click();
+  await dialog.getByLabel('Value', { exact: true }).last().fill('Tik');
+  await suggestion.click();
   await dialog.getByText('Save filter').click();
   await expect(dialog).toBeHidden();
   await page.getByRole('button', { name: 'Manage filters' }).click();
@@ -66,7 +76,7 @@ test('a page filter is inherited and a promoted inline filter can be reused', as
   const saved = state.dashboard.filterLibrary?.find((f) => f.name === 'Berlin campaigns');
   expect(saved?.conditions[0]).toMatchObject({
     operator: 'in',
-    value: ['Berlin, Germany', 'Hamburg'],
+    value: ['Berlin, Germany', 'Tik', 'TikTok'],
   });
   const spend = state.dashboard.pages[0].widgets.find((w) => w.id === 'w_spend')!.definition;
   expect(spend).toMatchObject({ filterIds: [saved!.id] });
@@ -99,4 +109,27 @@ test('editing an inline date filter preserves its stored timestamp', async ({ pa
   expect(
     state.dashboard.pages[0].widgets.find((w) => w.id === 'w_spend')?.definition,
   ).toMatchObject({ filter: { conditions: [{ value: timestamp }] } });
+});
+
+test('a calendar selection updates only the chosen end of a date filter', async ({ page }) => {
+  const state = await mockYresonanceApi(page, { role: 'editor' });
+  const spend = state.dashboard.pages[0].widgets.find((w) => w.id === 'w_spend')!;
+  if (spend.definition.type !== 'scorecard') throw new Error('Expected scorecard');
+
+  spend.definition.filter = {
+    connector: 'and',
+    conditions: [{ fieldId: 'f_date', operator: 'between', value: ['2026-08-01', '2026-08-31'] }],
+  };
+  await page.goto('/dashboards/dash_demo');
+  await page.getByRole('button', { name: 'Edit Media spend' }).click();
+  await page.getByRole('button', { name: 'Manage filters' }).click();
+  const dialog = page.getByRole('dialog', { name: /filter/i });
+  await dialog.getByText('Edit inline filter').click();
+  await dialog.getByLabel('Choose date for From').click();
+  await page.getByRole('button', { name: /August 3rd, 2026/u }).click();
+  await dialog.getByText('Save filter', { exact: true }).click();
+  await expect(dialog).toBeHidden();
+  expect(
+    state.dashboard.pages[0].widgets.find((w) => w.id === 'w_spend')?.definition,
+  ).toMatchObject({ filter: { conditions: [{ value: ['2026-08-03', '2026-08-31'] }] } });
 });

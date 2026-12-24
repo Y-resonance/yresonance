@@ -186,9 +186,12 @@ export async function createDashboard(name = uniqueId('Dashboard')) {
 }
 
 export async function addWidget(dashboardId: string, definition: WidgetDefinition) {
+  const { dashboard } = (await callService({ action: 'getDashboard', dashboardId })) as {
+    dashboard: DashboardDocument;
+  };
   const { widget } = (await callService({
     action: 'addWidget',
-    pageId: `${dashboardId}_page`,
+    pageId: dashboard.pages[0].id,
     dashboardId,
     definition,
     width: 4,

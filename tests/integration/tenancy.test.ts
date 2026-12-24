@@ -74,7 +74,7 @@ describe('workspace tenancy', () => {
     await expectApiError(
       callService({
         action: 'addWidget',
-        pageId: `${dashboard.id}_page`,
+        pageId: dashboard.pages[0].id,
         dashboardId: dashboard.id,
         definition: scorecardDefinition(foreignSource),
         width: 4,

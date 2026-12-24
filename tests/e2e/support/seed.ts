@@ -1,3 +1,4 @@
+import type { DashboardDocument } from '#/domain/schema';
 import { expect, type Page } from '@playwright/test';
 
 interface ApiEnvelope {
@@ -76,7 +77,7 @@ export function fieldId(source: SeededDataSource, columnName: string) {
 
 /** Creates a dashboard with a scorecard and a filter control over the seeded datasource. */
 export async function seedDashboard(page: Page, name: string, source: SeededDataSource) {
-  const dashboard = await callApi<{ id: string }>(page, {
+  const dashboard = await callApi<DashboardDocument>(page, {
     action: 'createDashboard',
     name,
     dataSourceIds: [source.id],
@@ -85,7 +86,7 @@ export async function seedDashboard(page: Page, name: string, source: SeededData
   });
   await callApi(page, {
     action: 'addWidget',
-    pageId: `${dashboard.id}_page`,
+    pageId: dashboard.pages[0].id,
     dashboardId: dashboard.id,
     definition: {
       type: 'scorecard',
@@ -102,7 +103,7 @@ export async function seedDashboard(page: Page, name: string, source: SeededData
   });
   await callApi(page, {
     action: 'addWidget',
-    pageId: `${dashboard.id}_page`,
+    pageId: dashboard.pages[0].id,
     dashboardId: dashboard.id,
     definition: {
       type: 'control',
@@ -119,7 +120,7 @@ export async function seedDashboard(page: Page, name: string, source: SeededData
 
 /** Creates a date-controlled impressions scorecard and time series over the uploaded CSV. */
 export async function seedImpressionsDashboard(page: Page, name: string, source: SeededDataSource) {
-  const dashboard = await callApi<{ id: string }>(page, {
+  const dashboard = await callApi<DashboardDocument>(page, {
     action: 'createDashboard',
     name,
     dataSourceIds: [source.id],
@@ -136,7 +137,7 @@ export async function seedImpressionsDashboard(page: Page, name: string, source:
   };
   await callApi(page, {
     action: 'addWidget',
-    pageId: `${dashboard.id}_page`,
+    pageId: dashboard.pages[0].id,
     dashboardId: dashboard.id,
     definition: {
       type: 'scorecard',
@@ -150,7 +151,7 @@ export async function seedImpressionsDashboard(page: Page, name: string, source:
   });
   await callApi(page, {
     action: 'addWidget',
-    pageId: `${dashboard.id}_page`,
+    pageId: dashboard.pages[0].id,
     dashboardId: dashboard.id,
     definition: {
       type: 'line',
@@ -165,7 +166,7 @@ export async function seedImpressionsDashboard(page: Page, name: string, source:
   });
   await callApi(page, {
     action: 'addWidget',
-    pageId: `${dashboard.id}_page`,
+    pageId: dashboard.pages[0].id,
     dashboardId: dashboard.id,
     // Without its own default the control would use "Year to date", which drifts with the clock.
     definition: { type: 'dateControl', defaultDateRange: january2026 },

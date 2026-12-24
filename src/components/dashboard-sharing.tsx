@@ -13,7 +13,7 @@ import {
 } from '#/components/ui/dialog';
 import { Field, FieldGroup, FieldLabel } from '#/components/ui/field';
 import { Input } from '#/components/ui/input';
-import { NativeSelect, NativeSelectOption } from '#/components/ui/native-select';
+import { SelectField } from '#/components/ui/select-field';
 import { Separator } from '#/components/ui/separator';
 import { Tooltip, TooltipContent, TooltipTrigger } from '#/components/ui/tooltip';
 import { sharedUserLabel } from '#/domain/sharing';
@@ -197,14 +197,15 @@ export function DashboardSharing({
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="share-role">Role</FieldLabel>
-                  <NativeSelect
+                  <SelectField
                     id="share-role"
                     value={role}
-                    onChange={(event) => setRole(event.target.value as typeof role)}
-                  >
-                    <NativeSelectOption value="viewer">Viewer</NativeSelectOption>
-                    <NativeSelectOption value="editor">Editor</NativeSelectOption>
-                  </NativeSelect>
+                    onValueChange={(selected) => setRole(selected)}
+                    items={[
+                      { value: 'viewer', label: 'Viewer' },
+                      { value: 'editor', label: 'Editor' },
+                    ]}
+                  />
                 </Field>
                 <Button type="submit" disabled={pending}>
                   Grant access
