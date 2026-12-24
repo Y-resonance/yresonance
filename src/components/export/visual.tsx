@@ -110,6 +110,12 @@ export async function visual(report: Report, format: 'png' | 'pdf', single?: Das
         el,
       ]),
     );
+    // A deferred table's skeleton cannot supply the exported viewport dimensions.
+    for (const page of pages) {
+      for (const widget of page.widgets) {
+        if (hasData(widget) && !report.snapshots.has(widget.id)) visible.delete(widget.id);
+      }
+    }
     const gridWidth = document.querySelector<HTMLElement>('[data-report-grid]')?.clientWidth;
     const width = Math.max(
       1024,

@@ -72,10 +72,10 @@ export function useExportControls(controls: ControlState) {
   });
 }
 
-export function useExportSnapshot(id: string, snapshot: Snapshot) {
+export function useExportSnapshot(id: string, snapshot: Snapshot | undefined) {
   const context = useContext(Context);
   useLayoutEffect(() => {
-    if (!context) return;
+    if (!context || !snapshot) return;
     context.state.snapshots.set(id, snapshot);
     return () => {
       context.state.snapshots.delete(id);

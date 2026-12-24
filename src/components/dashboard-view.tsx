@@ -1099,10 +1099,17 @@ function QueryCard({
     scaleBounds,
     hasMore = false,
   } = displayed ?? {};
-  useExportSnapshot(widget.id, {
-    drillPath: request.drillPath,
-    result: resultQuery.isFetching || resultQuery.error || preview ? undefined : resultQuery.data,
-  });
+  // An unvisited card has no snapshot. Export can query it like a widget on another page.
+  useExportSnapshot(
+    widget.id,
+    !ready && resultQuery.isPending && !resultQuery.isFetching
+      ? undefined
+      : {
+          drillPath: request.drillPath,
+          result:
+            resultQuery.isFetching || resultQuery.error || preview ? undefined : resultQuery.data,
+        },
+  );
   const error = resultQuery.error?.message;
   useEffect(() => {
     if (!resultQuery.isFetching) return;

@@ -34,6 +34,13 @@ test('a shared report queries a distant table as it approaches the viewport', as
   const table = page.locator('[data-widget-id="w_campaigns"]');
   await expect(table).not.toBeInViewport();
   expect(queries).not.toContain('w_campaigns');
+  await expect(page.getByRole('button', { name: 'Fetch fresh data' })).toBeEnabled();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export PDF' }).click();
+  expect((await download).suggestedFilename()).toMatch(/\.pdf$/);
+  expect(queries).toContain('w_campaigns');
+  await expect(table).not.toBeInViewport();
+
   await table.evaluate((element) =>
     window.scrollBy(0, element.getBoundingClientRect().top - window.innerHeight - 150),
   );
