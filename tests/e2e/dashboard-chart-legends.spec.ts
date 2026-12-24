@@ -119,10 +119,12 @@ test('charts show legends without widget configuration', async ({ page }) => {
   const bar = page.locator('[data-widget-id="w_chart"]');
   const line = page.locator('[data-widget-id="w_line_chart"]');
   const pie = page.locator('[data-widget-id="w_pie_chart"]');
+  await bar.scrollIntoViewIfNeeded();
   await expect(bar.locator('.recharts-bar-rectangle')).toHaveCount(2, { timeout: 15_000 });
   await expect(bar.locator('.recharts-legend-wrapper')).toContainText('Media cost', {
     timeout: 15_000,
   });
+  await line.scrollIntoViewIfNeeded();
   await expect(line.locator('.recharts-legend-wrapper')).toContainText('Media cost', {
     timeout: 15_000,
   });
@@ -131,6 +133,7 @@ test('charts show legends without widget configuration', async ({ page }) => {
   await expect(line.getByText('Jan 5', { exact: true })).toBeVisible();
   await expect(line.getByText('Jan 6', { exact: true })).toBeVisible();
   const combo = page.locator('[data-widget-id="w_combo_chart"]');
+  await combo.scrollIntoViewIfNeeded();
   await expect(combo.locator('.recharts-legend-wrapper')).toContainText(
     'Media cost (left axis)VTR (right axis)',
     { timeout: 15_000 },
@@ -138,6 +141,7 @@ test('charts show legends without widget configuration', async ({ page }) => {
   await expect(combo.locator('.recharts-bar-rectangle')).toHaveCount(2);
   await expect(combo.locator('.recharts-line-curve')).toBeVisible();
   await expect(combo.locator('.recharts-yAxis')).toHaveCount(2);
+  await pie.scrollIntoViewIfNeeded();
   await expect(pie.locator('.recharts-legend-wrapper')).toContainText('Spring sale', {
     timeout: 15_000,
   });

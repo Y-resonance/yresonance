@@ -74,7 +74,9 @@ function DashboardPage() {
   const { data } = useDashboardPayload(dashboardId);
   return (
     <AppShell requireWorkspace title={data?.dashboard.name}>
-      <DashboardContent key={dashboardId} />
+      <Suspense fallback={<LoadingState />}>
+        <DashboardContent key={dashboardId} />
+      </Suspense>
     </AppShell>
   );
 }
@@ -354,21 +356,19 @@ function DashboardContent() {
             ) : null}
             {activePage ? (
               editing ? (
-                <Suspense fallback={<LoadingState />}>
-                  <DashboardBuilder
-                    key={activePage.id}
-                    controlState={builderControlState}
-                    setControlState={setBuilderControlState}
-                    dashboard={payload.dashboard}
-                    pageId={activePage.id}
-                    dataSources={payload.dataSources}
-                    assets={payload.assets}
-                    refresh={refresh}
-                    onSaveStatusChange={setSaveStatus}
-                    locks={presence.locks}
-                    claim={presence.claim}
-                  />
-                </Suspense>
+                <DashboardBuilder
+                  key={activePage.id}
+                  controlState={builderControlState}
+                  setControlState={setBuilderControlState}
+                  dashboard={payload.dashboard}
+                  pageId={activePage.id}
+                  dataSources={payload.dataSources}
+                  assets={payload.assets}
+                  refresh={refresh}
+                  onSaveStatusChange={setSaveStatus}
+                  locks={presence.locks}
+                  claim={presence.claim}
+                />
               ) : (
                 <DashboardView
                   dashboard={displayedDashboard!}
