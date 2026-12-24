@@ -373,7 +373,10 @@ async function resolveSession(request: Request) {
       await client.refreshTokenGrant(await configuration(), session.refreshToken),
       session,
     );
-    if (refreshed.userId !== session.userId) throw new Error('The refreshed subject changed.');
+    if (refreshed.userId !== session.userId) {
+      logEvent('warn', 'yresonance.auth_refresh', { result: 'subject_mismatch' });
+      return { session: null, cookies: clear };
+    }
     return {
       session: refreshed,
       cookies: writeCookie(
@@ -390,7 +393,7 @@ async function resolveSession(request: Request) {
     logEvent('warn', 'yresonance.auth_refresh', {
       result: rejected ? 'rejected' : 'unavailable',
     });
-    return { session: null, cookies: rejected ? clear : [] };
+    return { session: null, cookies: rejected ? clear : [], unavailable: !rejected };
   }
 }
 
@@ -407,6 +410,9 @@ export async function handleOidcRequest(
   if (pathname === CALLBACK_PATH) return { response: await callback(request) };
   if (pathname === LOGOUT_PATH) return { response: await logout(request) };
   const resolved = await resolveSession(request);
+  // A session recheck must not turn a temporary provider outage into a logout.
+  if (resolved.unavailable && pathname.startsWith('/_serverFn/'))
+    return { response: new Response('Identity provider unavailable', { status: 503 }) };
   const isPageVisit =
     request.method === 'GET' && (request.headers.get('accept') ?? '').includes('text/html');
   if (!resolved.session && isPageVisit && !publicPaths.test(pathname))
