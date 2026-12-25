@@ -53,7 +53,7 @@ import {
   SheetDescription,
 } from '#/components/ui/sheet';
 import { Button } from '#/components/ui/button';
-import { Undo2Icon, Redo2Icon, Settings2Icon, Grid2X2PlusIcon } from 'lucide-react';
+import { Undo2Icon, Redo2Icon, Grid2X2PlusIcon } from 'lucide-react';
 import { Alert, AlertDescription } from '#/components/ui/alert';
 import { Popover, PopoverTrigger, PopoverContent } from '#/components/ui/popover';
 import { widgetLabel } from '#/domain/widget-label';
@@ -904,13 +904,9 @@ function Builder({
         <div className="sticky top-(--app-header-height,0px) z-40 -mx-4 -my-2 flex items-center justify-between bg-background px-4 py-2 sm:-mx-6 sm:px-6">
           {historyControls}
           <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-            <SheetTrigger render={<Button />}>
-              {selected ? (
-                <Settings2Icon data-icon="inline-start" />
-              ) : (
-                <Grid2X2PlusIcon data-icon="inline-start" />
-              )}
-              {selected ? 'Widget settings' : 'Add widget'}
+            <SheetTrigger render={<Button />} onClick={() => selectWidgets([])}>
+              <Grid2X2PlusIcon data-icon="inline-start" />
+              Add widget
             </SheetTrigger>
             <SheetContent side="right" className="w-[min(92vw,24rem)] overflow-y-auto">
               <SheetHeader>

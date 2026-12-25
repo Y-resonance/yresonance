@@ -214,12 +214,12 @@ export default function DashboardIndex() {
           </div>
           {data.dashboards.length ? (
             <div className="overflow-x-auto">
-              <Table>
+              <Table className="max-sm:block max-sm:[&_thead]:block max-sm:[&_thead_tr]:flex max-sm:[&_th]:flex max-sm:[&_th]:items-center">
                 <DataTableHeader table={table} />
-                <TableBody>
+                <TableBody className="max-sm:block">
                   {dashboards.map((dashboard) => (
-                    <TableRow key={dashboard.id}>
-                      <TableCell>
+                    <TableRow key={dashboard.id} className="max-sm:grid max-sm:grid-cols-1">
+                      <TableCell className="whitespace-normal max-sm:pb-0">
                         <div className="flex items-center gap-1">
                           <Tooltip>
                             <TooltipTrigger
@@ -248,7 +248,7 @@ export default function DashboardIndex() {
                             </TooltipContent>
                           </Tooltip>
                           <Link
-                            className="font-medium hover:underline"
+                            className="wrap-anywhere font-medium hover:underline"
                             to="/dashboards/$dashboardId"
                             onMouseEnter={() => prefetch(dashboard)}
                             onFocus={() => prefetch(dashboard)}
@@ -258,9 +258,21 @@ export default function DashboardIndex() {
                           </Link>
                         </div>
                       </TableCell>
-                      <TableCell>{new Date(dashboard.updatedAt).toLocaleString()}</TableCell>
+                      <TableCell className="max-sm:py-0 max-sm:pl-10 max-sm:text-xs max-sm:text-muted-foreground">
+                        <time dateTime={dashboard.updatedAt}>
+                          <span className="lg:hidden">
+                            {new Date(dashboard.updatedAt).toLocaleString(undefined, {
+                              dateStyle: 'short',
+                              timeStyle: 'short',
+                            })}
+                          </span>
+                          <span className="hidden lg:inline">
+                            {new Date(dashboard.updatedAt).toLocaleString()}
+                          </span>
+                        </time>
+                      </TableCell>
                       <TableCell>
-                        <div className="flex items-center justify-end gap-3">
+                        <div className="flex items-center justify-end gap-3 max-sm:justify-between max-sm:pl-8">
                           <DashboardCollaborators users={dashboard.collaborators} size="sm" />
                           {dashboard.canEdit ? (
                             <DashboardOverviewActions
