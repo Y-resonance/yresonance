@@ -185,6 +185,21 @@ test('a compact report table keeps its decimals and fits its width and content',
   expect(
     await rendered.evaluate((t) => t.parentElement!.scrollWidth - t.parentElement!.clientWidth),
   ).toBeGreaterThan(85);
+  // A cancelled drag must size untouched columns for the current container.
+  await name.hover();
+  await page.mouse.down();
+  await page.mouse.move(box.x + 60, box.y + 8);
+  await rendered.evaluate((t) => {
+    t.parentElement!.style.width = '500px';
+  });
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect.poll(async () => (await widths())[1]).toBeGreaterThan(sibling!);
+  expect((await widths())[0]).toBeCloseTo(during!, 0);
+  await rendered.evaluate((t) => {
+    t.parentElement!.style.width = '';
+  });
+  await expect.poll(async () => (await widths())[1]).toBeCloseTo(sibling!, 0);
   await name.dblclick();
   await expect.poll(() => table().dimensions[0]?.resizedWidth).toBeLessThan(before!);
   await handles.last().press('Shift+ArrowLeft');

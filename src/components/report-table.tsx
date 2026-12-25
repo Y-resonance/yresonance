@@ -25,6 +25,29 @@ function layout(table: HTMLTableElement, widths?: number[]) {
   });
 }
 
+function sync(table: HTMLTableElement, widths: (number | undefined)[]) {
+  const container = table.parentElement!;
+  if (table.querySelector('[data-dragging]')) return;
+  const scroll = container.scrollLeft;
+  if (table.hasAttribute('data-sized')) layout(table);
+  if (widths.some((width) => width !== undefined)) {
+    const natural = measure(table);
+    layout(
+      table,
+      natural.map((width, i) => widths[i] ?? width),
+    );
+  }
+  container.scrollLeft = scroll;
+  for (const cell of headings(table)) {
+    const handle = cell.querySelector('[data-column-handle]');
+    if (!handle) continue;
+    const width = cell.offsetWidth;
+    handle.setAttribute('aria-valuenow', String(width));
+    handle.setAttribute('aria-valuemin', String(Math.min(width, 48)));
+    handle.setAttribute('aria-valuemax', String(Math.max(width, 640)));
+  }
+}
+
 export function ReportTable({
   widths,
   children,
@@ -45,33 +68,12 @@ export function ReportTable({
       if (table.hasAttribute('data-sized')) layout(table);
       return;
     }
-    function sync() {
-      if (table.querySelector('[data-dragging]')) return;
-      const scroll = container.scrollLeft;
-      if (table.hasAttribute('data-sized')) layout(table);
-      if (sized) {
-        const natural = measure(table);
-        layout(
-          table,
-          natural.map((width, i) => widths[i] ?? width),
-        );
-      }
-      container.scrollLeft = scroll;
-      for (const cell of headings(table)) {
-        const handle = cell.querySelector('[data-column-handle]');
-        if (!handle) continue;
-        const width = cell.offsetWidth;
-        handle.setAttribute('aria-valuenow', String(width));
-        handle.setAttribute('aria-valuemin', String(Math.min(width, 48)));
-        handle.setAttribute('aria-valuemax', String(Math.max(width, 640)));
-      }
-    }
-    sync();
+    sync(table, widths);
     let lastWidth = container.clientWidth;
     const observer = new ResizeObserver(() => {
       if (lastWidth === container.clientWidth) return;
       lastWidth = container.clientWidth;
-      sync();
+      sync(table, widths);
     });
     observer.observe(container);
     return () => observer.disconnect();
@@ -107,12 +109,14 @@ export function ColumnHandle({
   index,
   label,
   pivotValue,
+  savedWidths,
   save,
 }: {
   definition: Definition;
   index: number;
   label: string;
   pivotValue?: string;
+  savedWidths: (number | undefined)[];
   save: SaveTable;
 }) {
   const drag = useRef<{
@@ -120,7 +124,6 @@ export function ColumnHandle({
     widths: number[];
     table: HTMLTableElement;
     scroll: number;
-    sized: boolean;
     pointerId: number;
   } | null>(null);
   function commit(width: number, method: 'drag' | 'keyboard' | 'fit') {
@@ -203,7 +206,6 @@ export function ColumnHandle({
         handle.setPointerCapture(e.pointerId);
         drag.current = {
           table,
-          sized: table.hasAttribute('data-sized'),
           pointerId: e.pointerId,
           x: e.clientX,
           widths: measure(table),
@@ -237,8 +239,7 @@ export function ColumnHandle({
         if (!start || start.pointerId !== e.pointerId) return;
         drag.current = null;
         delete e.currentTarget.dataset.dragging;
-        layout(start.table, start.sized ? start.widths : undefined);
-        e.currentTarget.setAttribute('aria-valuenow', String(Math.round(start.widths[index]!)));
+        sync(start.table, savedWidths);
         start.table.parentElement!.scrollLeft = start.scroll;
       }}
     />

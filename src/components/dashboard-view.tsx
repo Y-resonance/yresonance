@@ -1545,12 +1545,18 @@ export function Result({
                 label={series ? series.label + ' ' + column.label : column.label}
                 definition={definition}
                 pivotValue={series?.value}
+                savedWidths={widths}
                 save={onResizeColumn}
               />
             )}
           </>
         ),
       };
+    };
+    const cellTitle = (index: number, value: ReactNode) => {
+      if (widths[index] === undefined) return;
+      // formatValue renders only the missing metric marker as styled JSX.
+      return typeof value === 'string' ? value : 'null';
     };
     // Exclude long names from intrinsic table sizing. The browser measures the actual
     // formatted metrics (including totals) and the table container scrolls if needed.
@@ -1567,6 +1573,20 @@ export function Result({
       ) : (
         value
       );
+    const plainCell = (
+      column: QueryResultColumn,
+      index: number,
+      value: ReactNode,
+      padding?: string,
+    ) => (
+      <TableCell
+        key={column.key}
+        title={cellTitle(index, value)}
+        className={cn(padding, column.kind === 'metric' && 'text-right tabular-nums')}
+      >
+        {truncated(index, value)}
+      </TableCell>
+    );
     return (
       <div className={cn('space-y-3', fit && '@container')}>
         <ReportTable widths={widths} className={tableTextClasses[style.textSize]}>
@@ -1661,7 +1681,7 @@ export function Result({
                     return (
                       <TableCell
                         key={column.key}
-                        title={widths[columnIndex] !== undefined ? String(value) : undefined}
+                        title={cellTitle(columnIndex, value)}
                         className={cn(
                           cellClass,
                           column.kind === 'metric' && 'text-right tabular-nums',
@@ -1713,21 +1733,18 @@ export function Result({
             })}
             {summary && !pivotSeries ? (
               <TableRow className="border-t-2 border-t-foreground/40 bg-muted font-semibold">
-                {columns.map((column, columnIndex) => (
-                  <TableCell
-                    key={column.key}
-                    className={cn(cellClass, column.kind === 'metric' && 'text-right tabular-nums')}
-                  >
-                    {truncated(
-                      columnIndex,
-                      columnIndex === 0 && definition.dimensions.length > 0
-                        ? 'Summary'
-                        : columnIndex < definition.dimensions.length
-                          ? ''
-                          : formatValue(summary[column.key], column),
-                    )}
-                  </TableCell>
-                ))}
+                {columns.map((column, index) =>
+                  plainCell(
+                    column,
+                    index,
+                    index === 0 && definition.dimensions.length > 0
+                      ? 'Summary'
+                      : index < definition.dimensions.length
+                        ? ''
+                        : formatValue(summary[column.key], column),
+                    cellClass,
+                  ),
+                )}
               </TableRow>
             ) : null}
           </TableBody>
@@ -1746,17 +1763,14 @@ export function Result({
               </TableRow>
               {tableComparisonRows.map((row, index) => (
                 <TableRow key={index}>
-                  {tableColumns.map((column, columnIndex) => (
-                    <TableCell
-                      key={column.key}
-                      className={cn(
-                        compact && cellClass,
-                        column.kind === 'metric' && 'text-right tabular-nums',
-                      )}
-                    >
-                      {truncated(columnIndex, formatValue(row[column.key], column))}
-                    </TableCell>
-                  ))}
+                  {tableColumns.map((column, index) =>
+                    plainCell(
+                      column,
+                      index,
+                      formatValue(row[column.key], column),
+                      compact ? cellClass : undefined,
+                    ),
+                  )}
                 </TableRow>
               ))}
             </TableBody>

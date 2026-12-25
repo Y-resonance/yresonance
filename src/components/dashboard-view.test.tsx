@@ -280,17 +280,20 @@ describe('widget result rendering', () => {
       ...base,
       type: 'table',
       dimensions: [{ fieldId: 'month' }],
-      metrics: [metric],
+      metrics: [{ ...metric, resizedWidth: 48 }],
       resultLimit: { mode: 'pagination', amount: 20 },
       showSummaryRow: true,
       comparison: { mode: 'previousYear' },
     };
     const markup = render(
       definition,
-      [{ dimension_1: 'Jan', metric_1: 10 }],
-      [{ dimension_1: 'Jan', metric_1: 5 }],
-      { metric_1: 10 },
+      [{ dimension_1: 'Jan', metric_1: null }],
+      [{ dimension_1: 'Jan', metric_1: 1234567 }],
+      { metric_1: 2345678 },
     );
+    expect(markup).toContain('title="1,234,567"');
+    expect(markup).toContain('title="2,345,678"');
+    expect(markup).toContain('title="null"');
     expect(markup).toContain('Summary');
     expect(markup).toContain('Previous year');
   });
