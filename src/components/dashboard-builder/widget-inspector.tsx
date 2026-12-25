@@ -434,6 +434,19 @@ export function WidgetSettings({
         </Field>
       ) : null}
       <Separator />
+      {definition.type === 'pie' ||
+      definition.type === 'bar' ||
+      definition.type === 'line' ||
+      definition.type === 'combo' ? (
+        <Field orientation="horizontal">
+          <FieldLabel htmlFor={`data-labels-${widget.id}`}>Show data labels</FieldLabel>
+          <Switch
+            id={`data-labels-${widget.id}`}
+            checked={definition.showDataLabels ?? definition.type === 'pie'}
+            onCheckedChange={(showDataLabels) => void commit({ ...definition, showDataLabels })}
+          />
+        </Field>
+      ) : null}
       <AppearanceSettings
         value={definition.appearance}
         inherited={resolveAppearance(theme, undefined)}

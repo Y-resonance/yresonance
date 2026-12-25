@@ -1,4 +1,5 @@
 import { ReportTable, ColumnHandle, type SaveTable } from './report-table';
+import { ChartDataLabel } from './chart-data-label';
 import { WidgetMenu, useExportControls, useExportSnapshot } from './export/actions';
 import type { WidgetQueryResult } from '#/domain/export-data';
 import { browserAnalytics } from '#/analytics/browser';
@@ -18,6 +19,7 @@ import {
   Cell,
   ComposedChart,
   Label,
+  LabelList,
   Line,
   LineChart,
   Pie,
@@ -1940,6 +1942,29 @@ export function Result({
       }
     : undefined;
   const drillClass = drill ? 'cursor-pointer' : undefined;
+  const showLabels = definition.showDataLabels ?? definition.type === 'pie';
+  const chartMargin = showLabels
+    ? { top: definition.type === 'combo' ? 38 : 24, right: 5, bottom: 5, left: 5 }
+    : undefined;
+  const labels = (item: (typeof series)[number]) =>
+    showLabels ? (
+      <LabelList
+        dataKey={item.key}
+        content={({ viewBox, index, value }) => {
+          const row = index === undefined ? undefined : chartRows[index];
+          if (!viewBox || !row || value == null) return <></>;
+          return (
+            <ChartDataLabel
+              box={viewBox}
+              category={formatAxisValue(row[dimension.key], dimension)}
+              offset={definition.type === 'combo' && item.mark === 'line' ? 24 : 7}
+              value={formatValue(value, item.column)}
+              color={definition.type === 'pie' ? String(row.fill) : undefined}
+            />
+          );
+        }}
+      />
+    ) : null;
   const tooltip = (
     <ChartTooltip
       content={
@@ -1966,7 +1991,8 @@ export function Result({
         role="img"
         aria-label={`${definition.title} chart`}
         className={cn(
-          'mx-auto aspect-square max-h-72 md:h-full md:max-h-full md:min-h-0',
+          'h-72 w-full md:h-full md:min-h-0',
+          showLabels && chartRows.every((row) => row[series[0]!.key] != null) && 'labeled-pie',
           drillClass,
         )}
         config={config}
@@ -1979,8 +2005,11 @@ export function Result({
             dataKey={series[0]?.key ?? ''}
             nameKey={pieLegendKey}
             fill={`var(--color-${series[0]?.key ?? ''})`}
+            outerRadius={showLabels ? '62%' : '80%'}
             isAnimationActive={false}
-          />
+          >
+            {series[0] && labels(series[0])}
+          </Pie>
           <ChartLegend content={<ChartLegendContent nameKey={pieLegendKey} />} />
         </PieChart>
       </ChartContainer>
@@ -1993,7 +2022,7 @@ export function Result({
         className={cn('h-72 w-full md:h-full md:min-h-0', drillClass)}
         config={config}
       >
-        <BarChart data={chartRows}>
+        <BarChart data={chartRows} margin={chartMargin}>
           <CartesianGrid vertical={false} />
           <XAxis
             dataKey={dimension.key}
@@ -2011,6 +2040,7 @@ export function Result({
               radius={6}
               isAnimationActive={false}
             >
+              {labels(item)}
               {barCellColors?.map((key) => (
                 <Cell key={key} fill={`var(--color-${key})`} />
               ))}
@@ -2036,7 +2066,7 @@ export function Result({
         className="h-72 w-full md:h-full md:min-h-0"
         config={config}
       >
-        <ComposedChart data={chartRows}>
+        <ComposedChart data={chartRows} margin={chartMargin}>
           <CartesianGrid vertical={false} />
           <XAxis
             dataKey={dimension.key}
@@ -2072,7 +2102,9 @@ export function Result({
                 fillOpacity={item.isComparison ? 0.5 : 1}
                 radius={6}
                 isAnimationActive={false}
-              />
+              >
+                {labels(item)}
+              </Bar>
             ) : (
               <Line
                 key={item.key}
@@ -2083,7 +2115,9 @@ export function Result({
                 strokeDasharray={item.isComparison ? '4 4' : undefined}
                 dot={false}
                 isAnimationActive={false}
-              />
+              >
+                {labels(item)}
+              </Line>
             ),
           )}
           <ChartLegend content={<ChartLegendContent />} />
@@ -2100,6 +2134,7 @@ export function Result({
       config={config}
     >
       <LineChart
+        margin={chartMargin}
         data={chartRows}
         // No active index means the click was outside the plot, for example on the legend.
         onClick={
@@ -2145,7 +2180,9 @@ export function Result({
             strokeDasharray={item.isComparison ? '4 4' : undefined}
             dot={false}
             isAnimationActive={false}
-          />
+          >
+            {labels(item)}
+          </Line>
         ))}
         <ChartLegend content={<ChartLegendContent />} />
       </LineChart>

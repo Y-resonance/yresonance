@@ -79,6 +79,7 @@ export function withoutCardPresentation(definition: WidgetDefinition) {
     valueStyle: _valueStyle,
     tableStyle: _tableStyle,
     autoHeight: _autoHeight,
+    showDataLabels: _showDataLabels,
     ...query
   } = definition as WidgetDefinition & {
     title?: string;
@@ -87,6 +88,7 @@ export function withoutCardPresentation(definition: WidgetDefinition) {
     valueStyle?: unknown;
     tableStyle?: unknown;
     autoHeight?: unknown;
+    showDataLabels?: unknown;
   };
   if (query.type === 'table') {
     const withoutWidth = <
