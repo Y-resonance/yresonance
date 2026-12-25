@@ -3,18 +3,19 @@ import { useFailedText } from '#/components/dashboard-builder/text-drafts';
 import { actionFailed } from '#/components/action-feedback';
 import { DashboardSession, ExportButton } from '#/components/export/actions';
 import { DashboardRefreshButton } from '#/components/dashboard-query-refresh';
-import { setPageNavigationLocked, useTrackPageView } from '#/components/dashboard-pages';
+import { useTrackPageView } from '#/hooks/use-track-page-view';
+import { setPageNavigationLocked } from '#/components/dashboard-pages';
 import { dashboardWidgets } from '#/domain/schema';
 import { activeDashboardPage } from '#/domain/dashboard-pages';
 import { createSerialQueue } from '#/domain/serial-queue';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { SettingsIcon } from 'lucide-react';
-import { useCallback, useEffect, useState, useRef } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState, useRef } from 'react';
 import { z } from 'zod';
 import { useApi } from '#/api/query';
 import { AppShell } from '#/components/app-shell';
 import { Alert, AlertDescription } from '#/components/ui/alert';
-import { DashboardBuilder, type DashboardSaveStatus } from '#/components/dashboard-builder';
+import type { DashboardSaveStatus } from '#/components/dashboard-builder';
 import { type DashboardPayload, useDashboardPayload } from '#/components/dashboard-payload';
 import { DashboardSharing } from '#/components/dashboard-sharing';
 import {
@@ -41,6 +42,10 @@ import { stableStringify } from '#/domain/hash';
 import { pageTitle, usePageTitle } from '#/lib/page-title';
 import { useWebMcpTools } from '#/webmcp/use-webmcp-tools';
 import { appName } from '#/lib/app-name';
+
+const DashboardBuilder = lazy(async () => ({
+  default: (await import('#/components/dashboard-builder')).DashboardBuilder,
+}));
 
 export const Route = createFileRoute('/dashboards/$dashboardId')({
   validateSearch: z.object({
@@ -69,7 +74,11 @@ function DashboardPage() {
   const { data } = useDashboardPayload(dashboardId);
   return (
     <AppShell requireWorkspace title={data?.dashboard.name}>
-      <DashboardContent key={dashboardId} />
+      <main className="mx-auto w-full max-w-[100rem] px-4 pt-3 pb-6 sm:px-6">
+        <Suspense fallback={<LoadingState />}>
+          <DashboardContent key={dashboardId} />
+        </Suspense>
+      </main>
     </AppShell>
   );
 }
@@ -250,145 +259,141 @@ function DashboardContent() {
       disabled={saveStatus !== 'saved'}
       inputsRevision={queryInputsRevision}
     >
-      <main className="mx-auto w-full max-w-[100rem] px-4 pt-3 pb-6 sm:px-6">
-        {/* A failed refresh must not take down a loaded dashboard, so it shows an alert instead. */}
-        {!payload ? (
-          loadError ? (
-            <ErrorState error={loadError} />
-          ) : (
-            <LoadingState />
-          )
+      {/* A failed refresh must not take down a loaded dashboard, so it shows an alert instead. */}
+      {!payload ? (
+        loadError ? (
+          <ErrorState error={loadError} />
         ) : (
-          <div className="flex flex-col gap-3">
-            {/* The dashboard name sits in the app header. The editor controls stay put in both
+          <LoadingState />
+        )
+      ) : (
+        <div className="flex flex-col gap-3">
+          {/* The dashboard name sits in the app header. The editor controls stay put in both
               modes so the switch never moves under the cursor, even though a real viewer sees
               neither of them. */}
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-              <div className="flex items-center gap-1 max-sm:w-full">
-                <DataAvailability
-                  dashboardId={dashboardId}
-                  pageId={activePage?.id}
-                  version={payload.dashboard.updatedAt}
-                />
-                <DashboardRefreshButton />
-                {canEdit && (
-                  <div className="ml-1 flex shrink-0 items-center sm:ml-2">
-                    <PresentEditors editors={presence.editors} />
-                    <SaveStatusIndicator status={saveStatus} />
-                  </div>
-                )}
-              </div>
-              {!canEdit && <ExportButton />}
-              {canEdit ? (
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 max-sm:w-full sm:gap-x-5">
-                  <Label className="text-muted-foreground" htmlFor="viewer-mode">
-                    <span>
-                      Viewer<span className="max-sm:sr-only"> mode</span>
-                    </span>
-                    <Switch
-                      id="viewer-mode"
-                      checked={previewingAsViewer}
-                      onCheckedChange={(checked) =>
-                        void navigate({
-                          search: (current) => ({
-                            ...current,
-                            preview: checked ? ('viewer' as const) : undefined,
-                          }),
-                        })
-                      }
-                    />
-                  </Label>
-                  <div className="ml-auto flex items-center text-muted-foreground sm:gap-1">
-                    <DuplicateDashboard
-                      dashboard={{
-                        id: dashboardId,
-                        name: payload.dashboard.name,
-                        dataSourceIds: [
-                          ...new Set(
-                            dashboardWidgets(payload.dashboard).flatMap((widget) =>
-                              'dataSourceId' in widget.definition
-                                ? [widget.definition.dataSourceId]
-                                : [],
-                            ),
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <div className="flex items-center gap-1 max-sm:w-full">
+              <DataAvailability
+                dashboardId={dashboardId}
+                pageId={activePage?.id}
+                version={payload.dashboard.updatedAt}
+              />
+              <DashboardRefreshButton />
+              {canEdit && (
+                <div className="ml-1 flex shrink-0 items-center sm:ml-2">
+                  <PresentEditors editors={presence.editors} />
+                  <SaveStatusIndicator status={saveStatus} />
+                </div>
+              )}
+            </div>
+            {!canEdit && <ExportButton />}
+            {canEdit ? (
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 max-sm:w-full sm:gap-x-5">
+                <Label className="text-muted-foreground" htmlFor="viewer-mode">
+                  <span>
+                    Viewer<span className="max-sm:sr-only"> mode</span>
+                  </span>
+                  <Switch
+                    id="viewer-mode"
+                    checked={previewingAsViewer}
+                    onCheckedChange={(checked) =>
+                      void navigate({
+                        search: (current) => ({
+                          ...current,
+                          preview: checked ? ('viewer' as const) : undefined,
+                        }),
+                      })
+                    }
+                  />
+                </Label>
+                <div className="ml-auto flex items-center text-muted-foreground sm:gap-1">
+                  <DuplicateDashboard
+                    dashboard={{
+                      id: dashboardId,
+                      name: payload.dashboard.name,
+                      dataSourceIds: [
+                        ...new Set(
+                          dashboardWidgets(payload.dashboard).flatMap((widget) =>
+                            'dataSourceId' in widget.definition
+                              ? [widget.definition.dataSourceId]
+                              : [],
                           ),
-                        ],
-                      }}
-                      dataSources={payload.dataSources}
-                      disabled={saveStatus !== 'saved'}
+                        ),
+                      ],
+                    }}
+                    dataSources={payload.dataSources}
+                    disabled={saveStatus !== 'saved'}
+                  />
+                  <ExportButton compact />
+                  <DashboardActionTooltip label="Settings">
+                    <Link
+                      className={buttonVariants({ variant: 'ghost', size: 'icon' })}
+                      aria-label="Settings"
+                      to="/dashboards/$dashboardId/settings"
+                      params={{ dashboardId }}
+                      search={{ page: search.page }}
+                    >
+                      <SettingsIcon />
+                    </Link>
+                  </DashboardActionTooltip>
+                  <div className="ml-1 text-foreground">
+                    <DashboardSharing
+                      dashboardId={dashboardId}
+                      sharing={payload.sharing ?? { links: [], grants: [] }}
+                      refresh={refreshSharing}
                     />
-                    <ExportButton compact />
-                    <DashboardActionTooltip label="Settings">
-                      <Link
-                        className={buttonVariants({ variant: 'ghost', size: 'icon' })}
-                        aria-label="Settings"
-                        to="/dashboards/$dashboardId/settings"
-                        params={{ dashboardId }}
-                        search={{ page: search.page }}
-                      >
-                        <SettingsIcon />
-                      </Link>
-                    </DashboardActionTooltip>
-                    <div className="ml-1 text-foreground">
-                      <DashboardSharing
-                        dashboardId={dashboardId}
-                        sharing={payload.sharing ?? { links: [], grants: [] }}
-                        refresh={refreshSharing}
-                      />
-                    </div>
                   </div>
                 </div>
-              ) : null}
-            </div>
-            {activePage ? null : (
-              <p className="text-sm text-muted-foreground">No published pages.</p>
-            )}
-            {loadError ? (
-              <Alert variant="destructive">
-                <AlertDescription>{loadError}</AlertDescription>
-              </Alert>
-            ) : null}
-            {activePage ? (
-              editing ? (
-                <DashboardBuilder
-                  key={activePage.id}
-                  controlState={builderControlState}
-                  setControlState={setBuilderControlState}
-                  dashboard={payload.dashboard}
-                  pageId={activePage.id}
-                  dataSources={payload.dataSources}
-                  assets={payload.assets}
-                  refresh={refresh}
-                  onSaveStatusChange={setSaveStatus}
-                  locks={presence.locks}
-                  claim={presence.claim}
-                />
-              ) : (
-                <DashboardView
-                  dashboard={displayedDashboard!}
-                  pageId={activePage.id}
-                  assets={payload.assets}
-                  sorts={sorts}
-                  onSortsChange={canEdit ? undefined : changeSorts}
-                  onSaveSort={canEdit ? saveSort : undefined}
-                  dateRange={parseDateRangeSearch(search.dateRange)}
-                  onDateRangeChange={(range) => {
-                    const defaultRange = dashboardDateControlRange(payload.dashboard);
-                    void navigate({
-                      search: (current) => ({
-                        ...current,
-                        dateRange:
-                          defaultRange && sameDateRange(defaultRange, range)
-                            ? undefined
-                            : dateRangeSearchValue(range),
-                      }),
-                    });
-                  }}
-                />
-              )
+              </div>
             ) : null}
           </div>
-        )}
-      </main>
+          {activePage ? null : <p className="text-sm text-muted-foreground">No published pages.</p>}
+          {loadError ? (
+            <Alert variant="destructive">
+              <AlertDescription>{loadError}</AlertDescription>
+            </Alert>
+          ) : null}
+          {activePage ? (
+            editing ? (
+              <DashboardBuilder
+                key={activePage.id}
+                controlState={builderControlState}
+                setControlState={setBuilderControlState}
+                dashboard={payload.dashboard}
+                pageId={activePage.id}
+                dataSources={payload.dataSources}
+                assets={payload.assets}
+                refresh={refresh}
+                onSaveStatusChange={setSaveStatus}
+                locks={presence.locks}
+                claim={presence.claim}
+              />
+            ) : (
+              <DashboardView
+                dashboard={displayedDashboard!}
+                pageId={activePage.id}
+                assets={payload.assets}
+                sorts={sorts}
+                onSortsChange={canEdit ? undefined : changeSorts}
+                onSaveSort={canEdit ? saveSort : undefined}
+                dateRange={parseDateRangeSearch(search.dateRange)}
+                onDateRangeChange={(range) => {
+                  const defaultRange = dashboardDateControlRange(payload.dashboard);
+                  void navigate({
+                    search: (current) => ({
+                      ...current,
+                      dateRange:
+                        defaultRange && sameDateRange(defaultRange, range)
+                          ? undefined
+                          : dateRangeSearchValue(range),
+                    }),
+                  });
+                }}
+              />
+            )
+          ) : null}
+        </div>
+      )}
     </DashboardSession>
   );
 }

@@ -1,6 +1,7 @@
 import { DashboardSession, ExportButton } from '#/components/export/actions';
 import { DashboardRefreshButton } from '#/components/dashboard-query-refresh';
-import { DashboardPages } from '#/components/dashboard-pages';
+import { useTrackPageView } from '#/hooks/use-track-page-view';
+import { Tabs, TabsList, TabsTrigger } from '#/components/ui/tabs';
 import { DataAvailability } from '#/components/data-availability';
 import { activeDashboardPage } from '#/domain/dashboard-pages';
 import { createFileRoute } from '@tanstack/react-router';
@@ -51,6 +52,8 @@ function SharedDashboard() {
     shareToken: token,
   });
   const dashboard = data?.dashboard;
+  const activePage = dashboard && activeDashboardPage(dashboard, search.page);
+  useTrackPageView(dashboard?.id, activePage?.id, token);
   const error = data ? undefined : queryError?.message;
   usePageTitle(dashboard?.name ?? 'Shared dashboard');
   useWebMcpTools({ dashboardId: dashboard?.id, shareToken: token });
@@ -75,7 +78,7 @@ function SharedDashboard() {
             <div className="flex max-w-full flex-wrap items-center gap-3">
               <DataAvailability
                 dashboardId={dashboard.id}
-                pageId={activeDashboardPage(dashboard, search.page)?.id}
+                pageId={activePage?.id}
                 shareToken={token}
               />
               <DashboardRefreshButton />
@@ -89,16 +92,26 @@ function SharedDashboard() {
           <LoadingState />
         ) : (
           <div className="flex flex-col gap-4">
-            <DashboardPages
-              dashboard={dashboard}
-              pageId={search.page}
-              shareToken={token}
-              onPageChange={(page) =>
-                void navigate({ search: (current) => ({ ...current, page }) })
-              }
-            />
+            {dashboard.pages.length > 1 && (
+              <Tabs
+                value={activePage?.id}
+                onValueChange={(page) =>
+                  void navigate({ search: (current) => ({ ...current, page: String(page) }) })
+                }
+                className="min-w-0 max-w-full overflow-x-auto"
+              >
+                <TabsList variant="line" aria-label="Dashboard pages">
+                  {dashboard.pages.map((item) => (
+                    <TabsTrigger key={item.id} value={item.id}>
+                      {item.name}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              </Tabs>
+            )}
+            {!activePage && <p className="text-sm text-muted-foreground">No published pages.</p>}
             <DashboardView
-              pageId={activeDashboardPage(dashboard, search.page)?.id}
+              pageId={activePage?.id}
               dashboard={dashboard}
               assets={data?.assets}
               shareToken={token}

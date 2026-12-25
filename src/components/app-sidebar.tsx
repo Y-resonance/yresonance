@@ -238,7 +238,7 @@ function DashboardPagesList({
                   align={isMobile ? 'end' : 'start'}
                   className="min-w-44"
                 >
-                  <PageActionItems editor={editor} page={page} direction="vertical" />
+                  <PageActionItems editor={editor} page={page} />
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : null}

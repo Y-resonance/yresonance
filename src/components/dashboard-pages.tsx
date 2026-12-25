@@ -1,34 +1,14 @@
-import { FilterDialog } from './filter-dialog';
 import { ListFilter } from 'lucide-react';
 import { actionFailed } from '#/components/action-feedback';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
 import type { DashboardDocument } from '#/domain/schema';
-import { activeDashboardPage } from '#/domain/dashboard-pages';
 import { useApi } from '#/api/query';
-import { Tabs, TabsList, TabsTrigger } from './ui/tabs';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Field, FieldLabel, FieldGroup } from './ui/field';
 import { Switch } from './ui/switch';
-import {
-  ArrowDown,
-  ArrowLeft,
-  ArrowRight,
-  ArrowUp,
-  Eye,
-  EyeOff,
-  Pencil,
-  Plus,
-  Settings2,
-  Trash2,
-} from 'lucide-react';
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-} from './ui/dropdown-menu';
+import { ArrowDown, ArrowUp, Eye, EyeOff, Pencil, Trash2 } from 'lucide-react';
+import { DropdownMenuGroup, DropdownMenuItem } from './ui/dropdown-menu';
 import {
   Dialog,
   DialogContent,
@@ -39,16 +19,9 @@ import {
 } from './ui/dialog';
 import { Alert, AlertDescription } from './ui/alert';
 
-/** Records a view of the open page. Share links pass their token. */
-export function useTrackPageView(dashboardId?: string, pageId?: string, shareToken?: string) {
-  const callApi = useApi();
-  useEffect(() => {
-    if (!dashboardId || !pageId) return;
-    void callApi({ action: 'trackPageView', dashboardId, pageId, shareToken }).catch(
-      () => undefined,
-    );
-  }, [dashboardId, pageId, shareToken, callApi]);
-}
+const FilterDialog = lazy(async () => ({
+  default: (await import('./filter-dialog')).FilterDialog,
+}));
 
 // Page switches wait for a running builder save, as they did with the tabs. The dashboard route
 // reports its saving state here because the sidebar renders outside the route.
@@ -75,8 +48,8 @@ export function usePageNavigationLocked() {
 type Page = DashboardDocument['pages'][number];
 
 /**
- * Add, rename, hide, reorder and remove for a dashboard's pages. The page tabs and the sidebar
- * each render `PageActionItems` per page and one `PageEditorDialog` from the returned editor.
+ * Add, rename, hide, reorder and remove for a dashboard's pages. The sidebar
+ * renders `PageActionItems` per page and one `PageEditorDialog` from the returned editor.
  */
 export function usePageEditor({
   dashboard,
@@ -183,19 +156,8 @@ export function usePageEditor({
 
 type PageEditor = ReturnType<typeof usePageEditor>;
 
-/** Menu entries for one page. Tabs order pages left to right, the sidebar top to bottom. */
-export function PageActionItems({
-  editor,
-  page,
-  direction,
-}: {
-  editor: PageEditor;
-  page: Page;
-  direction: 'horizontal' | 'vertical';
-}) {
+export function PageActionItems({ editor, page }: { editor: PageEditor; page: Page }) {
   const { pages } = editor.dashboard;
-  const Back = direction === 'horizontal' ? ArrowLeft : ArrowUp;
-  const Forward = direction === 'horizontal' ? ArrowRight : ArrowDown;
   return (
     <DropdownMenuGroup>
       <DropdownMenuItem onClick={() => editor.startRename(page)}>
@@ -211,15 +173,15 @@ export function PageActionItems({
         {page.hidden ? 'Publish page' : 'Hide page'}
       </DropdownMenuItem>
       <DropdownMenuItem disabled={pages[0]?.id === page.id} onClick={() => editor.move(page, -1)}>
-        <Back aria-hidden="true" />
-        {direction === 'horizontal' ? 'Move left' : 'Move up'}
+        <ArrowUp aria-hidden="true" />
+        Move up
       </DropdownMenuItem>
       <DropdownMenuItem
         disabled={pages.at(-1)?.id === page.id}
         onClick={() => editor.move(page, 1)}
       >
-        <Forward aria-hidden="true" />
-        {direction === 'horizontal' ? 'Move right' : 'Move down'}
+        <ArrowDown aria-hidden="true" />
+        Move down
       </DropdownMenuItem>
       <DropdownMenuItem
         variant="destructive"
@@ -244,13 +206,15 @@ export function PageEditorDialog({ editor }: { editor: PageEditor }) {
   }, [dialog, filterPage, editor.close]);
   if (dialog?.kind === 'filters')
     return !filterPage ? null : (
-      <FilterDialog
-        dashboard={editor.dashboard}
-        page={filterPage}
-        sources={editor.dataSources}
-        close={editor.close}
-        refresh={editor.refresh}
-      />
+      <Suspense fallback={null}>
+        <FilterDialog
+          dashboard={editor.dashboard}
+          page={filterPage}
+          sources={editor.dataSources}
+          close={editor.close}
+          refresh={editor.refresh}
+        />
+      </Suspense>
     );
   return (
     <Dialog open={Boolean(dialog)} onOpenChange={(open) => (open ? undefined : editor.close())}>
@@ -323,96 +287,5 @@ export function PageEditorDialog({ editor }: { editor: PageEditor }) {
         )}
       </DialogContent>
     </Dialog>
-  );
-}
-
-/** Page tabs above a dashboard. Share links use them; the workspace lists pages in the sidebar. */
-export function DashboardPages({
-  dashboard,
-  pageId,
-  onPageChange,
-  canEdit = false,
-  disabled = false,
-  shareToken,
-  refresh,
-}: {
-  dashboard: DashboardDocument;
-  pageId?: string;
-  onPageChange: (id: string) => void;
-  canEdit?: boolean;
-  disabled?: boolean;
-  shareToken?: string;
-  refresh?: () => Promise<void>;
-}) {
-  const page = activeDashboardPage(dashboard, pageId);
-  const editor = usePageEditor({ dashboard, pageId: page?.id, onPageChange, refresh });
-  const { saving } = editor;
-  useTrackPageView(dashboard.id, page?.id, shareToken);
-
-  return (
-    <>
-      {dashboard.pages.length > 1 || canEdit ? (
-        <Tabs
-          value={page?.id}
-          onValueChange={(value) => onPageChange(String(value))}
-          className="min-w-0 max-w-full overflow-x-auto"
-        >
-          <TabsList variant="line" aria-label="Dashboard pages">
-            {dashboard.pages.map((item) => (
-              // The actions button overlays the active tab's reserved right padding, so it reads
-              // as part of that page (and its underline) without nesting a button in the tab.
-              <div key={item.id} className="relative flex h-full items-center">
-                <TabsTrigger
-                  value={item.id}
-                  disabled={disabled || saving}
-                  className={canEdit && item.id === page?.id ? 'pr-7' : undefined}
-                >
-                  {item.name}
-                  {item.hidden ? ' (draft)' : ''}
-                </TabsTrigger>
-                {canEdit && item.id === page?.id ? (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger
-                      render={
-                        <Button
-                          variant="ghost"
-                          size="icon-xs"
-                          className="absolute right-0.5 text-muted-foreground hover:text-foreground"
-                        />
-                      }
-                      aria-label={`Page actions for ${item.name}`}
-                      disabled={disabled || saving}
-                    >
-                      <Settings2 className="size-3.5" />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent className="min-w-44">
-                      <PageActionItems editor={editor} page={item} direction="horizontal" />
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                ) : null}
-              </div>
-            ))}
-            {canEdit ? (
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Add page"
-                disabled={disabled || saving}
-                onClick={editor.startAdd}
-              >
-                <Plus />
-              </Button>
-            ) : null}
-          </TabsList>
-        </Tabs>
-      ) : null}
-      {editor.error && !editor.dialog ? (
-        <Alert variant="destructive">
-          <AlertDescription>{editor.error}</AlertDescription>
-        </Alert>
-      ) : null}
-      {!page ? <p className="text-sm text-muted-foreground">No published pages.</p> : null}
-      <PageEditorDialog editor={editor} />
-    </>
   );
 }

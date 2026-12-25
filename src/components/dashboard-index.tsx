@@ -1,3 +1,4 @@
+import { usePrefetchDashboard } from './dashboard-payload';
 import { actionFailed } from '#/components/action-feedback';
 import { createColumnHelper, sortFn_alphanumeric, useTable } from '@tanstack/react-table';
 import { Link } from '@tanstack/react-router';
@@ -66,6 +67,11 @@ const columns = helper.columns([
 
 export default function DashboardIndex() {
   const callApi = useApi();
+  const prefetchDashboard = usePrefetchDashboard();
+  function prefetch(dashboard: Dashboard) {
+    prefetchDashboard(dashboard.id);
+    if (dashboard.canEdit) void import('./dashboard-builder').catch(() => undefined);
+  }
   const {
     data,
     error: queryError,
@@ -244,6 +250,8 @@ export default function DashboardIndex() {
                           <Link
                             className="font-medium hover:underline"
                             to="/dashboards/$dashboardId"
+                            onMouseEnter={() => prefetch(dashboard)}
+                            onFocus={() => prefetch(dashboard)}
                             params={{ dashboardId: dashboard.id }}
                           >
                             {dashboard.name}

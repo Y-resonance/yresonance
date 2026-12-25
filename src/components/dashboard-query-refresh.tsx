@@ -7,6 +7,9 @@ const RefreshContext = createContext({
   revision: 0,
   inputsRevision: 0,
   changePending: (_delta: number) => {},
+});
+
+const RefreshButtonContext = createContext({
   pending: 0,
   refresh: () => {},
 });
@@ -26,14 +29,16 @@ export function DashboardQueryRefresh({
   const changePending = useCallback((delta: number) => setPending((count) => count + delta), []);
   const refresh = useCallback(() => setRevision((value) => value + 1), []);
   return (
-    <RefreshContext.Provider value={{ revision, inputsRevision, pending, changePending, refresh }}>
-      {children}
+    <RefreshContext.Provider value={{ revision, inputsRevision, changePending }}>
+      <RefreshButtonContext.Provider value={{ pending, refresh }}>
+        {children}
+      </RefreshButtonContext.Provider>
     </RefreshContext.Provider>
   );
 }
 
 export function DashboardRefreshButton() {
-  const { pending, refresh } = useContext(RefreshContext);
+  const { pending, refresh } = useContext(RefreshButtonContext);
   return (
     <DashboardActionTooltip label="Fetch fresh data">
       <Button

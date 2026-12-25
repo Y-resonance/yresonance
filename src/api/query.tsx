@@ -76,7 +76,7 @@ export function apiQueryOptions<T>(
   });
 }
 
-function useApiScope() {
+export function useApiScope() {
   const { sessionId, userId, orgId, isLoaded } = useAuth();
   return {
     scope: JSON.stringify([sessionId, userId, orgId]),
