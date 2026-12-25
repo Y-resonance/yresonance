@@ -1,3 +1,4 @@
+import { pivotWidthKey } from '#/domain/widget-results';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Table } from './ui/table';
 import type { WidgetDefinition } from '#/domain/schema';
@@ -6,10 +7,6 @@ import { cn } from '#/lib/utils';
 
 type Definition = Extract<WidgetDefinition, { type: 'table' }>;
 export type SaveTable = (next: Definition) => void;
-
-export function pivotWidthKey(fieldId: string, value: string) {
-  return JSON.stringify([fieldId, value]);
-}
 
 function headings(table: HTMLTableElement) {
   return Array.from(table.querySelectorAll<HTMLTableCellElement>('thead th[data-leaf]'));
@@ -60,11 +57,14 @@ export function ReportTable({
         );
       }
       container.scrollLeft = scroll;
-      headings(table).forEach((cell) =>
-        cell
-          .querySelector('[data-column-handle]')
-          ?.setAttribute('aria-valuenow', String(cell.offsetWidth)),
-      );
+      for (const cell of headings(table)) {
+        const handle = cell.querySelector('[data-column-handle]');
+        if (!handle) continue;
+        const width = cell.offsetWidth;
+        handle.setAttribute('aria-valuenow', String(width));
+        handle.setAttribute('aria-valuemin', String(Math.min(width, 48)));
+        handle.setAttribute('aria-valuemax', String(Math.max(width, 640)));
+      }
     }
     sync();
     let lastWidth = container.clientWidth;
@@ -95,6 +95,12 @@ export function ReportTable({
 }
 
 const clamp = (value: number) => Math.max(48, Math.min(640, Math.round(value)));
+
+// Automatic columns can already be outside the range accepted by saved widths.
+function resize(start: number, delta: number) {
+  const width = clamp(start + delta);
+  return (width - start) * delta > 0 ? width : start;
+}
 
 export function ColumnHandle({
   definition,
@@ -186,12 +192,9 @@ export function ColumnHandle({
         if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
         e.preventDefault();
         const step = e.shiftKey ? 10 : 1;
-        commit(
-          clamp(
-            e.currentTarget.closest('th')!.offsetWidth + (e.key === 'ArrowRight' ? step : -step),
-          ),
-          'keyboard',
-        );
+        const start = e.currentTarget.closest('th')!.offsetWidth;
+        const width = resize(start, e.key === 'ArrowRight' ? step : -step);
+        if (width !== start) commit(width, 'keyboard');
       }}
       onPointerDown={(e) => {
         if (e.button !== 0 || !e.isPrimary) return;
@@ -212,7 +215,7 @@ export function ColumnHandle({
       onPointerMove={(e) => {
         const start = drag.current;
         if (!start || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
-        const width = clamp(start.widths[index]! + e.clientX - start.x);
+        const width = resize(start.widths[index]!, e.clientX - start.x);
         layout(
           start.table,
           start.widths.map((w, i) => (i === index ? width : w)),
@@ -222,10 +225,11 @@ export function ColumnHandle({
       onPointerUp={(e) => {
         const start = drag.current;
         if (!start || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
-        if (e.clientX !== start.x) {
+        const width = resize(start.widths[index]!, e.clientX - start.x);
+        if (width !== start.widths[index]) {
           drag.current = null;
           delete e.currentTarget.dataset.dragging;
-          commit(clamp(start.widths[index]! + e.clientX - start.x), 'drag');
+          commit(width, 'drag');
         }
       }}
       onLostPointerCapture={(e) => {

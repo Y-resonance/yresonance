@@ -32,7 +32,7 @@ import {
 import { dateBucketTarget, resolveDateGranularity } from '#/domain/date-granularity';
 import { hashJson } from '#/domain/hash';
 import { widgetDependencyState, queryCacheState } from '#/domain/cache';
-import { alignDateComparisonRows } from '#/domain/widget-results';
+import { alignDateComparisonRows, pivotWidthKey, valueKey } from '#/domain/widget-results';
 import { ApiError } from './errors';
 import { type DataSourceRecord, type FieldRecord } from '#/query/types';
 import { formulaTypeForSemanticType } from '#/query/formula';
@@ -73,7 +73,41 @@ export async function queryWidget(
   sort?: WidgetSort,
 ) {
   const access = await authorizeDashboard(dashboardId, 'viewer', shareToken);
-  return queryDashboardWidget(access.document, widgetId, state, page, refresh, drillPath, sort);
+  const result: WidgetQueryResult = await queryDashboardWidget(
+    access.document,
+    widgetId,
+    state,
+    page,
+    refresh,
+    drillPath,
+    sort,
+  );
+  if (access.role !== 'viewer') return result;
+  const { definition } = widgetById(access.document, widgetId);
+  if (
+    definition.type !== 'table' ||
+    !definition.pivotDimension ||
+    !definition.metrics.some((metric) => metric.pivotWidths)
+  )
+    return result;
+  // Resolve only groups in this response, after reading the shared query cache.
+  const pivot = result.columns[definition.dimensions.length];
+  if (!pivot) return result;
+  const keys = new Set(
+    [...result.rows, ...(result.comparisonRows ?? [])].map((row) =>
+      pivotWidthKey(definition.pivotDimension!.fieldId, valueKey(row[pivot.key])),
+    ),
+  );
+  result.columns
+    .filter((column) => column.kind === 'metric')
+    .forEach((column, index) => {
+      const saved = definition.metrics[index]?.pivotWidths;
+      if (saved)
+        column.pivotWidths = Object.fromEntries(
+          Object.entries(saved).filter(([key]) => keys.has(key)),
+        );
+    });
+  return result;
 }
 
 // Excel reads every page against the same authorized dashboard revision.

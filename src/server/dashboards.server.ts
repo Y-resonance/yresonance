@@ -1,3 +1,4 @@
+import { widgetMetrics } from '#/domain/query-result';
 import { isIncompleteFilterCondition } from '#/domain/widget-editing';
 import { groups, filterUses, filterError, scopedDefinition } from '#/domain/filters';
 import { loadQueryContext } from './records.server';
@@ -167,8 +168,11 @@ export async function getDashboard(id: string, shareToken?: string, includeShari
       const resolved = scopedDefinition(access.document, widget.definition, undefined, page.id);
       if (resolved !== widget.definition)
         widget.definitionHash = await hashJson([widget.definitionHash, resolved]);
-      if (access.role === 'viewer' && 'dataSourceId' in widget.definition)
+      if (access.role === 'viewer' && 'dataSourceId' in widget.definition) {
         delete widget.definition.filterIds;
+        // Saved keys can name groups no longer visible to this viewer.
+        for (const metric of widgetMetrics(widget.definition)) delete metric.pivotWidths;
+      }
     }
     if (access.role === 'viewer') delete page.filterIds;
   }

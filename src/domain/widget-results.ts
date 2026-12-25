@@ -50,6 +50,10 @@ export function pieBreakdownRows(rows: Record<string, unknown>[]) {
   }));
 }
 
+export function pivotWidthKey(fieldId: string, value: string) {
+  return JSON.stringify([fieldId, value]);
+}
+
 interface PivotTableSeries {
   key: string;
   label: string;
@@ -234,7 +238,7 @@ function bucketStart(date: Date, granularity: ResolvedDateGranularity) {
   return result;
 }
 
-function valueKey(value: unknown) {
+export function valueKey(value: unknown) {
   if (value === null) return 'null:';
   if (value instanceof Date) return `date:${value.toISOString()}`;
   return `${typeof value}:${String(value)}`;

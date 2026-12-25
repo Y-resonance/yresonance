@@ -1,4 +1,4 @@
-import { ReportTable, ColumnHandle, pivotWidthKey, type SaveTable } from './report-table';
+import { ReportTable, ColumnHandle, type SaveTable } from './report-table';
 import { WidgetMenu, useExportControls, useExportSnapshot } from './export/actions';
 import type { WidgetQueryResult } from '#/domain/export-data';
 import { browserAnalytics } from '#/analytics/browser';
@@ -106,6 +106,7 @@ import {
   colorScalePosition,
   pieBreakdownRows,
   pivotBreakdownRows,
+  pivotWidthKey,
   pivotTableRows,
   type ScaleBounds,
   withComparisonSeries,
@@ -1477,8 +1478,8 @@ export function Result({
       ...(pivotSeries
         ? pivotSeries.flatMap((series) =>
             definition.metrics.map(
-              (metric) =>
-                metric.pivotWidths?.[
+              (metric, i) =>
+                (metric.pivotWidths ?? metricColumns[i]?.pivotWidths)?.[
                   pivotWidthKey(definition.pivotDimension!.fieldId, series.value)
                 ],
             ),

@@ -41,6 +41,7 @@ export interface QueryResultColumn {
         color: 'positive' | 'warning' | 'negative' | 'neutral';
       }
   >;
+  pivotWidths?: Record<string, number>;
   colorScale?: WidgetMetric['colorScale'];
 }
 
@@ -85,7 +86,7 @@ function widgetDimensions(definition: WidgetDefinition) {
     : [];
 }
 
-function widgetMetrics(definition: WidgetDefinition) {
+export function widgetMetrics(definition: WidgetDefinition) {
   if (
     definition.type === 'scorecard' ||
     definition.type === 'gauge' ||

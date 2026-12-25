@@ -279,6 +279,45 @@ describe('widget queries', () => {
     ).toBe('miss');
   });
 
+  test('share links receive widths only for returned pivot values', async () => {
+    const source = await seedDataSource(await signInToNewWorkspace());
+    const dashboard = await createDashboard();
+    const key = (value: string) => JSON.stringify([source.fieldIds.region, 'string:' + value]);
+    const widget = await addWidget(dashboard.id, {
+      type: 'table',
+      title: 'Sales',
+      dataSourceId: source.id,
+      dateRangeFieldId: source.fieldIds.day,
+      dimensions: [{ fieldId: source.fieldIds.day }],
+      pivotDimension: { fieldId: source.fieldIds.region },
+      metrics: [
+        {
+          source: { kind: 'field', fieldId: source.fieldIds.revenue, aggregation: 'sum' },
+          dataType: 'currency',
+          pivotWidths: { [key('north')]: 90, [key('private')]: 120 },
+        },
+      ],
+      resultLimit: { mode: 'top', amount: 10 },
+    });
+    const link = (await callService({
+      action: 'shareDashboard',
+      dashboardId: dashboard.id,
+      operation: { kind: 'createLink' },
+    })) as { token: string };
+    signOut();
+    const shared = await callService({ action: 'getSharedDashboard', shareToken: link.token });
+    expect(JSON.stringify(shared)).not.toContain('string:private');
+    queryEngine.returnRows([{ dimension_1: '2026-01-01', dimension_2: 'north', metric_1: 10 }]);
+    const result = (await callService({
+      action: 'queryWidget',
+      dashboardId: dashboard.id,
+      widgetId: widget.id,
+      shareToken: link.token,
+    })) as QueryResult;
+    expect(result.columns[2]).toMatchObject({ pivotWidths: { [key('north')]: 90 } });
+    expect(JSON.stringify(result)).not.toContain('string:private');
+  });
+
   test('a paged table reads color scale bounds over the whole result', async () => {
     const workspace = await signInToNewWorkspace();
     const source = await seedDataSource(workspace);
