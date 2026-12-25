@@ -21,6 +21,7 @@ export function trackApiRequest(options: Parameters<typeof exportApiRequest>[0])
 
 function exportApiRequest({
   source,
+  integrationId,
   action,
   request,
   input,
@@ -33,7 +34,8 @@ function exportApiRequest({
   orgId,
 }: {
   request: Request;
-  source?: 'mcp';
+  source?: 'mcp' | 'rest';
+  integrationId?: string;
   action?: string;
   input?: ApiRequest;
   // The successful response, for actions whose outcome is not in the request (see outcomeProperties).
@@ -82,6 +84,7 @@ function exportApiRequest({
     ...(request.headers.get('X-YRESONANCE-TRIGGER') === 'autosave' ? { trigger: 'autosave' } : {}),
     environment: config.environment,
     workspace_id: orgId ?? undefined,
+    integration_id: integrationId,
     $session_id: sessionId,
     ...(input && 'dashboardId' in input ? { dashboard_id: input.dashboardId } : {}),
     ...(input && 'widgetId' in input ? { widget_id: input.widgetId } : {}),

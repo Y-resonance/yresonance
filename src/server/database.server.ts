@@ -82,3 +82,11 @@ function logConnectionFailure(error: Error & { code?: string }) {
 }
 
 export const UPLOAD_CLAIM_LEASE_MS = 60 * 60 * 1000;
+
+// Keep existing service calls (including nested Drizzle savepoints) on the same connection
+// as the revision check and retry receipt.
+export function inTransaction<T>(operation: () => Promise<T>) {
+  const db = database();
+  const config = scopes.getStore()!.config;
+  return db.transaction((tx) => scopes.run({ config, database: tx }, operation));
+}

@@ -275,7 +275,7 @@ export async function createDashboard(request: Extract<ApiRequest, { action: 'cr
 
 // Stores a new dashboard, grants its creator editor access and starts its version history in one
 // transaction.
-async function insertDashboard(document: DashboardDocument) {
+export async function insertDashboard(document: DashboardDocument) {
   await database().transaction(async (tx) => {
     await tx.insert(dashboards).values({
       id: document.id,

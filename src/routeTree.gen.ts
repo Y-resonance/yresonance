@@ -17,6 +17,7 @@ import { Route as MetricsRouteImport } from './routes/metrics'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ReadyRouteImport } from './routes/ready'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as ApiPersonalTokensRouteImport } from './routes/api.personal-tokens'
 import { Route as ApiYresonanceRouteImport } from './routes/api.yresonance'
 import { Route as DashboardsDashboardIdRouteImport } from './routes/dashboards.$dashboardId'
 import { Route as DatasourcesIndexRouteImport } from './routes/datasources.index'
@@ -72,6 +73,11 @@ const ReadyRoute = ReadyRouteImport.update({
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
   path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPersonalTokensRoute = ApiPersonalTokensRouteImport.update({
+  id: '/api/personal-tokens',
+  path: '/api/personal-tokens',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiYresonanceRoute = ApiYresonanceRouteImport.update({
@@ -168,6 +174,7 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof PrivacyRoute
   '/ready': typeof ReadyRoute
   '/terms': typeof TermsRoute
+  '/api/personal-tokens': typeof ApiPersonalTokensRoute
   '/api/yresonance': typeof ApiYresonanceRoute
   '/dashboards/$dashboardId': typeof DashboardsDashboardIdRoute
   '/datasources/$datasourceId': typeof DatasourcesDatasourceIdRoute
@@ -193,6 +200,7 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/ready': typeof ReadyRoute
   '/terms': typeof TermsRoute
+  '/api/personal-tokens': typeof ApiPersonalTokensRoute
   '/api/yresonance': typeof ApiYresonanceRoute
   '/dashboards/$dashboardId': typeof DashboardsDashboardIdRoute
   '/datasources/$datasourceId': typeof DatasourcesDatasourceIdRoute
@@ -220,6 +228,7 @@ export interface FileRoutesById {
   '/privacy': typeof PrivacyRoute
   '/ready': typeof ReadyRoute
   '/terms': typeof TermsRoute
+  '/api/personal-tokens': typeof ApiPersonalTokensRoute
   '/api/yresonance': typeof ApiYresonanceRoute
   '/dashboards/$dashboardId': typeof DashboardsDashboardIdRoute
   '/datasources/$datasourceId': typeof DatasourcesDatasourceIdRoute
@@ -248,6 +257,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/ready'
     | '/terms'
+    | '/api/personal-tokens'
     | '/api/yresonance'
     | '/dashboards/$dashboardId'
     | '/datasources/$datasourceId'
@@ -273,6 +283,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/ready'
     | '/terms'
+    | '/api/personal-tokens'
     | '/api/yresonance'
     | '/dashboards/$dashboardId'
     | '/datasources/$datasourceId'
@@ -299,6 +310,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/ready'
     | '/terms'
+    | '/api/personal-tokens'
     | '/api/yresonance'
     | '/dashboards/$dashboardId'
     | '/datasources/$datasourceId'
@@ -326,6 +338,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   ReadyRoute: typeof ReadyRoute
   TermsRoute: typeof TermsRoute
+  ApiPersonalTokensRoute: typeof ApiPersonalTokensRoute
   ApiYresonanceRoute: typeof ApiYresonanceRoute
   DashboardsDashboardIdRoute: typeof DashboardsDashboardIdRoute
   DatasourcesDatasourceIdRoute: typeof DatasourcesDatasourceIdRoute
@@ -397,6 +410,13 @@ declare module '@tanstack/react-router' {
       path: '/terms'
       fullPath: '/terms'
       preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/personal-tokens': {
+      id: '/api/personal-tokens'
+      path: '/api/personal-tokens'
+      fullPath: '/api/personal-tokens'
+      preLoaderRoute: typeof ApiPersonalTokensRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/yresonance': {
@@ -550,6 +570,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   ReadyRoute: ReadyRoute,
   TermsRoute: TermsRoute,
+  ApiPersonalTokensRoute: ApiPersonalTokensRoute,
   ApiYresonanceRoute: ApiYresonanceRoute,
   DashboardsDashboardIdRoute: DashboardsDashboardIdRoute,
   DatasourcesDatasourceIdRoute: DatasourcesDatasourceIdRoute,

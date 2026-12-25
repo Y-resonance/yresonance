@@ -1,0 +1,236 @@
+import { afterEach, expect, test, vi } from 'vitest';
+import { generateKeyPair, exportJWK, SignJWT } from 'jose';
+import { eq } from 'drizzle-orm';
+import { personalTokens } from '#/db/schema';
+import { platform } from '#/platform/index.server';
+import { verifyAccessToken } from '#/platform/adapters/oidc-flow';
+import { database, withDatabaseScope } from '#/server/database.server';
+import { withEditSession } from '#/server/edit-session.server';
+import { handleRest } from '#/rest/http.server';
+import { manageTokens } from '#/rest/tokens.server';
+import { discovery, issuer } from './doubles/oidc';
+import {
+  callService,
+  createDashboard,
+  signInToNewWorkspace,
+  seedDataSource,
+  scorecardDefinition,
+  signInAsColleague,
+  signInAsOwner,
+} from './fixtures';
+
+const resource = 'https://app.test/v1';
+const original = platform.auth;
+afterEach(() => {
+  platform.auth = original;
+  delete platform.rest;
+  delete platform.mcp;
+});
+function enable() {
+  platform.rest = { resourceUrl: () => resource, clientIds: ['reports'] };
+  platform.mcp = {
+    resourceUrl: () => 'https://app.test/mcp',
+    scopes: { read: 'read', write: 'edit' },
+  };
+  platform.auth = {
+    ...original,
+    issuer: () => issuer,
+    verifyAccessToken,
+    personalTokenRole: async () => ({ isAdmin: true }),
+  };
+}
+async function request(
+  token: string,
+  path: string,
+  body?: unknown,
+  headers: Record<string, string> = {},
+  method = body ? 'POST' : 'GET',
+) {
+  const result = await withDatabaseScope(
+    platform.database,
+    () =>
+      handleRest(
+        new Request(resource + path, {
+          method,
+          headers: {
+            Authorization: 'Bearer ' + token,
+            'Content-Type': 'application/json',
+            ...headers,
+          },
+          body: JSON.stringify(body),
+        }),
+      ),
+    true,
+  );
+  return result!;
+}
+async function issue(workspaceId: string, edit = true) {
+  const token = await manageTokens({
+    action: 'create',
+    workspaceId,
+    edit,
+    name: 'reports',
+    days: 30,
+  });
+  if (!token.secret) throw new Error('Expected secret');
+  return token.secret;
+}
+test('personal access follows current workspace membership and token lifetime', async () => {
+  const workspace = await signInToNewWorkspace();
+  expect((await request('none', '/dashboards')).status).toBe(404);
+  await expect(issue(workspace.workspaceId)).rejects.toMatchObject({ status: 404 });
+  enable();
+  const read = await issue(workspace.workspaceId, false);
+  signInAsColleague(workspace);
+  const other = await createDashboard();
+  signInAsOwner(workspace);
+  const path = '/dashboards/' + other.id;
+  expect((await request(read, path)).status).toBe(200);
+  expect((await request(read, path, undefined, {}, 'DELETE')).status).toBe(403);
+  expect(
+    (await request(read, '/operations/updateDashboard', { dashboardId: other.id, name: 'No' }))
+      .status,
+  ).toBe(403);
+  platform.auth.personalTokenRole = async () => ({ isAdmin: false });
+  expect((await request(read, path)).status).toBe(403);
+  platform.auth.personalTokenRole = async () => null;
+  expect((await request(read, path)).status).toBe(401);
+  enable();
+  const list = await manageTokens({ action: 'list' });
+  if (!list.items) throw new Error('Expected items');
+  expect(list.items[0].lastUsedAt).toBeTruthy();
+  expect(JSON.stringify(list)).not.toContain(read);
+  await database()
+    .update(personalTokens)
+    .set({ expiresAt: new Date(0).toISOString() })
+    .where(eq(personalTokens.id, list.items[0].id));
+  expect((await request(read, path)).status).toBe(401);
+  const write = await issue(workspace.workspaceId);
+  const items = await manageTokens({ action: 'list' });
+  if (!items.items) throw new Error('Expected items');
+  await manageTokens({ action: 'revoke', id: items.items.find((item) => item.edit)!.id });
+  expect((await request(write, path)).status).toBe(401);
+});
+
+test('full creation, retry, human edits, locks, incremental edits and replacement', async () => {
+  enable();
+  const workspace = await signInToNewWorkspace();
+  const token = await issue(workspace.workspaceId);
+  const source = await seedDataSource(workspace);
+  const definition = scorecardDefinition(source);
+  const widget = { id: 'sales', layout: { x: 0, y: 0, width: 4, height: 3 }, definition };
+  const report = {
+    version: 1,
+    name: 'Report',
+    pages: [{ id: 'home', name: 'Home', widgets: [widget] }],
+  };
+  const key = { 'Idempotency-Key': 'new' };
+  const create = () => request(token, '/dashboards', report, key);
+  const invalid = {
+    ...report,
+    pages: [
+      {
+        ...report.pages[0],
+        widgets: [{ ...widget, definition: { ...definition, dateRangeFieldId: 'missing' } }],
+      },
+    ],
+  };
+  expect((await request(token, '/dashboards', invalid, key)).status).toBe(400);
+  expect((await request(token, '/dashboards/validate', report)).status).toBe(200);
+  expect(await (await request(token, '/dashboards')).json()).toMatchObject({ data: { items: [] } });
+  const [first, second] = await Promise.all([create(), create()]);
+  expect(first.status).toBe(200);
+  const { data } = (await first.json()) as { data: { id: string; revision: string } };
+  expect(await second.json()).toEqual({ data });
+  expect((await request(token, '/dashboards', { ...report, name: 'Changed' }, key)).status).toBe(
+    409,
+  );
+  const dashboardId = data.id;
+  const path = '/dashboards/' + dashboardId;
+  const current = await request(token, path);
+  const {
+    data: { definition: doc },
+  } = (await current.json()) as {
+    data: { definition: { pages: { widgets: { revision: string }[] }[] } };
+  };
+  const edit = {
+    dashboardId,
+    widgetId: widget.id,
+    baseRevision: doc.pages[0].widgets[0].revision,
+    definition: { ...definition, title: 'Gross' },
+  };
+  await callService({ action: 'updateDashboard', dashboardId, name: 'Human' });
+  const stale = { 'If-Match': current.headers.get('etag')! };
+  expect((await request(token, '/operations/updateWidget', edit, stale)).status).toBe(409);
+  const changed = await request(token, '/operations/updateWidget', edit);
+  expect(await changed.json()).toMatchObject({
+    data: {
+      definition: { name: 'Human', pages: [{ widgets: [{ definition: { title: 'Gross' } }] }] },
+    },
+  });
+  const replace = () =>
+    request(
+      token,
+      path,
+      report,
+      { 'If-Match': changed.headers.get('etag')!, 'Idempotency-Key': 'replace' },
+      'PUT',
+    );
+  const presence = (claims: string[]) =>
+    withEditSession('tab-owner-0000000000000001', () =>
+      callService({ action: 'syncPresence', dashboardId, claims }),
+    );
+  await presence(['sales']);
+  expect((await replace()).status).toBe(423);
+  await presence([]);
+  expect((await replace()).status).toBe(200);
+  expect((await replace()).status).toBe(200);
+  await signInToNewWorkspace();
+  const foreign = await createDashboard();
+  expect((await request(token, '/dashboards/' + foreign.id)).status).toBe(404);
+});
+
+test('OIDC requires the REST audience, approved party and configured scopes', async () => {
+  enable();
+  const { privateKey, publicKey } = await generateKeyPair('RS256');
+  const key = await exportJWK(publicKey);
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    if (url.pathname.endsWith('/keys')) return Response.json({ keys: [key] });
+    if (url.pathname.endsWith('/introspect')) return Response.json({ active: true });
+    return Response.json(discovery);
+  });
+  const sub = crypto.randomUUID();
+  const sign = (extra: object) =>
+    new SignJWT({
+      iss: issuer,
+      aud: resource,
+      scope: 'read edit',
+      typ: 'Bearer',
+      azp: 'reports',
+      sub,
+      exp: Math.floor(Date.now() / 1000) + 120,
+      ...extra,
+    })
+      .setProtectedHeader({ alg: 'RS256' })
+      .sign(privateKey);
+  for (const extra of [{ aud: 'https://app.test/mcp' }, { azp: 'other' }, { exp: 1 }])
+    expect((await request(await sign(extra), '/dashboards')).status).toBe(401);
+  const token = await sign({});
+  const saved = await request(
+    token,
+    '/dashboards',
+    { version: 1, name: 'OAuth' },
+    { 'Idempotency-Key': 'new' },
+  );
+  expect(saved.status).toBe(200);
+  const {
+    data: { id },
+  } = (await saved.json()) as { data: { id: string } };
+  expect(
+    (await request(token, '/operations/addPage', { dashboardId: id, name: 'Costs' })).status,
+  ).toBe(200);
+  expect(await (await request(token, '/dashboards/' + id)).json()).toMatchObject({
+    data: { definition: { pages: [{ name: 'Overview' }, { name: 'Costs' }] } },
+  });
+});

@@ -219,6 +219,12 @@ With Node installed, `npx yresonance migrate` does the same.
 
 Raise the package version, build again, run the migrations, then start the new build.
 
+## REST API
+
+REST is disabled by default. See the [REST guide](../src/docs/rest.md#deployment) for the
+deployment config, OAuth allowlist, live OIDC membership callback and Keycloak example.
+Apply migrations before enabling it. Public documentation lives at `/docs/integrations/rest`.
+
 ## Remote MCP
 
 Remote access is off by default. WebMCP works independently. Add these entries to your deployment config and set the canonical public URL at runtime, for example `MCP_RESOURCE_URL=https://reports.example.org/mcp`. A callback returning a literal URL works too.

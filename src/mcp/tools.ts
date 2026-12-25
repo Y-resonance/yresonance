@@ -1,30 +1,10 @@
+import { readActions } from '#/api/permissions';
 import { z } from 'zod';
 import { fileDataSourceLocationSchema, clickhouseLocationSchema } from '#/domain/schema';
 import { pageTools, inputSchemaFor, toolSchema } from '#/webmcp/catalog';
 import { apiRequestSchema, registerDatasourceSchema, type ApiRequest } from '#/api/contracts';
 import { ApiError } from '#/server/errors';
 
-// A new page tool needs write access until explicitly approved for read-only tokens.
-const readActions = new Set<ApiRequest['action']>([
-  'describeDatasource',
-  'explainWidget',
-  'getControlOptions',
-  'suggestFilterValues',
-  'getDashboard',
-  'getDataAvailability',
-  'getVersion',
-  'listAssets',
-  'listDashboards',
-  'listDataSources',
-  'listDatasourceProviders',
-  'listLibraryMetrics',
-  'listR2Objects',
-  'listVersions',
-  'previewWidget',
-  'queryWidget',
-  'validateCalculatedField',
-  'validateMetricExpression',
-]);
 const excluded = new Set([
   'undo',
   'redo',

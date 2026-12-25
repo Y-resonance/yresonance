@@ -11,8 +11,9 @@ export function clerk(): PlatformConfig['auth'] {
   const membership = tokenCheck<{ orgSlug: string | null; isAdmin: boolean } | null>();
   return {
     issuer,
+    personalTokenRole,
     requiredScopes: ['user:org:read'],
-    async verifyAccessToken(token, audience) {
+    async verifyAccessToken(token, audience, _readScope, allowedClients) {
       const client = clerkClient();
       const state = await client.authenticateRequest(
         new Request(audience, { headers: { Authorization: 'Bearer ' + token } }),
@@ -20,10 +21,17 @@ export function clerk(): PlatformConfig['auth'] {
       );
       const grant = state.toAuth();
       if (!grant?.isAuthenticated || !grant.userId) return null;
+      if (
+        allowedClients &&
+        (!allowedClients.includes(grant.clientId) ||
+          (grant.grantedOrgs && grant.grantedOrgs.length !== 1))
+      )
+        return null;
       const orgId = grant.grantedOrgs ? grant.grantedOrgs[0]?.id : grant.orgId;
       if (!orgId) return null;
       const claims = decodeJwt(token);
       if (
+        (allowedClients && ![claims.aud].flat().includes(audience)) ||
         claims.iss !== issuer() ||
         !claims.exp ||
         claims.exp * 1000 <= Date.now() ||
@@ -31,20 +39,8 @@ export function clerk(): PlatformConfig['auth'] {
       )
         return null;
       const { userId, scopes } = grant;
-      const role = await membership(token, claims.exp, async () => {
-        const memberships = await client.organizations.getOrganizationMembershipList({
-          organizationId: orgId,
-          userId: [userId],
-          limit: 1,
-        });
-        const member = memberships.data.find(
-          (m) => m.publicUserData?.userId === userId && m.organization.id === orgId,
-        );
-        return member
-          ? { orgSlug: member.organization.slug, isAdmin: member.role === 'org:admin' }
-          : null;
-      });
-      return role ? { userId, orgId, scopes, ...role } : null;
+      const role = await membership(token, claims.exp, () => personalTokenRole(userId, orgId));
+      return role ? { userId, orgId, scopes, clientId: grant.clientId, ...role } : null;
     },
     async requestIdentity() {
       const session = await auth();
@@ -93,4 +89,18 @@ function issuer() {
   const key =
     getEnvVariable('VITE_CLERK_PUBLISHABLE_KEY') || getEnvVariable('CLERK_PUBLISHABLE_KEY');
   return 'https://' + parsePublishableKey(key, { fatal: true }).frontendApi;
+}
+
+async function personalTokenRole(userId: string, orgId: string) {
+  const memberships = await clerkClient().organizations.getOrganizationMembershipList({
+    organizationId: orgId,
+    userId: [userId],
+    limit: 1,
+  });
+  const member = memberships.data.find(
+    (m) => m.publicUserData?.userId === userId && m.organization.id === orgId,
+  );
+  return member
+    ? { orgSlug: member.organization.slug, isAdmin: member.role === 'org:admin' }
+    : null;
 }

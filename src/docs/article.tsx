@@ -7,7 +7,11 @@ function Article({
   description,
   slug,
   sections,
-}: Omit<(typeof articles)[number], 'file'> & { sections: ReturnType<typeof parseSections> }) {
+  Tools,
+}: Omit<(typeof articles)[number], 'file'> & {
+  sections: ReturnType<typeof parseSections>;
+  Tools?: React.ComponentType<{ id: string }>;
+}) {
   return (
     <article className="leading-7 [&_a]:underline-offset-4 [&_img]:rounded-md [&_li]:mt-2 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:mt-4 [&_p_a]:underline [&_ul]:list-disc [&_ul]:pl-6">
       <h2 className="text-3xl font-semibold tracking-tight">{title}</h2>
@@ -19,7 +23,16 @@ function Article({
               {heading}
             </Link>
           </h3>
-          <Markdown>{body}</Markdown>
+          <Markdown
+            components={{
+              pre: ({ children }) => (
+                <pre className="my-4 overflow-auto bg-muted p-3 text-sm">{children}</pre>
+              ),
+            }}
+          >
+            {body}
+          </Markdown>
+          {Tools && <Tools id={id} />}
         </section>
       ))}
     </article>
@@ -33,7 +46,8 @@ const guides = articles.map(({ file, ...meta }) => ({
   Content: lazyRouteComponent(async () => {
     const markdown = await files[`./${file}.md`]();
     const sections = parseSections(markdown);
-    return { default: () => <Article {...meta} sections={sections} /> };
+    const Tools = file === 'rest' ? (await import('./rest-tools')).RestTools : undefined;
+    return { default: () => <Article {...meta} sections={sections} Tools={Tools} /> };
   }),
 }));
 

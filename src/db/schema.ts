@@ -380,3 +380,27 @@ export const dashboardEditSteps = pgTable(
     index('dashboard_edit_steps_session_idx').on(table.dashboardId, table.sessionId, table.stack),
   ],
 );
+
+export const personalTokens = pgTable('personal_tokens', {
+  id: text().primaryKey(),
+  workspaceId: text('workspace_id')
+    .notNull()
+    .references(() => workspaces.id, { onDelete: 'cascade' }),
+  userId: text('user_id').notNull(),
+  name: text().notNull(),
+  verifier: text().notNull().unique(),
+  edit: boolean().notNull(),
+  expiresAt: text('expires_at'),
+  lastUsedAt: text('last_used_at'),
+});
+
+// A receipt survives deletion so a delayed retry cannot recreate a deleted dashboard.
+export const dashboardReceipts = pgTable('dashboard_receipts', {
+  key: text().primaryKey(),
+  workspaceId: text('workspace_id')
+    .notNull()
+    .references(() => workspaces.id, { onDelete: 'cascade' }),
+  fingerprint: text().notNull(),
+  dashboardId: text('dashboard_id').notNull(),
+  revision: text().notNull(),
+});

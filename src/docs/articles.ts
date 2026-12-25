@@ -18,6 +18,12 @@ export const articles = [
     description:
       'Use Claude, ChatGPT, Codex or Cursor with one workspace, even when your browser is closed.',
   },
+  {
+    slug: 'integrations/rest',
+    file: 'rest',
+    title: 'REST API',
+    description: 'Create personal tokens and build dashboards from your application.',
+  },
 ];
 
 // Plain level-two headings define the same sections for links, search and rendering.
