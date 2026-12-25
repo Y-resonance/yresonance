@@ -117,8 +117,9 @@ export function WidgetSettings({
   const callApi = useApi();
   const [definition, setDefinition] = useState(widget.definition);
   const [sourceOpen, setSourceOpen] = useState(false);
-  const [fieldEditorOpen, setFieldEditorOpen] = useState(false);
-  const [editedField, setEditedField] = useState<DatasourceFieldRow>();
+  const [fieldEditor, setFieldEditor] = useState<
+    { field?: DatasourceFieldRow } | { select: SelectDimension }
+  >();
   const [settingsError, setSettingsError] = useState<string>();
   const [blockedByFilters, setBlockedByFilters] = useState(false);
   const links = 'dataSourceId' in definition ? definition.filterIds : undefined;
@@ -200,8 +201,7 @@ export function WidgetSettings({
   function editCalculatedField(fieldId: string) {
     const calculated = source?.calculatedFields.find((item) => item.id === fieldId);
     if (!calculated) return;
-    setEditedField(calculatedFieldRow(calculated));
-    setFieldEditorOpen(true);
+    setFieldEditor({ field: calculatedFieldRow(calculated) });
   }
 
   return (
@@ -339,6 +339,7 @@ export function WidgetSettings({
                 definition={definition}
                 fields={fields}
                 commit={commit}
+                onCreateDimension={(select) => setFieldEditor({ select })}
                 onEditCalculatedField={editCalculatedField}
               />
               <MetricSettings
@@ -370,8 +371,7 @@ export function WidgetSettings({
                 variant="outline"
                 size="sm"
                 onClick={() => {
-                  setEditedField(undefined);
-                  setFieldEditorOpen(true);
+                  setFieldEditor({});
                 }}
               >
                 <PlusIcon data-icon="inline-start" /> New field
@@ -394,14 +394,20 @@ export function WidgetSettings({
               onRefresh={() => sourceQuery.refetch().then(() => undefined)}
             />
           ) : null}
-          {source ? (
+          {source && fieldEditor ? (
             <CalculatedFieldDialog
-              open={fieldEditorOpen}
-              onOpenChange={setFieldEditorOpen}
+              open
+              onOpenChange={(open) => {
+                if (!open) setFieldEditor(undefined);
+              }}
               dashboardId={dashboardId}
               datasource={source}
-              field={editedField}
-              onSaved={() => sourceQuery.refetch().then(() => undefined)}
+              field={'field' in fieldEditor ? fieldEditor.field : undefined}
+              dimensionOnly={'select' in fieldEditor || fieldEditor.field?.role === 'dimension'}
+              onSaved={async (saved) => {
+                await sourceQuery.refetch();
+                if ('select' in fieldEditor) fieldEditor.select(saved);
+              }}
             />
           ) : null}
         </>
@@ -471,22 +477,43 @@ function LayoutNumberInput({
   );
 }
 
+type DimensionPicker = (select: SelectDimension) => {
+  fields: ReturnType<typeof fieldChoices>;
+  onChange: (id: string) => void;
+  onCreate: { label: string; action: () => void };
+};
+type SelectDimension = (field: SourceField) => void;
+
 function DimensionSettings({
   definition,
   fields,
   commit,
   onEditCalculatedField,
-}: QuerySettingsProps & { onEditCalculatedField: (fieldId: string) => void }) {
+  onCreateDimension,
+}: QuerySettingsProps & {
+  onCreateDimension: (select: SelectDimension) => void;
+  onEditCalculatedField: (fieldId: string) => void;
+}) {
   // One dimension at a time shows its name panel, like metrics.
   const [openIndex, setOpenIndex] = useState<number>();
   const choices = fieldChoices(
     fields.filter((field) => field.role === 'dimension'),
     'Fields',
   );
+  function picker(select: SelectDimension) {
+    return {
+      fields: choices,
+      onChange: (id: string) => {
+        const field = fields.find((item) => item.id === id);
+        if (field) select(field);
+      },
+      onCreate: { label: 'Add custom dimension', action: () => onCreateDimension(select) },
+    };
+  }
   const isDate = (fieldId: string) =>
     fields.some((field) => field.id === fieldId && field.semanticType === 'date');
   const rowProps = (index: number) => ({
-    choices,
+    picker,
     fields,
     chartType: definition.type,
     open: openIndex === index,
@@ -505,11 +532,11 @@ function DimensionSettings({
             label="Dimension"
             dimension={dimension}
             onChange={(next) => void commit({ ...definition, dimension: next })}
-            onFieldChange={(fieldId) => {
-              const next = dimensionForField(dimension, fieldId, fields, 'auto');
+            onFieldChange={(field) => {
+              const next = dimensionForField(dimension, field, 'auto');
               // A date top level cannot be drilled from, so its drill levels go with it.
               void commit(
-                definition.type === 'combo' || !isDate(fieldId)
+                definition.type === 'combo' || field.semanticType !== 'date'
                   ? { ...definition, dimension: next }
                   : { ...definition, dimension: next, drillDimensions: undefined },
               );
@@ -518,7 +545,7 @@ function DimensionSettings({
           />
         </Field>
         {isDate(dimension.fieldId) || definition.type === 'combo' ? null : (
-          <DrillDownSettings definition={definition} fields={fields} commit={commit} />
+          <DrillDownSettings definition={definition} picker={picker} commit={commit} />
         )}
       </>
     );
@@ -550,9 +577,7 @@ function DimensionSettings({
               label={`Dimension ${index + 1}`}
               dimension={dimension}
               onChange={(next) => replace(index, next)}
-              onFieldChange={(fieldId) =>
-                replace(index, dimensionForField(dimension, fieldId, fields, 'raw'))
-              }
+              onFieldChange={(field) => replace(index, dimensionForField(dimension, field, 'raw'))}
               onRemove={() => {
                 // Indexes shift after a removal, so an open panel would jump to another row.
                 setOpenIndex(undefined);
@@ -570,16 +595,13 @@ function DimensionSettings({
           label="Add dimension"
           tone="dimension"
           value=""
-          fields={choices}
-          onChange={(fieldId) =>
-            void commit({
-              ...definition,
-              dimensions: [
-                ...definition.dimensions,
-                dimensionForField({ fieldId }, fieldId, fields, 'raw'),
-              ],
-            })
-          }
+          {...picker(
+            (field) =>
+              void commit({
+                ...definition,
+                dimensions: [...definition.dimensions, dimensionForField({}, field, 'raw')],
+              }),
+          )}
         />
       </Field>
     );
@@ -596,7 +618,7 @@ function DimensionRow({
   name,
   label,
   dimension,
-  choices,
+  picker,
   fields,
   chartType,
   open,
@@ -611,19 +633,23 @@ function DimensionRow({
   name: string;
   label: string;
   dimension: DimensionDefinition;
-  choices: ReturnType<typeof fieldChoices>;
+  picker: DimensionPicker;
   fields: SourceField[];
   chartType: WidgetDefinition['type'];
   open: boolean;
   onToggle: () => void;
   onChange: (dimension: DimensionDefinition) => void;
-  onFieldChange: (fieldId: string) => void;
+  onFieldChange: SelectDimension;
   onRemove?: () => void;
   onEditFormula: (fieldId: string) => void;
   /** Set for a date field: the grouping the query uses when the dimension stores none. */
   granularity?: DateGranularity;
 }) {
   const dateGranularity = granularity && (dimension.dateGranularity ?? granularity);
+  const selection = picker((field) => {
+    if (field.id !== dimension.fieldId) onFieldChange(field);
+  });
+  const choices = selection.fields;
   const defaultName =
     choices.find((choice) => choice.id === dimension.fieldId)?.label ?? dimension.fieldId;
   const calculatedFieldId = formulaFieldId(fields, dimension.fieldId);
@@ -657,14 +683,11 @@ function DimensionRow({
       picker={{
         label,
         value: dimension.fieldId,
-        fields: choices,
+        ...selection,
         customName:
           dimension.userDefinedName && dimension.userDefinedName !== defaultName
             ? { name: dimension.userDefinedName, defaultName }
             : undefined,
-        onChange: (fieldId) => {
-          if (fieldId !== dimension.fieldId) onFieldChange(fieldId);
-        },
       }}
       settings={
         showsFieldNames(chartType)
@@ -723,16 +746,13 @@ type DimensionDefinition = Extract<WidgetDefinition, { type: 'line' }>['dimensio
  */
 function DrillDownSettings({
   definition,
-  fields,
+  picker,
   commit,
-}: QuerySettingsProps & {
+}: Pick<QuerySettingsProps, 'commit'> & {
+  picker: DimensionPicker;
   definition: Extract<WidgetDefinition, { type: 'bar' | 'pie' | 'line' }>;
 }) {
   const levels = definition.drillDimensions ?? [];
-  const choices = fieldChoices(
-    fields.filter((field) => field.role === 'dimension'),
-    'Fields',
-  );
   const setLevels = (drillDimensions: DimensionDefinition[]) =>
     void commit({
       ...definition,
@@ -742,42 +762,43 @@ function DrillDownSettings({
     <Field>
       <FieldLabel>Drill-down</FieldLabel>
       <div className="flex flex-col gap-1.5">
-        {levels.map((level, index) => (
-          <div key={`${level.fieldId}-${index}`} className="flex items-center gap-1">
-            <FieldPicker
-              appearance="assignment"
-              label={`Drill level ${index + 1}`}
-              prefix={choices.find((field) => field.id === level.fieldId)?.prefix ?? 'ABC'}
-              tone="dimension"
-              value={level.fieldId}
-              fields={choices}
-              onChange={(fieldId) =>
-                setLevels(
-                  levels.map((item, itemIndex) =>
-                    itemIndex === index ? dimensionForField(item, fieldId, fields, 'auto') : item,
-                  ),
-                )
-              }
-            />
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={`Remove drill level ${index + 1}`}
-              onClick={() => setLevels(levels.filter((_, itemIndex) => itemIndex !== index))}
-            >
-              <Trash2Icon />
-            </Button>
-          </div>
-        ))}
+        {levels.map((level, index) => {
+          const selection = picker((field) =>
+            setLevels(
+              levels.map((item, itemIndex) =>
+                itemIndex === index ? dimensionForField(item, field, 'auto') : item,
+              ),
+            ),
+          );
+          return (
+            <div key={`${level.fieldId}-${index}`} className="flex items-center gap-1">
+              <FieldPicker
+                appearance="assignment"
+                label={`Drill level ${index + 1}`}
+                prefix={
+                  selection.fields.find((field) => field.id === level.fieldId)?.prefix ?? 'ABC'
+                }
+                tone="dimension"
+                value={level.fieldId}
+                {...selection}
+              />
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`Remove drill level ${index + 1}`}
+                onClick={() => setLevels(levels.filter((_, itemIndex) => itemIndex !== index))}
+              >
+                <Trash2Icon />
+              </Button>
+            </div>
+          );
+        })}
         <FieldPicker
           appearance="add"
           label="Add drill level"
           tone="dimension"
           value=""
-          fields={choices}
-          onChange={(fieldId) =>
-            setLevels([...levels, dimensionForField({ fieldId }, fieldId, fields, 'auto')])
-          }
+          {...picker((field) => setLevels([...levels, dimensionForField({}, field, 'auto')]))}
         />
       </div>
       {levels.length ? (
@@ -788,13 +809,13 @@ function DrillDownSettings({
 }
 
 function dimensionForField(
-  dimension: DimensionDefinition,
-  fieldId: string,
-  fields: SourceField[],
+  dimension: Partial<DimensionDefinition>,
+  field: SourceField,
   dateDefault: DateGranularity,
 ): DimensionDefinition {
   const { dateGranularity: _dateGranularity, ...rest } = dimension;
-  const date = fields.some((field) => field.id === fieldId && field.semanticType === 'date');
+  const fieldId = field.id;
+  const date = field.semanticType === 'date';
   return date ? { ...rest, fieldId, dateGranularity: dateDefault } : { ...rest, fieldId };
 }
 
