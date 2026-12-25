@@ -1,3 +1,5 @@
+import { z } from 'zod';
+import { pivotWidthKey } from './widget-results';
 import { type NamedFilter, widgetDefinitionSchema, type WidgetDefinition } from './schema';
 import { rewriteSqlIdentifiers } from '#/query/sql-identifiers';
 
@@ -45,7 +47,7 @@ function fieldMapping(source: RemapMetadata, target: RemapMetadata) {
     missing.add(sourceCanonicalNames.get(id) ?? id);
     return id;
   };
-  return { fieldId, expressionFields, missing };
+  return { fieldId, fieldIdMap, expressionFields, missing };
 }
 
 function remapFilter<T extends Filter>(value: T, fieldId: (id: string) => string) {
@@ -70,6 +72,31 @@ export function remapNamedFilter(
   return mapped;
 }
 
+const pivotKey = z.tuple([z.string(), z.string()]);
+
+// Old groups can outlive their fields. Missing presentation preferences
+// shouldn't block a copy when the widget's current fields all match.
+function remapPivotWidths(
+  widths: Record<string, number>,
+  fieldIds: ReadonlyMap<string, string | undefined>,
+) {
+  const mapped: Record<string, number> = {};
+  for (const [key, width] of Object.entries(widths)) {
+    let parts: unknown;
+    try {
+      parts = JSON.parse(key);
+    } catch {
+      continue;
+    }
+    const parsed = pivotKey.safeParse(parts);
+    if (!parsed.success) continue;
+    const [field, value] = parsed.data;
+    const target = fieldIds.get(field);
+    if (target) mapped[pivotWidthKey(target, value)] = width;
+  }
+  return mapped;
+}
+
 // Points a widget at another datasource by matching every referenced field by canonical name.
 export function remapWidgetDefinition(
   definition: WidgetDefinition,
@@ -78,9 +105,10 @@ export function remapWidgetDefinition(
   target: RemapMetadata,
 ) {
   if (!('dataSourceId' in definition)) return definition;
-  const { fieldId, expressionFields, missing } = fieldMapping(source, target);
+  const { fieldId, fieldIdMap, expressionFields, missing } = fieldMapping(source, target);
   const metric = (value: Metric): Metric => ({
     ...value,
+    ...(value.pivotWidths && { pivotWidths: remapPivotWidths(value.pivotWidths, fieldIdMap) }),
     source:
       value.source.kind === 'field'
         ? { ...value.source, fieldId: fieldId(value.source.fieldId) }

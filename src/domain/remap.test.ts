@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { pivotWidthKey } from './widget-results';
 import { remapWidgetDefinition } from './remap';
 
 const source = {
@@ -42,6 +43,43 @@ describe('widget datasource remapping', () => {
       dateRangeFieldId: 'target_date',
       dimension: { fieldId: 'target_campaign' },
       metrics: [{ source: { fieldId: 'target_spend' } }],
+    });
+  });
+
+  it('keeps pivot widths on their groups when the datasource changes', () => {
+    const definition = remapWidgetDefinition(
+      {
+        type: 'table',
+        title: 'Spend by campaign',
+        dataSourceId: 'source',
+        dateRangeFieldId: 'source_date',
+        dimensions: [{ fieldId: 'source_date' }],
+        pivotDimension: { fieldId: 'source_campaign' },
+        metrics: [
+          {
+            source: { kind: 'field', fieldId: 'source_spend', aggregation: 'sum' },
+            dataType: 'currency',
+            pivotWidths: {
+              [pivotWidthKey('source_campaign', 'string:source_campaign')]: 120,
+              [pivotWidthKey('source_campaign', 'null:')]: 90,
+              [pivotWidthKey('deleted_field', 'string:West')]: 80,
+              malformed: 100,
+            },
+          },
+        ],
+        resultLimit: { mode: 'top', amount: 10 },
+      },
+      source,
+      'target',
+      {
+        fields: source.fields.map((field) => ({ ...field, id: 'target_' + field.canonicalName })),
+        calculatedFields: [],
+      },
+    );
+    if (definition.type !== 'table') throw new Error('Expected a table.');
+    expect(definition.metrics[0]!.pivotWidths).toEqual({
+      [pivotWidthKey('target_campaign', 'string:source_campaign')]: 120,
+      [pivotWidthKey('target_campaign', 'null:')]: 90,
     });
   });
 
