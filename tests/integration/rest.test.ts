@@ -1,3 +1,4 @@
+import * as analytics from '#/analytics/server';
 import { afterEach, expect, test, vi } from 'vitest';
 import { exportJWK, SignJWT } from 'jose';
 import { eq } from 'drizzle-orm';
@@ -306,4 +307,32 @@ test('a date control keeps its range across full and targeted writes', async () 
     definition,
   });
   expect(await result.json()).toMatchObject({ data: { controlState: current.data.controlState } });
+});
+
+test('REST reports authentication outages without exposing provider credentials', async ({
+  onTestFinished,
+}) => {
+  enable();
+  const track = vi.spyOn(analytics, 'trackApiRequest');
+  onTestFinished(() => track.mockRestore());
+  platform.auth.verifyAccessToken = async () => {
+    const failure = new Error('Bearer private-token', { cause: new Error('private-token') });
+    failure.stack = failure.toString() + '\n    at verify (/app/auth.js:2:10)';
+    throw failure;
+  };
+  const response = await request('private-token', '/dashboards');
+  expect(response.status).toBe(503);
+  expect(await response.text()).not.toContain('private-token');
+  const event = track.mock.lastCall?.[0];
+  expect(event).toMatchObject({
+    status: 503,
+    source: 'rest',
+    errorCode: 'auth_unavailable',
+    error: { stack: expect.stringContaining('/app/auth.js:2:10') },
+  });
+  const error = event?.error;
+  if (!(error instanceof Error)) throw new Error('Expected an exception');
+  expect(error.message).not.toContain('private-token');
+  expect(error.stack).not.toContain('private-token');
+  expect(error.cause).toBeUndefined();
 });

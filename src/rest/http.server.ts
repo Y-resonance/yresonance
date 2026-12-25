@@ -143,9 +143,27 @@ async function dispatch(
   return result;
 }
 
+let openApiJson: string | undefined;
+
+// Provider errors can contain credentials in messages, nested causes or custom properties.
+function restException(error: unknown, code: string) {
+  const safe = new Error(code);
+  if (error instanceof Error && error.stack?.startsWith(error.toString())) {
+    const frames = error.stack
+      .slice(error.toString().length)
+      .split('\n')
+      .filter((line) => /^\s+at /.test(line));
+    safe.stack = [safe.toString(), ...frames].join('\n');
+  }
+  return safe;
+}
+
 export async function handleRest(request: Request) {
   const { pathname } = new URL(request.url);
-  if (pathname === '/docs/openapi.json') return Response.json(openApi());
+  if (pathname === '/docs/openapi.json')
+    return new Response((openApiJson ??= JSON.stringify(openApi())), {
+      headers: { 'Content-Type': 'application/json' },
+    });
   if (pathname !== '/v1' && !pathname.startsWith('/v1/')) return;
   const { rest, auth, mcp } = platform;
   if (!rest) return new Response(null, { status: 404 });
@@ -154,6 +172,7 @@ export async function handleRest(request: Request) {
   let action = 'discovery';
   let status = 500;
   let errorCode: string | undefined;
+  let exception: Error | undefined;
   const headers = new Headers({ 'Cache-Control': 'no-store' });
   try {
     const resource = rest.resourceUrl();
@@ -200,8 +219,10 @@ export async function handleRest(request: Request) {
             ? await auth.verifyAccessToken(token, resource, read, rest.clientIds)
             : null;
       } catch (error) {
-        if (!(error instanceof errors.JOSEError || error instanceof z.ZodError))
+        if (!(error instanceof errors.JOSEError || error instanceof z.ZodError)) {
+          exception = restException(error, 'auth_unavailable');
           throw new ApiError(503, 'auth_unavailable', 'Authentication unavailable.');
+        }
       }
       if (actor && !personal) {
         if (!actor.clientId || !rest.clientIds.includes(actor.clientId)) actor = null;
@@ -252,6 +273,7 @@ export async function handleRest(request: Request) {
           : new ApiError(500, 'internal_error', 'The request failed.');
     status = failure.status;
     errorCode = failure.code;
+    if (status >= 500) exception ??= restException(error, failure.code);
     if (status === 401) headers.set('WWW-Authenticate', 'Bearer');
     return Response.json(
       { error: { code: errorCode, message: failure.message, issues: failure.issues } },
@@ -271,6 +293,7 @@ export async function handleRest(request: Request) {
     trackApiRequest({
       ...event,
       source: 'rest',
+      error: exception,
       request: new Request(new URL('/v1', request.url)),
     });
   }

@@ -44,7 +44,6 @@ function PersonalTokens({ session }: { session: string }) {
   async function submit(body: Parameters<typeof manageTokens>[0]) {
     setBusy(true);
     setError('');
-    setSecret('');
     try {
       const result = await command(body);
       if (result.secret) setSecret(result.secret);
@@ -139,7 +138,7 @@ function PersonalTokens({ session }: { session: string }) {
           </div>
           <Button
             variant="outline"
-            disabled={busy}
+            disabled={busy || !!secret}
             onClick={() => void submit({ action: 'revoke', id: token.id })}
           >
             Revoke

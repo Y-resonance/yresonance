@@ -16,7 +16,13 @@ test('issue a personal token, run the published example and revoke access', asyn
     .locator('code')
     .filter({ hasText: /^yr_pat_/ })
     .innerText();
+  const revoke = page
+    .getByText(name, { exact: true })
+    .locator('../..')
+    .getByRole('button', { name: 'Revoke' });
+  await expect(revoke).toBeDisabled();
   await page.getByRole('button', { name: 'Done' }).click();
+  await expect(revoke).toBeEnabled();
   const op = page.getByRole('combobox', { name: 'Operation' });
   await op.scrollIntoViewIfNeeded();
   await expect(
@@ -24,12 +30,7 @@ test('issue a personal token, run the published example and revoke access', asyn
   ).toBeVisible();
   await runExample(page, secret);
   await page.goto('/docs/integrations/rest');
-  await page
-    .getByText(name, { exact: true })
-    .first()
-    .locator('../..')
-    .getByRole('button', { name: 'Revoke' })
-    .click();
+  await revoke.click();
   await expect(page.getByText(name, { exact: true })).toHaveCount(0);
   expect(
     (
