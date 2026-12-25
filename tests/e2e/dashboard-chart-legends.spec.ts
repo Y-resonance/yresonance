@@ -85,9 +85,28 @@ test('charts show formatted labels by default and let editors hide them per widg
       },
     },
   );
-  let denseTrend = false;
+  let afterReload = false;
   await page.route('**/api/yresonance', async (route) => {
     const request = route.request().postDataJSON() as Record<string, unknown>;
+    if (afterReload && request.action === 'queryWidget' && request.widgetId === 'w_pie_chart') {
+      await route.fulfill({
+        json: {
+          ok: true,
+          data: {
+            rows: [
+              { dimension_1: 'Spring sale', metric_1: 1234.5 },
+              { dimension_1: 'Always on', metric_1: null },
+            ],
+            columns: [
+              { key: 'dimension_1', label: 'Campaign', kind: 'dimension', dataType: 'text' },
+              { key: 'metric_1', label: 'Media cost', kind: 'metric', dataType: 'currency' },
+            ],
+            hasMore: false,
+          },
+        },
+      });
+      return;
+    }
     if (
       request.action !== 'queryWidget' ||
       (request.widgetId !== 'w_line_chart' && request.widgetId !== 'w_combo_chart')
@@ -102,7 +121,7 @@ test('charts show formatted labels by default and let editors hide them per widg
         ok: true,
         data: {
           rows:
-            denseTrend && !combo
+            afterReload && !combo
               ? Array.from({ length: 20 }, (_, day) => ({
                   dimension_1: `2026-01-${String(day + 1).padStart(2, '0')}`,
                   metric_1: 100,
@@ -165,13 +184,14 @@ test('charts show formatted labels by default and let editors hide them per widg
   await expect(labels(pie)).toHaveCount(0);
   await expect(pie.locator('.recharts-legend-wrapper')).toBeVisible();
   await expect(labels(bar)).toHaveCount(2);
-  denseTrend = true;
+  afterReload = true;
   await page.reload();
   await pie.scrollIntoViewIfNeeded();
   await expect(pie.locator('.recharts-legend-wrapper')).toBeVisible();
   await pie.getByRole('button', { name: 'Edit Spend share' }).press('Enter');
   await toggle.click();
-  await expect(labels(pie)).toHaveCount(2);
+  await expect(labels(pie)).toHaveText(['Spring sale €1,234.50']);
+  await expect(pie.locator('.recharts-legend-wrapper').getByText('Always on')).toBeVisible();
 
   await line.scrollIntoViewIfNeeded();
   await expect(labels(line).first()).toBeVisible();

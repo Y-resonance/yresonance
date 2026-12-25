@@ -1935,7 +1935,11 @@ export function Result({
       <ChartContainer
         role="img"
         aria-label={`${definition.title} chart`}
-        className={cn('h-72 w-full md:h-full md:min-h-0', showLabels && 'labeled-pie', drillClass)}
+        className={cn(
+          'h-72 w-full md:h-full md:min-h-0',
+          showLabels && chartRows.every((row) => row[series[0]!.key] != null) && 'labeled-pie',
+          drillClass,
+        )}
         config={config}
       >
         <PieChart>
