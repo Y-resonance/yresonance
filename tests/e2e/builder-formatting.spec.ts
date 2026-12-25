@@ -164,34 +164,31 @@ test('a compact report table keeps its decimals and fits its width and content',
   await expect.poll(() => table().tableStyle).toEqual({ density: 'compact', columnSizing: 'fit' });
   const rendered = page.locator('[data-widget-id="w_campaigns"] table');
   await expect(rendered).toBeVisible();
-  // The name column keeps its width, but never takes more than half the table, so even a wide
-  // setting leaves the table within its widget.
+  const handles = rendered.getByRole('separator');
+  const name = handles.first();
   const widths = () =>
-    rendered.evaluate((element) => ({
-      name: element.querySelector('th')!.getBoundingClientRect().width,
-      table: element.getBoundingClientRect().width,
-      overflow: element.parentElement!.scrollWidth - element.parentElement!.clientWidth,
-    }));
-  let measured = await widths();
-  expect(measured.name).toBeCloseTo(Math.min(160, measured.table / 2), 0);
-  const nameWidth = settings.getByLabel('Table style: name column width');
-  await nameWidth.fill('640');
-  await nameWidth.press('Enter');
-  await expect.poll(() => table().tableStyle?.dimensionColumnWidth).toBe(640);
-  measured = await widths();
-  expect(measured.name).toBeCloseTo(Math.min(640, measured.table / 2), 0);
-  expect(measured.overflow).toBe(0);
-
-  const minimum = settings.getByLabel('Minimum width for metric 1');
-  await minimum.fill('120');
-  await minimum.press('Enter');
-  await expect.poll(() => table().metrics[0]?.columnWidth).toBe(120);
-  await settings.getByRole('button', { name: 'Customize dimension 1' }).click();
-  const width = settings.getByLabel('Width for dimension 1');
-  await width.fill('84');
-  await width.press('Enter');
-  await expect.poll(() => table().dimensions[0]?.columnWidth).toBe(84);
-  await expect.poll(async () => (await widths()).name).toBeCloseTo(84, 0);
+    rendered
+      .getByRole('columnheader')
+      .evaluateAll((cells) => cells.map((c) => c.getBoundingClientRect().width));
+  const [before, sibling] = await widths();
+  await name.hover();
+  const box = (await name.boundingBox())!;
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 90, box.y + box.height / 2, { steps: 5 });
+  const [during, other] = await widths();
+  expect(during).toBeCloseTo(before! + 90, 0);
+  expect(other).toBeCloseTo(sibling!, 0);
+  expect(table().dimensions[0]?.resizedWidth).toBeUndefined();
+  await page.mouse.up();
+  await expect.poll(() => table().dimensions[0]?.resizedWidth).toBe(Math.round(during!));
+  expect((await widths())[1]).toBeCloseTo(sibling!, 0);
+  expect(
+    await rendered.evaluate((t) => t.parentElement!.scrollWidth - t.parentElement!.clientWidth),
+  ).toBeGreaterThan(85);
+  await name.dblclick();
+  await expect.poll(() => table().dimensions[0]?.resizedWidth).toBeLessThan(before!);
+  await handles.last().press('Shift+ArrowLeft');
+  await expect.poll(() => table().metrics[0]?.resizedWidth).toBe(Math.round(sibling!) - 10);
 
   await settings.getByRole('switch', { name: 'Fit height to content' }).click();
   await expect.poll(() => table().autoHeight).toBe(true);
@@ -459,4 +456,52 @@ test('removing a dimension during a drag cancels the move', async ({ page }) => 
   await expect(settings.getByRole('button', { name: /^(Campaign|Platform)$/ }).first()).toHaveText(
     'Campaign',
   );
+});
+
+test('resizing one pivot KPI follows its value after the groups reorder', async ({ page }) => {
+  const state = await mockYresonanceApi(page, { role: 'editor' });
+  const widget = state.dashboard.pages[0].widgets.find((item) => item.id === 'w_campaigns')!;
+  if (widget.definition.type !== 'table') throw new Error('Missing table');
+  widget.definition.pivotDimension = { fieldId: 'f_platform' };
+  const rows = ['FB', 'IG'].map((platform, i) => ({
+    dimension_1: 'Spring',
+    dimension_2: platform,
+    metric_1: i + 1,
+  }));
+  await page.route('**/api/yresonance', async (route) => {
+    const request = route.request().postDataJSON();
+    if (request.action !== 'queryWidget' || request.widgetId !== 'w_campaigns')
+      return route.fallback();
+    await route.fulfill({
+      json: {
+        ok: true,
+        data: {
+          rows,
+          hasMore: false,
+          columns: [
+            { key: 'dimension_1', label: 'Campaign', kind: 'dimension', dataType: 'text' },
+            { key: 'dimension_2', label: 'Platform', kind: 'dimension', dataType: 'text' },
+            { key: 'metric_1', label: 'Spend', kind: 'metric', dataType: 'currency' },
+          ],
+        },
+      },
+    });
+  });
+  await page.goto('/dashboards/dash_demo');
+  const table = page.locator('[data-widget-id="w_campaigns"] table');
+  const fb = table.getByRole('separator', { name: 'Resize FB Spend' });
+  const ig = table.getByRole('separator', { name: 'Resize IG Spend' });
+  const width = async (handle: typeof fb) => handle.evaluate((el) => el.closest('th')!.offsetWidth);
+  const original = await width(fb);
+  const other = await width(ig);
+  await fb.press('Shift+ArrowRight');
+  await expect.poll(() => width(fb)).toBe(original + 10);
+  expect(await width(ig)).toBe(other);
+  await expect(page.getByRole('status', { name: 'Changes saved' })).toBeVisible();
+  rows.reverse();
+  await page.reload();
+  await expect(table.getByRole('columnheader').nth(1)).toHaveText('IG');
+  expect(await width(fb)).toBe(original + 10);
+  // The browser can round the automatic width differently after swapping positions.
+  expect(Math.abs((await width(ig)) - other)).toBeLessThanOrEqual(1);
 });

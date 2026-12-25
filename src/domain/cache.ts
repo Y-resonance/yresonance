@@ -89,8 +89,16 @@ export function withoutCardPresentation(definition: WidgetDefinition) {
     autoHeight?: unknown;
   };
   if (query.type === 'table') {
-    const withoutWidth = <Column extends { columnWidth?: number }>({
+    const withoutWidth = <
+      Column extends {
+        columnWidth?: number;
+        resizedWidth?: number;
+        pivotWidths?: Record<string, number>;
+      },
+    >({
       columnWidth: _width,
+      resizedWidth: _resized,
+      pivotWidths: _pivotWidths,
       ...column
     }: Column) => column;
     return {

@@ -1,0 +1,242 @@
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { Table } from './ui/table';
+import type { WidgetDefinition } from '#/domain/schema';
+import { browserAnalytics } from '#/analytics/browser';
+import { cn } from '#/lib/utils';
+
+type Definition = Extract<WidgetDefinition, { type: 'table' }>;
+export type SaveTable = (next: Definition) => void;
+
+export function pivotWidthKey(fieldId: string, value: string) {
+  return JSON.stringify([fieldId, value]);
+}
+
+function headings(table: HTMLTableElement) {
+  return Array.from(table.querySelectorAll<HTMLTableCellElement>('thead th[data-leaf]'));
+}
+
+function measure(table: HTMLTableElement) {
+  return headings(table).map((cell) => cell.getBoundingClientRect().width);
+}
+
+function layout(table: HTMLTableElement, widths?: number[]) {
+  table.toggleAttribute('data-sized', !!widths);
+  table.style.width = widths ? widths.reduce((a, b) => a + b, 0) + 'px' : '';
+  table.style.tableLayout = widths ? 'fixed' : '';
+  table.querySelectorAll('col').forEach((col, i) => {
+    col.style.width = widths ? widths[i] + 'px' : '';
+  });
+}
+
+export function ReportTable({
+  widths,
+  children,
+  className,
+}: {
+  widths: (number | undefined)[];
+  children: ReactNode;
+  className: string;
+}) {
+  const ref = useRef<HTMLTableElement>(null);
+  // Start with the browser's normal layout for this viewport and data. Replace only
+  // explicitly sized columns so the others don't share the space freed by a drag.
+  useLayoutEffect(() => {
+    const table = ref.current!;
+    const container = table.parentElement!;
+    const sized = widths.some((width) => width !== undefined);
+    if (!sized && !table.querySelector('[data-column-handle]')) {
+      if (table.hasAttribute('data-sized')) layout(table);
+      return;
+    }
+    function sync() {
+      if (table.querySelector('[data-dragging]')) return;
+      const scroll = container.scrollLeft;
+      if (table.hasAttribute('data-sized')) layout(table);
+      if (sized) {
+        const natural = measure(table);
+        layout(
+          table,
+          natural.map((width, i) => widths[i] ?? width),
+        );
+      }
+      container.scrollLeft = scroll;
+      headings(table).forEach((cell) =>
+        cell
+          .querySelector('[data-column-handle]')
+          ?.setAttribute('aria-valuenow', String(cell.offsetWidth)),
+      );
+    }
+    sync();
+    let lastWidth = container.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (lastWidth === container.clientWidth) return;
+      lastWidth = container.clientWidth;
+      sync();
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [widths]);
+  return (
+    <Table
+      ref={ref}
+      className={cn(
+        className,
+        'data-fitting:[&_th]:min-w-0! data-fitting:[&_th]:w-auto! data-fitting:[&_th]:whitespace-nowrap! data-fitting:[&_[data-name]]:w-auto! data-fitting:[&_[data-name]]:max-w-none! [&_th[data-leaf]]:relative data-sized:[&_th]:whitespace-normal data-sized:[&_th]:[overflow-wrap:anywhere] data-sized:[&_td]:overflow-hidden data-sized:[&_td]:text-ellipsis data-sized:[&_[data-name]]:max-w-full!',
+      )}
+    >
+      <colgroup>
+        {widths.map((_, i) => (
+          <col key={i} />
+        ))}
+      </colgroup>
+      {children}
+    </Table>
+  );
+}
+
+const clamp = (value: number) => Math.max(48, Math.min(640, Math.round(value)));
+
+export function ColumnHandle({
+  definition,
+  index,
+  label,
+  pivotValue,
+  save,
+}: {
+  definition: Definition;
+  index: number;
+  label: string;
+  pivotValue?: string;
+  save: SaveTable;
+}) {
+  const drag = useRef<{
+    x: number;
+    widths: number[];
+    table: HTMLTableElement;
+    scroll: number;
+    sized: boolean;
+    pointerId: number;
+  } | null>(null);
+  function commit(width: number, method: 'drag' | 'keyboard' | 'fit') {
+    const { dimensions, metrics, pivotDimension } = definition;
+    const metricIndex = (index - dimensions.length) % metrics.length;
+    const dimension = index < dimensions.length;
+    if (dimension) {
+      save({
+        ...definition,
+        dimensions: dimensions.map((d, i) => (i === index ? { ...d, resizedWidth: width } : d)),
+      });
+    } else {
+      const key =
+        pivotValue !== undefined && pivotDimension
+          ? pivotWidthKey(pivotDimension.fieldId, pivotValue)
+          : undefined;
+      save({
+        ...definition,
+        metrics: metrics.map((metric, i) =>
+          i !== metricIndex
+            ? metric
+            : key
+              ? { ...metric, pivotWidths: { ...metric.pivotWidths, [key]: width } }
+              : { ...metric, resizedWidth: width },
+        ),
+      });
+    }
+    browserAnalytics()?.capture('table_column_resized', {
+      method,
+      column_kind: dimension ? 'dimension' : pivotValue ? 'pivot' : 'metric',
+      width,
+    });
+  }
+  function fit(handle: HTMLElement) {
+    const table = handle.closest('table')!;
+    const widths = measure(table);
+    const scroll = table.parentElement!.scrollLeft;
+    layout(table);
+    table.style.width = 'max-content';
+    table.dataset.fitting = '';
+    const width = clamp(headings(table)[index]!.offsetWidth);
+    delete table.dataset.fitting;
+    layout(table, widths);
+    table.parentElement!.scrollLeft = scroll;
+    commit(width, 'fit');
+  }
+  return (
+    <span
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={'Resize ' + label}
+      aria-valuemin={48}
+      aria-valuemax={640}
+      title="Drag to resize, double-click to fit"
+      tabIndex={0}
+      data-column-handle=""
+      className="absolute inset-y-0 right-0 z-10 w-2 cursor-col-resize touch-none select-none outline-none after:absolute after:inset-y-1 after:right-0 after:w-px after:bg-muted-foreground/30 hover:after:w-0.5 hover:after:bg-primary focus-visible:after:bg-primary data-dragging:after:top-0 data-dragging:after:h-[var(--guide)] data-dragging:after:w-0.5 data-dragging:after:bg-primary"
+      onClick={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => fit(e.currentTarget)}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && drag.current) {
+          e.currentTarget.releasePointerCapture(drag.current.pointerId);
+          return;
+        }
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          fit(e.currentTarget);
+        }
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        e.preventDefault();
+        const step = e.shiftKey ? 10 : 1;
+        commit(
+          clamp(
+            e.currentTarget.closest('th')!.offsetWidth + (e.key === 'ArrowRight' ? step : -step),
+          ),
+          'keyboard',
+        );
+      }}
+      onPointerDown={(e) => {
+        if (e.button !== 0 || !e.isPrimary) return;
+        const handle = e.currentTarget;
+        const table = handle.closest('table')!;
+        handle.setPointerCapture(e.pointerId);
+        drag.current = {
+          table,
+          sized: table.hasAttribute('data-sized'),
+          pointerId: e.pointerId,
+          x: e.clientX,
+          widths: measure(table),
+          scroll: table.parentElement!.scrollLeft,
+        };
+        handle.dataset.dragging = '';
+        handle.style.setProperty('--guide', table.offsetHeight + 'px');
+      }}
+      onPointerMove={(e) => {
+        const start = drag.current;
+        if (!start || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
+        const width = clamp(start.widths[index]! + e.clientX - start.x);
+        layout(
+          start.table,
+          start.widths.map((w, i) => (i === index ? width : w)),
+        );
+        e.currentTarget.setAttribute('aria-valuenow', String(width));
+      }}
+      onPointerUp={(e) => {
+        const start = drag.current;
+        if (!start || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
+        if (e.clientX !== start.x) {
+          drag.current = null;
+          delete e.currentTarget.dataset.dragging;
+          commit(clamp(start.widths[index]! + e.clientX - start.x), 'drag');
+        }
+      }}
+      onLostPointerCapture={(e) => {
+        const start = drag.current;
+        if (!start || start.pointerId !== e.pointerId) return;
+        drag.current = null;
+        delete e.currentTarget.dataset.dragging;
+        layout(start.table, start.sized ? start.widths : undefined);
+        e.currentTarget.setAttribute('aria-valuenow', String(Math.round(start.widths[index]!)));
+        start.table.parentElement!.scrollLeft = start.scroll;
+      }}
+    />
+  );
+}

@@ -351,7 +351,9 @@ function Builder({
     // Cmd+Z only acts on the canvas and history controls, so text fields and the Markdown editor keep their own undo.
     if (
       !event.defaultPrevented &&
-      (onCanvas || (target instanceof Element && target.closest('[data-history-controls]'))) &&
+      (onCanvas ||
+        (target instanceof Element &&
+          target.closest('[data-history-controls], [data-column-handle]'))) &&
       (event.metaKey || event.ctrlKey) &&
       event.key.toLowerCase() === 'z'
     ) {
@@ -982,6 +984,7 @@ function Builder({
             saveRowInsertion={saveRowInsertion}
             saveRowRemoval={saveRowRemoval}
             saveSort={saveSort}
+            saveTable={updateWidget}
           />
         </div>
         {desktop ? (

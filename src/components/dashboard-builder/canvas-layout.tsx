@@ -219,6 +219,7 @@ export function BuilderCanvas({
   saveRowInsertion,
   saveRowRemoval,
   saveSort,
+  saveTable,
   heldByOthers = new Map(),
 }: {
   dashboard: DashboardCanvas;
@@ -238,7 +239,7 @@ export function BuilderCanvas({
   saveLayout: (next: Layout, requestedCanvasRows?: number) => Promise<void>;
   saveRowInsertion: (cut: number) => void;
   saveRowRemoval: (row: number) => void;
-  // Saves a table's default sort from a header click.
+  saveTable: (widget: DashboardWidget, definition: DashboardWidget['definition']) => void;
   saveSort: (widget: DashboardWidget, sort: WidgetSort | undefined) => Promise<void>;
   // Widgets other sessions hold: marked and not removable or selectable here, but still movable.
   heldByOthers?: ReadonlyMap<string, WidgetLock>;
@@ -569,6 +570,11 @@ export function BuilderCanvas({
                         controlState={controlState}
                         setControlState={setControlState}
                         onSaveSort={(sort) => saveSort(widget, sort)}
+                        onResizeColumn={
+                          heldByOthers.has(widget.id)
+                            ? undefined
+                            : (next) => saveTable(widget, next)
+                        }
                       />
                     </div>
                   </div>
@@ -640,6 +646,9 @@ export function BuilderCanvas({
                   controlState={controlState}
                   setControlState={setControlState}
                   onSaveSort={(sort) => saveSort(widget, sort)}
+                  onResizeColumn={
+                    heldByOthers.has(widget.id) ? undefined : (next) => saveTable(widget, next)
+                  }
                 />
               </div>
             ))}

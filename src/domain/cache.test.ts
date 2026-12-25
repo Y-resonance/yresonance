@@ -169,7 +169,9 @@ describe('widget dependency cache state', () => {
             ...table,
             dimensions: [{ fieldId: 'campaign', userDefinedName: 'Kampagne', columnWidth: 120 }],
             pivotDimension: { fieldId: 'platform', userDefinedName: 'Kanal', columnWidth: 96 },
-            metrics: [{ ...renamedMetric, columnWidth: 80 }],
+            metrics: [
+              { ...renamedMetric, columnWidth: 80, resizedWidth: 100, pivotWidths: { group: 125 } },
+            ],
           },
           metadata,
         ),

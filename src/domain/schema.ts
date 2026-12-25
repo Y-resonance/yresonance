@@ -288,6 +288,8 @@ const metricSchema = z
     styling: stylingSchema,
     // Table columns only.
     columnWidth,
+    resizedWidth: columnWidth,
+    pivotWidths: z.record(z.string(), columnWidth.unwrap()).optional(),
   })
   .refine((metric) => !(metric.colorScale && metric.conditionalFormat?.length), {
     message: 'A metric uses either conditionalFormat threshold rules or a colorScale, not both.',
@@ -308,6 +310,7 @@ const dimensionSchema = z.object({
   styling: stylingSchema,
   // Table columns only.
   columnWidth,
+  resizedWidth: columnWidth,
 });
 
 // Recharts paints a colour per series, so a bar chart with a single series draws every bar in the
