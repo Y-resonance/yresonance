@@ -1,8 +1,12 @@
-import { SelectField } from '#/components/ui/select-field';
-import { Field, FieldLabel } from '#/components/ui/field';
+import { SquareFunctionIcon } from 'lucide-react';
+import { cn } from '#/lib/utils';
+import { ToggleGroup, ToggleGroupItem } from '#/components/ui/toggle-group';
+import { Field, FieldTitle } from '#/components/ui/field';
 import type { SqlDialect } from '#/query/dialect';
 
-export function FormulaModeSelect({
+const dialectNames = { bigquery: 'BigQuery', clickhouse: 'ClickHouse', duckdb: 'DuckDB' };
+
+export function FormulaModeToggle({
   dialect,
   native,
   onChange,
@@ -13,20 +17,38 @@ export function FormulaModeSelect({
 }) {
   return (
     <Field>
-      <FieldLabel htmlFor="formula-language">Formula language</FieldLabel>
-      <SelectField
-        id="formula-language"
-        value={native ? 'native' : 'legacy'}
-        onValueChange={(selected) => onChange(selected === 'native')}
-        items={[
-          { value: 'legacy', label: 'Portable formula' },
-          { value: 'native', label: `${dialect} SQL` },
-        ]}
-      />
+      <FieldTitle>Formula language</FieldTitle>
+      <ToggleGroup
+        aria-label="Formula language"
+        variant="outline"
+        spacing={0}
+        value={[native ? 'native' : 'portable']}
+        onValueChange={([value]) => {
+          if (value) onChange(value === 'native');
+        }}
+      >
+        <ToggleGroupItem value="native">
+          <img
+            alt=""
+            src={`/analytics-backends/${dialect}.svg`}
+            className={cn(
+              'size-4',
+              !native && 'opacity-70 grayscale',
+              native && dialect === 'clickhouse' && 'filter-[sepia(1)_saturate(8)]',
+            )}
+          />
+          {dialectNames[dialect]} SQL
+        </ToggleGroupItem>
+        <ToggleGroupItem value="portable">
+          <SquareFunctionIcon
+            aria-hidden
+            className={native ? 'text-muted-foreground' : 'text-primary'}
+          />
+          Portable formula
+        </ToggleGroupItem>
+      </ToggleGroup>
       {native ? (
-        <p className="text-sm text-muted-foreground">
-          Use {'{{canonical_field_name}}'} references. Validated by {dialect}.
-        </p>
+        <p className="text-sm text-muted-foreground">Use {'{{}}'} to reference fields.</p>
       ) : null}
     </Field>
   );

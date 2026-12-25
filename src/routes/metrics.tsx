@@ -1,6 +1,6 @@
 import { actionFailed } from '#/components/action-feedback';
 import { useDebouncedValue } from '#/lib/use-debounced-value';
-import { FormulaModeSelect } from '#/components/formula-mode';
+import { FormulaModeToggle } from '#/components/formula-mode';
 import {
   FormulaInput,
   FormulaFieldList,
@@ -83,7 +83,7 @@ function MetricsContent() {
   );
   const source = sourceQuery.data;
   const editor = useRef<ReactCodeMirrorRef>(null);
-  const [native, setNative] = useState(false);
+  const [native, setNative] = useState(true);
   const dialect = source ? datasourceDialect(source) : 'duckdb';
   const formulaDialect = native ? dialect : undefined;
   const [error, setError] = useState<string>();
@@ -136,6 +136,7 @@ function MetricsContent() {
         semanticType: form.semanticType,
         description: form.description,
       });
+      setNative(true);
       setForm({ name: '', expression: '', semanticType: 'ratio', description: '' });
       await refresh();
     } catch (caught) {
@@ -183,7 +184,7 @@ function MetricsContent() {
                     }
                   />
                 </Field>
-                <FormulaModeSelect dialect={dialect} native={native} onChange={setNative} />
+                <FormulaModeToggle dialect={dialect} native={native} onChange={setNative} />
                 <Field>
                   <FieldLabel htmlFor="metric-type">Type</FieldLabel>
                   <SelectField
