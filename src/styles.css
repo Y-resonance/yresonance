@@ -462,3 +462,9 @@ html:has([data-app-header]) {
     }
   }
 }
+
+/* Reserve the legend space so hiding it cannot resize the pie and change which labels fit. */
+.labeled-pie:has([data-chart-label]):not(:has([data-chart-label][visibility='hidden']))
+  .recharts-legend-wrapper {
+  visibility: hidden;
+}

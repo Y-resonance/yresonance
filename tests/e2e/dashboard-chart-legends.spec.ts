@@ -2,7 +2,9 @@ import { test } from './support/ui-test';
 import { expect } from '@playwright/test';
 import { mockYresonanceApi } from './support/yresonance-api';
 
-test('charts show legends without widget configuration', async ({ page }) => {
+test('charts show formatted labels by default and let editors hide them per widget', async ({
+  page,
+}) => {
   test.slow();
   const state = await mockYresonanceApi(page, { role: 'editor' });
   state.dashboard.pages[0].widgets.push(
@@ -83,6 +85,7 @@ test('charts show legends without widget configuration', async ({ page }) => {
       },
     },
   );
+  let denseTrend = false;
   await page.route('**/api/yresonance', async (route) => {
     const request = route.request().postDataJSON() as Record<string, unknown>;
     if (
@@ -98,10 +101,16 @@ test('charts show legends without widget configuration', async ({ page }) => {
       body: JSON.stringify({
         ok: true,
         data: {
-          rows: [
-            { dimension_1: '2026-01-05 00:00:00', metric_1: '12340', metric_2: 0.21 },
-            { dimension_1: '2026-01-06 00:00:00', metric_1: '9870', metric_2: 0.18 },
-          ],
+          rows:
+            denseTrend && !combo
+              ? Array.from({ length: 20 }, (_, day) => ({
+                  dimension_1: `2026-01-${String(day + 1).padStart(2, '0')}`,
+                  metric_1: 100,
+                }))
+              : [
+                  { dimension_1: '2026-01-05 00:00:00', metric_1: '12340', metric_2: 0.21 },
+                  { dimension_1: '2026-01-06 00:00:00', metric_1: '9870', metric_2: 0.18 },
+                ],
           columns: [
             { key: 'dimension_1', label: 'Date', kind: 'dimension', dataType: 'date' },
             { key: 'metric_1', label: 'Media cost', kind: 'metric', dataType: 'currency' },
@@ -142,13 +151,38 @@ test('charts show legends without widget configuration', async ({ page }) => {
   await expect(combo.locator('.recharts-line-curve')).toBeVisible();
   await expect(combo.locator('.recharts-yAxis')).toHaveCount(2);
   await pie.scrollIntoViewIfNeeded();
-  await expect(pie.locator('.recharts-legend-wrapper')).toContainText('Spring sale', {
-    timeout: 15_000,
-  });
-  await expect(pie.locator('.recharts-legend-wrapper')).toContainText('Always on');
+  const labels = (chart: typeof pie) => chart.locator('[data-chart-label]:visible');
+  await expect(labels(bar)).toHaveText(['Spring sale €1,234.50', 'Always on €987.25']);
+  await expect(labels(line)).toHaveText(['Jan 5 €12,340.00', 'Jan 6 €9,870.00']);
+  await expect(labels(combo)).toContainText(['Jan 5 €12,340.00', 'Jan 5 21%']);
+  await expect(labels(pie)).toHaveText(['Spring sale €1,234.50', 'Always on €987.25']);
+  await expect(pie.locator('.recharts-legend-wrapper')).toBeHidden();
 
-  await bar.getByRole('button', { name: 'Edit Spend by campaign' }).press('Enter');
-  await expect(
-    page.getByRole('complementary').getByRole('switch', { name: /legend/i }),
-  ).toHaveCount(0);
+  await pie.getByRole('button', { name: 'Edit Spend share' }).press('Enter');
+  const toggle = page.getByRole('switch', { name: 'Show data labels' });
+  await expect(toggle).toBeChecked();
+  await toggle.click();
+  await expect(labels(pie)).toHaveCount(0);
+  await expect(pie.locator('.recharts-legend-wrapper')).toBeVisible();
+  await expect(labels(bar)).toHaveCount(2);
+  denseTrend = true;
+  await page.reload();
+  await pie.scrollIntoViewIfNeeded();
+  await expect(pie.locator('.recharts-legend-wrapper')).toBeVisible();
+  await pie.getByRole('button', { name: 'Edit Spend share' }).press('Enter');
+  await toggle.click();
+  await expect(labels(pie)).toHaveCount(2);
+
+  await line.scrollIntoViewIfNeeded();
+  await expect(labels(line).first()).toBeVisible();
+  const positions = await labels(line).evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const { left, right } = node.getBoundingClientRect();
+      return { left, right };
+    }),
+  );
+  expect(positions.length).toBeGreaterThan(1);
+  expect(positions.length).toBeLessThan(20);
+  for (const [index, position] of positions.slice(1).entries())
+    expect(position.left).toBeGreaterThan(positions[index]!.right);
 });

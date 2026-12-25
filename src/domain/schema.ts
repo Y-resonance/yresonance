@@ -414,6 +414,7 @@ export const widgetDefinitionSchema = z.discriminatedUnion('type', [
   z.object({
     ...cardBase,
     type: z.literal('line'),
+    showDataLabels: z.boolean().optional(),
     dimension: dimensionSchema,
     drillDimensions: drillDimensionsSchema,
     metrics: z.array(metricSchema).min(1),
@@ -423,6 +424,7 @@ export const widgetDefinitionSchema = z.discriminatedUnion('type', [
     .object({
       ...cardBase,
       type: z.literal('combo'),
+      showDataLabels: z.boolean().optional(),
       dimension: dimensionSchema,
       metrics: z.array(comboMetricSchema).min(1),
       comparison: comparisonSchema.optional(),
@@ -443,6 +445,7 @@ export const widgetDefinitionSchema = z.discriminatedUnion('type', [
   z.object({
     ...cardBase,
     type: z.literal('bar'),
+    showDataLabels: z.boolean().optional(),
     metric: metricSchema,
     dimension: dimensionSchema,
     drillDimensions: drillDimensionsSchema,
@@ -455,6 +458,7 @@ export const widgetDefinitionSchema = z.discriminatedUnion('type', [
   z.object({
     ...cardBase,
     type: z.literal('pie'),
+    showDataLabels: z.boolean().optional(),
     metric: metricSchema,
     dimension: dimensionSchema,
     drillDimensions: drillDimensionsSchema,
