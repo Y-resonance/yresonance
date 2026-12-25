@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { generateKeyPair, exportJWK, SignJWT } from 'jose';
+import { exportJWK, SignJWT } from 'jose';
 import { eq } from 'drizzle-orm';
 import { personalTokens, dashboardGrants } from '#/db/schema';
 import { platform } from '#/platform/index.server';
@@ -8,7 +8,7 @@ import { database, withDatabaseScope } from '#/server/database.server';
 import { withEditSession } from '#/server/edit-session.server';
 import { handleRest } from '#/rest/http.server';
 import { manageTokens } from '#/rest/tokens.server';
-import { discovery, issuer } from './doubles/oidc';
+import { discovery, issuer, issuerKeys } from './doubles/oidc';
 import {
   callService,
   createDashboard,
@@ -192,7 +192,7 @@ test('full creation, retry, human edits, locks, incremental edits and replacemen
 
 test('OIDC requires the REST audience, approved party and configured scopes', async () => {
   enable();
-  const { privateKey, publicKey } = await generateKeyPair('RS256');
+  const { privateKey, publicKey } = await issuerKeys();
   const key = await exportJWK(publicKey);
   vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
     const url = new URL(input instanceof Request ? input.url : input);
