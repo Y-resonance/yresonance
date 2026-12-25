@@ -1,5 +1,5 @@
 import { MetricFormatSelect } from './metric-format-select';
-import { FormulaModeSelect } from './formula-mode';
+import { FormulaModeToggle } from './formula-mode';
 import { datasourceDialect, type SqlDialect } from '#/query/dialect';
 import { useDebouncedValue } from '#/lib/use-debounced-value';
 import type { ReactCodeMirrorRef } from '@uiw/react-codemirror';
@@ -67,7 +67,8 @@ export function MetricFormulaDialog({
   const [dataType, setDataType] = useState<WidgetMetric['dataType']>('number');
   const [name, setName] = useState('');
   const [expression, setExpression] = useState('');
-  const [native, setNative] = useState(false);
+  const initialNative = !editing || Boolean(editing.formulaDialect);
+  const [native, setNative] = useState(initialNative);
   const dialect = source ? datasourceDialect(source) : 'duckdb';
   const formulaDialect = native ? (editing?.formulaDialect ?? dialect) : undefined;
   const [saveLibrary, setSaveLibrary] = useState(false);
@@ -81,10 +82,10 @@ export function MetricFormulaDialog({
     setDataType(metric?.dataType ?? 'number');
     setName(metric?.userDefinedName ?? expressionMetricName);
     setExpression(metric?.source.kind === 'expression' ? metric.source.expression : '');
-    setNative(Boolean(metric?.source.kind === 'expression' && metric.source.formulaDialect));
+    setNative(initialNative);
     setSaveLibrary(false);
     setDialogError(undefined);
-  }, [open, metric]);
+  }, [open, metric, initialNative]);
 
   const context = useMemo(() => (source ? formulaContext(source) : undefined), [source]);
   const localValidation = useMemo<FormulaValidation>(
@@ -206,7 +207,7 @@ export function MetricFormulaDialog({
                   <MetricFormatSelect label="Format" value={dataType} onChange={setDataType} />
                 </Field>
               </div>
-              <FormulaModeSelect dialect={dialect} native={native} onChange={setNative} />
+              <FormulaModeToggle dialect={dialect} native={native} onChange={setNative} />
               <Field>
                 <FieldLabel>Aggregate formula</FieldLabel>
                 {source ? (

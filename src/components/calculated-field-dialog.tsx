@@ -1,5 +1,5 @@
 import { actionFailed } from '#/components/action-feedback';
-import { FormulaModeSelect } from './formula-mode';
+import { FormulaModeToggle } from './formula-mode';
 import { datasourceDialect, type SqlDialect } from '#/query/dialect';
 import { useDebouncedValue } from '#/lib/use-debounced-value';
 import type { ReactCodeMirrorRef } from '@uiw/react-codemirror';
@@ -64,7 +64,7 @@ export function CalculatedFieldDialog({
   const initial = useMemo(() => initialValues(field), [field]);
   const [name, setName] = useState(initial.name);
   const [expression, setExpression] = useState(initial.expression);
-  const [native, setNative] = useState(Boolean(field?.formulaDialect));
+  const [native, setNative] = useState(initial.native);
   const dialect = datasourceDialect(datasource);
   const formulaDialect = native ? dialect : undefined;
   const [role, setRole] = useState<FieldRole>(initial.role);
@@ -86,7 +86,7 @@ export function CalculatedFieldDialog({
     const values = initialValues(field);
     setName(values.name);
     setExpression(values.expression);
-    setNative(Boolean(field?.formulaDialect));
+    setNative(values.native);
     setRole(values.role);
     setSemanticType(values.semanticType);
     setAggregation(values.aggregation);
@@ -181,7 +181,7 @@ export function CalculatedFieldDialog({
   useEffect(() => setPreviewValues(undefined), [validationRequest]);
 
   const dirty =
-    native !== Boolean(field?.formulaDialect) ||
+    native !== initial.native ||
     name !== initial.name ||
     expression !== initial.expression ||
     role !== initial.role ||
@@ -308,7 +308,7 @@ export function CalculatedFieldDialog({
                   <Input id="calculated-field-id" value={canonicalName} readOnly />
                 </Field>
               </div>
-              <FormulaModeSelect dialect={dialect} native={native} onChange={setNative} />
+              <FormulaModeToggle dialect={dialect} native={native} onChange={setNative} />
               <Field>
                 <FieldLabel>Formula</FieldLabel>
                 <FormulaInput
@@ -434,6 +434,7 @@ export function CalculatedFieldDialog({
 
 function initialValues(field?: DatasourceFieldRow) {
   return {
+    native: !field || Boolean(field.formulaDialect),
     name: field?.label ?? '',
     expression: field?.expression ?? '',
     role: field?.role ?? ('dimension' as const),

@@ -56,6 +56,7 @@ test('a custom metric is written and re-opened in the aggregate formula editor',
   await format.click();
   await page.getByRole('option', { name: /^Percent/ }).click();
   await page.getByLabel('Name', { exact: true }).fill('View rate');
+  await page.getByRole('button', { name: 'Portable formula' }).click();
   await page.locator('.cm-content').click();
   await page.keyboard.type('sum(impressions) / 100000');
   await page.getByText('Save to workspace library').click();
@@ -81,6 +82,10 @@ test('a custom metric is written and re-opened in the aggregate formula editor',
   // The saved expression comes back into the same editor instead of a bare textarea.
   await settings.getByRole('button', { name: 'Edit formula for metric 2' }).click();
   await expect(page.getByRole('heading', { name: 'Edit custom metric' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Portable formula' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await expect(format).toContainText('Percent');
   await expect(page.locator('.cm-content')).toContainText('sum(impressions) / 100000');
 });
@@ -155,8 +160,8 @@ test('native metric validation errors prevent saving and recover after editing',
   const settings = page.getByRole('complementary');
   await settings.getByRole('button', { name: 'Media cost', exact: true }).click();
   await page.getByRole('button', { name: 'Add custom metric' }).click();
-  await page.getByLabel('Formula language').click();
-  await page.getByRole('option', { name: /SQL$/ }).click();
+  const native = page.getByRole('button', { name: 'DuckDB SQL' });
+  await expect(native).toHaveAttribute('aria-pressed', 'true');
   await page.getByLabel('Format', { exact: true }).click();
   await page.getByRole('option', { name: /^Percent/ }).click();
   const formula = page.locator('.cm-content');
@@ -178,7 +183,7 @@ test('native metric validation errors prevent saving and recover after editing',
       semanticType: 'ratio',
     });
   await settings.getByRole('button', { name: 'Edit formula for metric 1' }).click();
-  await expect(page.getByLabel('Formula language')).toContainText('SQL');
+  await expect(native).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByLabel('Format', { exact: true })).toContainText('Percent');
   await expect(formula).toHaveText('sum({{media_cost}})');
 });
@@ -191,6 +196,7 @@ test('a numeric custom dimension is added to the table and can be reopened', asy
   await settings.getByRole('button', { name: 'Add dimension' }).click();
   await page.getByRole('button', { name: 'Add custom dimension' }).click();
   await page.getByLabel('Name', { exact: true }).fill('Impressions in hundreds');
+  await page.getByRole('button', { name: 'Portable formula' }).click();
   await page.locator('.cm-content').click();
   await page.keyboard.type('impressions / 100');
   const releaseSave = Promise.withResolvers<void>();
