@@ -112,7 +112,11 @@ async function dispatch(
   ) {
     const dashboardId = input.dashboardId;
     return inTransaction(async () => {
-      await checkRevision(dashboardId, match);
+      await checkRevision(
+        dashboardId,
+        match,
+        input.action === 'setDashboardFavorite' ? 'viewer' : 'editor',
+      );
       const result = await executeRequest(input, request.signal);
       return dashboardSaveActions.has(input.action)
         ? readDashboard(resource, dashboardId, false)

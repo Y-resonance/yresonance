@@ -64,8 +64,12 @@ export async function dashboardList(resource: string, params: URLSearchParams) {
   };
 }
 
-export async function checkRevision(id: string, match: string | null) {
-  await authorizeDashboard(id, 'editor');
+export async function checkRevision(
+  id: string,
+  match: string | null,
+  role: 'viewer' | 'editor' = 'editor',
+) {
+  await authorizeDashboard(id, role);
   const [row] = await database()
     .select({ revision: dashboards.updatedAt })
     .from(dashboards)

@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { generateKeyPair, exportJWK, SignJWT } from 'jose';
 import { eq } from 'drizzle-orm';
-import { personalTokens } from '#/db/schema';
+import { personalTokens, dashboardGrants } from '#/db/schema';
 import { platform } from '#/platform/index.server';
 import { verifyAccessToken } from '#/platform/adapters/oidc-flow';
 import { database, withDatabaseScope } from '#/server/database.server';
@@ -233,4 +233,77 @@ test('OIDC requires the REST audience, approved party and configured scopes', as
   expect(await (await request(token, '/dashboards/' + id)).json()).toMatchObject({
     data: { definition: { pages: [{ name: 'Overview' }, { name: 'Costs' }] } },
   });
+});
+
+test('a viewer can conditionally star a report with only hidden pages', async () => {
+  enable();
+  const workspace = await signInToNewWorkspace();
+  const dashboard = await createDashboard();
+  await callService({
+    action: 'updatePage',
+    dashboardId: dashboard.id,
+    pageId: dashboard.pages[0].id,
+    hidden: true,
+  });
+  const viewer = signInAsColleague(workspace);
+  await database().insert(dashboardGrants).values({
+    dashboardId: dashboard.id,
+    clerkUserId: viewer,
+    grantedBy: workspace.userId,
+    grantedAt: new Date().toISOString(),
+    role: 'viewer',
+  });
+  platform.auth.personalTokenRole = async () => ({ isAdmin: false });
+  const token = await issue(workspace.workspaceId);
+  const report = await request(token, '/dashboards/' + dashboard.id);
+  expect(await report.json()).toMatchObject({
+    data: { role: 'viewer', definition: { pages: [] } },
+  });
+  const headers = { 'If-Match': report.headers.get('etag')! };
+  const favorite = await request(
+    token,
+    '/operations/setDashboardFavorite',
+    { dashboardId: dashboard.id, favorite: true },
+    headers,
+  );
+  expect(await favorite.json()).toMatchObject({ data: { favorite: true } });
+  expect(
+    (
+      await request(
+        token,
+        '/operations/updateDashboard',
+        { dashboardId: dashboard.id, name: 'Denied' },
+        headers,
+      )
+    ).status,
+  ).toBe(403);
+});
+
+test('a date control keeps its range across full and targeted writes', async () => {
+  enable();
+  const token = await issue((await signInToNewWorkspace()).workspaceId);
+  const definition = { type: 'dateControl' };
+  const widget = { id: 'dates', layout: { x: 0, y: 0, width: 4, height: 2 }, definition };
+  const report = {
+    version: 1,
+    name: 'Report',
+    pages: [{ id: 'home', name: 'Home', widgets: [widget] }],
+  };
+  const saved = await request(token, '/dashboards', report, { 'Idempotency-Key': 'new' });
+  const {
+    data: { id },
+  } = (await saved.json()) as { data: { id: string } };
+  const current = (await (await request(token, '/dashboards/' + id)).json()) as {
+    data: {
+      controlState: { dateRange: unknown };
+      definition: { pages: { widgets: { revision: string }[] }[] };
+    };
+  };
+  const result = await request(token, '/operations/updateWidget', {
+    dashboardId: id,
+    widgetId: widget.id,
+    baseRevision: current.data.definition.pages[0].widgets[0].revision,
+    definition,
+  });
+  expect(await result.json()).toMatchObject({ data: { controlState: current.data.controlState } });
 });

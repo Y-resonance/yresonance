@@ -6,6 +6,7 @@ import {
 } from '#/domain/schema';
 import { filterError } from '#/domain/filters';
 import { stableStringify } from '#/domain/hash';
+import { withDateControlDefault } from '#/server/dashboards.server';
 import { requireSession } from '#/server/auth.server';
 import { loadQueryContext } from '#/server/records.server';
 import { nextDashboardTimestamp } from '#/server/dashboard-records.server';
@@ -72,7 +73,11 @@ export async function buildDocument(input: unknown, previous?: DashboardDocument
       const { metadata } = await context(filter.dataSourceId);
       const message = filterError(filter, [...metadata.fields, ...metadata.calculatedFields]);
       if (message) throw new ApiError(400, 'invalid_filter', message);
-      filter.revision = crypto.randomUUID();
+      const old = previous?.filterLibrary?.find((item) => item.id === filter.id);
+      filter.revision =
+        old && stableStringify({ ...filter, revision: old.revision }) === stableStringify(old)
+          ? old.revision
+          : crypto.randomUUID();
     });
   }
   const existing = new Map(
@@ -88,6 +93,7 @@ export async function buildDocument(input: unknown, previous?: DashboardDocument
       );
     for (const [j, widget] of page.widgets.entries()) {
       await at(`pages.${i}.widgets.${j}`, async () => {
+        widget.definition = withDateControlDefault(widget.definition);
         const { definition, layout } = widget;
         if (layout.x + layout.width > document.columns)
           throw new ApiError(400, 'invalid_layout', 'Widget exceeds the grid.');

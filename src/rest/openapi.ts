@@ -52,9 +52,19 @@ const version = object({
   updatedAt: string,
   createdBy: nullableText,
 });
+const calculatedField = object({
+  id: string,
+  label: string,
+  canonicalName: string,
+  expression: string,
+  role: string,
+  semanticType: string,
+});
 const metric = object({ ...named, expression: string, semanticType: string });
 const values = object({ values: array({}) });
 const query = object({
+  page: { type: 'integer' },
+  hasMore: bool,
   rows: array({ type: 'object' }),
   columns: array(object({ key: string })),
   controlState: { type: 'object' },
@@ -65,7 +75,7 @@ const dashboard = {
   allOf: [
     ref,
     object({
-      definition: definitionRef,
+      definition: { $ref: '#/components/schemas/VisibleDefinition' },
       role: string,
       dataSources: array(object(named)),
       assets: array(asset),
@@ -122,7 +132,7 @@ const responses = {
   describeDatasource: object({
     ...source,
     fields: array(field),
-    calculatedFields: array(metric),
+    calculatedFields: array(calculatedField),
     libraryMetrics: array(metric),
   }),
   listDatasourceProviders: array(object({ id: string })),
@@ -148,7 +158,7 @@ const responses = {
   validateCalculatedField: validation,
   validateMetricExpression: validation,
   previewCalculatedFieldValues: values,
-  upsertCalculatedField: metric,
+  upsertCalculatedField: calculatedField,
   upsertLibraryMetric: metric,
   listLibraryMetrics: array(metric),
   shareDashboard: object({
@@ -197,6 +207,11 @@ export function openApi() {
     return { $ref: '#/components/schemas/' + name };
   }
   const definition = schema('DashboardDefinition', definitionSchema);
+  // A viewer may have no visible pages when every page is a draft.
+  schema(
+    'VisibleDefinition',
+    definitionSchema.extend({ pages: z.array(definitionSchema.shape.pages.unwrap().element) }),
+  );
   for (const [method, path, operationId] of routes) {
     const option = apiRequestSchema.options.find((item) => item.shape.action.value === operationId);
     const full = ['validateDashboard', 'createDashboard', 'replaceDashboard'].includes(operationId);

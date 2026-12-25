@@ -931,7 +931,7 @@ function assertSingleDateControl(
     );
 }
 
-function withDateControlDefault(definition: WidgetDefinition): WidgetDefinition {
+export function withDateControlDefault(definition: WidgetDefinition): WidgetDefinition {
   return definition.type === 'dateControl' && !definition.defaultDateRange
     ? { ...definition, defaultDateRange: yearToDateRange }
     : definition;
