@@ -118,3 +118,23 @@ test('the mobile builder canvas uses the dashboard theme', async ({ page }) => {
     .poll(() => card.evaluate((element) => getComputedStyle(element).getPropertyValue('--chart-1')))
     .toMatch(/^oklch\(/);
 });
+
+test('an editor can add another widget after closing widget settings', async ({ page }) => {
+  const state = await mockYresonanceApi(page, { role: 'editor' });
+  state.dashboard.pages[0].widgets = [];
+  await page.goto('/dashboards/dash_demo');
+
+  const add = page.getByRole('button', { name: 'Add widget', exact: true });
+  const settings = page.getByRole('dialog', { name: 'Widget settings' });
+  for (const width of [375, 704]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(add).toBeInViewport();
+    await add.click();
+    await page.getByRole('button', { name: 'Add Scorecard' }).click();
+    await expect(settings).toBeVisible();
+    await settings.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(settings).toBeHidden();
+    expect(await page.evaluate(documentOverflow)).toBeLessThanOrEqual(0);
+  }
+  await expect(page.getByRole('button', { name: 'Edit New scorecard' })).toHaveCount(2);
+});
