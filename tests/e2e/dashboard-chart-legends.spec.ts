@@ -2,9 +2,7 @@ import { test } from './support/ui-test';
 import { expect } from '@playwright/test';
 import { mockYresonanceApi } from './support/yresonance-api';
 
-test('charts show formatted labels by default and let editors hide them per widget', async ({
-  page,
-}) => {
+test('only pies show labels by default and editors can override each chart', async ({ page }) => {
   test.slow();
   const state = await mockYresonanceApi(page, { role: 'editor' });
   state.dashboard.pages[0].widgets.push(
@@ -171,6 +169,14 @@ test('charts show formatted labels by default and let editors hide them per widg
   await expect(combo.locator('.recharts-yAxis')).toHaveCount(2);
   await pie.scrollIntoViewIfNeeded();
   const labels = (chart: typeof pie) => chart.locator('[data-chart-label]:visible');
+  const toggle = page.getByRole('switch', { name: 'Show data labels' });
+  for (const chart of [bar, line, combo]) {
+    await expect(labels(chart)).toHaveCount(0);
+    await chart.getByRole('button', { name: /^Edit / }).press('Enter');
+    await expect(toggle).not.toBeChecked();
+    await toggle.click();
+    await expect(labels(chart).first()).toBeVisible();
+  }
   await expect(labels(bar)).toHaveText(['Spring sale €1,234.50', 'Always on €987.25']);
   await expect(labels(line)).toHaveText(['Jan 5 €12,340.00', 'Jan 6 €9,870.00']);
   await expect(labels(combo)).toContainText(['Jan 5 €12,340.00', 'Jan 5 21%']);
@@ -178,7 +184,6 @@ test('charts show formatted labels by default and let editors hide them per widg
   await expect(pie.locator('.recharts-legend-wrapper')).toBeHidden();
 
   await pie.getByRole('button', { name: 'Edit Spend share' }).press('Enter');
-  const toggle = page.getByRole('switch', { name: 'Show data labels' });
   await expect(toggle).toBeChecked();
   await toggle.click();
   await expect(labels(pie)).toHaveCount(0);
@@ -186,9 +191,11 @@ test('charts show formatted labels by default and let editors hide them per widg
   await expect(labels(bar)).toHaveCount(2);
   afterReload = true;
   await page.reload();
+  await expect(labels(bar)).toHaveCount(2);
   await pie.scrollIntoViewIfNeeded();
   await expect(pie.locator('.recharts-legend-wrapper')).toBeVisible();
   await pie.getByRole('button', { name: 'Edit Spend share' }).press('Enter');
+  await expect(toggle).not.toBeChecked();
   await toggle.click();
   await expect(labels(pie)).toHaveText(['Spring sale €1,234.50']);
   await expect(pie.locator('.recharts-legend-wrapper').getByText('Always on')).toBeVisible();

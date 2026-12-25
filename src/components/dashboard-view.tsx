@@ -1887,7 +1887,7 @@ export function Result({
       }
     : undefined;
   const drillClass = drill ? 'cursor-pointer' : undefined;
-  const showLabels = definition.showDataLabels ?? true;
+  const showLabels = definition.showDataLabels ?? definition.type === 'pie';
   const chartMargin = showLabels
     ? { top: definition.type === 'combo' ? 38 : 24, right: 5, bottom: 5, left: 5 }
     : undefined;

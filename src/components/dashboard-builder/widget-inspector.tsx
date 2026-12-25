@@ -442,10 +442,8 @@ export function WidgetSettings({
           <FieldLabel htmlFor={`data-labels-${widget.id}`}>Show data labels</FieldLabel>
           <Switch
             id={`data-labels-${widget.id}`}
-            checked={definition.showDataLabels ?? true}
-            onCheckedChange={(showDataLabels) =>
-              void commit({ ...definition, showDataLabels: showDataLabels ? undefined : false })
-            }
+            checked={definition.showDataLabels ?? definition.type === 'pie'}
+            onCheckedChange={(showDataLabels) => void commit({ ...definition, showDataLabels })}
           />
         </Field>
       ) : null}
