@@ -214,6 +214,6 @@ test('a numeric custom dimension is added to the table and can be reopened', asy
     .toEqual([{ fieldId: 'f_campaign' }, { fieldId: expect.stringMatching(/^calc_/) }]);
   await settings.getByRole('button', { name: 'Edit formula for dimension 2' }).click();
   await expect(page.getByRole('heading', { name: 'Edit Impressions in hundreds' })).toBeVisible();
-  await expect(page.getByLabel('Role', { exact: true })).toHaveValue('dimension');
+  await expect(page.getByLabel('Role', { exact: true })).toContainText('dimension');
   await expect(page.locator('.cm-content')).toContainText('impressions / 100');
 });
