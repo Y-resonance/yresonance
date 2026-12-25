@@ -1,3 +1,4 @@
+import { ReportTable, ColumnHandle, type SaveTable } from './report-table';
 import { ChartDataLabel } from './chart-data-label';
 import { WidgetMenu, useExportControls, useExportSnapshot } from './export/actions';
 import type { WidgetQueryResult } from '#/domain/export-data';
@@ -107,20 +108,14 @@ import {
   colorScalePosition,
   pieBreakdownRows,
   pivotBreakdownRows,
+  pivotWidthKey,
   pivotTableRows,
   type ScaleBounds,
   withComparisonSeries,
 } from '#/domain/widget-results';
 import { DateRangePicker } from '#/components/date-range-picker';
 import { imageAssetUrl, imageSizes, imageSrcSet, type ImageAsset } from '#/domain/image-assets';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '#/components/ui/table';
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '#/components/ui/table';
 
 /** Renders a dashboard page for viewers. `assets` sizes its image widgets (see getDashboard). */
 export function DashboardView({
@@ -413,6 +408,7 @@ export function Widget({
   viewerSort,
   onViewerSort,
   onSaveSort,
+  onResizeColumn,
 }: {
   snapshot?: WidgetQueryResult;
   widget: DashboardWidget;
@@ -427,7 +423,7 @@ export function Widget({
   controlState: ControlState;
   setControlState: (state: ControlState) => void;
   onDateRangeChange?: (range: DateRange) => void;
-} & TableSorting) {
+} & TableInteractions) {
   // Every widget kind is a card, so the resolved background, border and colour mode land on it.
   const box = widgetBox(theme, widget.definition.appearance);
   if (widget.definition.type === 'image')
@@ -514,12 +510,14 @@ export function Widget({
       viewerSort={viewerSort}
       onViewerSort={onViewerSort}
       onSaveSort={onSaveSort}
+      onResizeColumn={onResizeColumn}
     />
   );
 }
 
-// How a table's header clicks sort it. Viewers keep their own sort; editors save the default.
-interface TableSorting {
+// Viewers keep their own sort. Only the builder supplies column resizing.
+interface TableInteractions {
+  onResizeColumn?: SaveTable;
   viewerSort?: WidgetSort;
   onViewerSort?: (sort: WidgetSort | undefined) => void;
   onSaveSort?: (sort: WidgetSort | undefined) => Promise<void>;
@@ -532,13 +530,15 @@ export function DashboardWidgetView({
   controlState,
   setControlState,
   onSaveSort,
+  onResizeColumn,
 }: {
   dashboard: DashboardDocument;
   widget: DashboardWidget;
   preview?: boolean;
   controlState: ControlState;
   setControlState: (state: ControlState) => void;
-  onSaveSort?: TableSorting['onSaveSort'];
+  onSaveSort?: TableInteractions['onSaveSort'];
+  onResizeColumn?: SaveTable;
 }) {
   return (
     <>
@@ -554,6 +554,7 @@ export function DashboardWidgetView({
         controlState={controlState}
         setControlState={setControlState}
         onSaveSort={onSaveSort}
+        onResizeColumn={onResizeColumn}
       />
     </>
   );
@@ -989,6 +990,7 @@ function QueryCard({
   viewerSort: requestedSort,
   onViewerSort,
   onSaveSort,
+  onResizeColumn,
 }: {
   box: WidgetBox;
   theme: DashboardTheme | undefined;
@@ -997,7 +999,7 @@ function QueryCard({
   shareToken?: string;
   preview?: boolean;
   controlState: ControlState;
-} & TableSorting) {
+} & TableInteractions) {
   const definition = widget.definition;
   const viewerSort = validViewerSort(definition, requestedSort);
   const sortKey = stableStringify(viewerSort ?? null);
@@ -1223,6 +1225,7 @@ function QueryCard({
               onDrill={canDrill ? (step) => changeDrillPath([...drillPath, step]) : undefined}
               sort={shownSort}
               onSort={sortBy}
+              onResizeColumn={onResizeColumn}
             />
             {error ? (
               <Button variant="outline" size="sm" onClick={() => void resultQuery.refetch()}>
@@ -1328,6 +1331,7 @@ export function Result({
   onDrill,
   sort,
   onSort,
+  onResizeColumn,
 }: {
   definition: Extract<DashboardWidget['definition'], { title: string }>;
   // Supplies the theme's table defaults.
@@ -1345,6 +1349,7 @@ export function Result({
   onDrill?: (step: DrillStep) => void;
   /** The table's shown sort, marked on its header. */
   sort?: WidgetSort;
+  onResizeColumn?: SaveTable;
   /** Makes table headers clickable; called with the clicked column. */
   onSort?: (target: WidgetSort['target']) => void;
 }) {
@@ -1470,6 +1475,19 @@ export function Result({
       ...rowColumns,
       ...tableMetricColumns,
     ];
+    const widths = [
+      ...definition.dimensions.map((d) => d.resizedWidth),
+      ...(pivotSeries
+        ? pivotSeries.flatMap((series) =>
+            definition.metrics.map(
+              (metric, i) =>
+                (metric.pivotWidths ?? metricColumns[i]?.pivotWidths)?.[
+                  pivotWidthKey(definition.pivotDimension!.fieldId, series.value)
+                ],
+            ),
+          )
+        : definition.metrics.map((metric) => metric.resizedWidth)),
+    ];
     const summary = definition.showSummaryRow ? summaryRow : undefined;
     const style = resolveTableStyle(theme, definition.tableStyle);
     const fit = style.columnSizing === 'fit';
@@ -1506,26 +1524,48 @@ export function Result({
       const metric = metricColumns.indexOf(column);
       return metric >= 0 && !pivotSeries ? { kind: 'metric', index: metric } : undefined;
     };
-    const sortHead = (column: QueryResultColumn) => {
+    const sortHead = (
+      column: QueryResultColumn,
+      index: number,
+      series?: { label: string; value: string },
+    ) => {
       const target = sortTarget(column);
       const direction =
         target && sort && sameSortTarget(sort.target, target) ? sort.direction : undefined;
       return {
         'aria-sort': direction && ariaSort[direction],
         children: (
-          <SortHeading
-            label={column.label}
-            direction={direction}
-            onSort={target && onSort ? () => onSort(target) : undefined}
-          />
+          <>
+            <SortHeading
+              label={column.label}
+              direction={direction}
+              onSort={target && onSort ? () => onSort(target) : undefined}
+            />
+            {onResizeColumn && (
+              <ColumnHandle
+                index={index}
+                label={series ? series.label + ' ' + column.label : column.label}
+                definition={definition}
+                pivotValue={series?.value}
+                savedWidths={widths}
+                save={onResizeColumn}
+              />
+            )}
+          </>
         ),
       };
+    };
+    const cellTitle = (index: number, value: ReactNode) => {
+      if (widths[index] === undefined) return;
+      // formatValue renders only the missing metric marker as styled JSX.
+      return typeof value === 'string' ? value : 'null';
     };
     // Exclude long names from intrinsic table sizing. The browser measures the actual
     // formatted metrics (including totals) and the table container scrolls if needed.
     const truncated = (index: number, value: ReactNode) =>
       index < rowColumns.length && nameWidth(index) ? (
         <div
+          data-name=""
           className={cn('truncate', fit && 'w-0 min-w-full')}
           title={typeof value === 'string' ? value : undefined}
           style={fit ? undefined : { maxWidth: nameWidth(index) }}
@@ -1535,9 +1575,23 @@ export function Result({
       ) : (
         value
       );
+    const plainCell = (
+      column: QueryResultColumn,
+      index: number,
+      value: ReactNode,
+      padding?: string,
+    ) => (
+      <TableCell
+        key={column.key}
+        title={cellTitle(index, value)}
+        className={cn(padding, column.kind === 'metric' && 'text-right tabular-nums')}
+      >
+        {truncated(index, value)}
+      </TableCell>
+    );
     return (
       <div className={cn('space-y-3', fit && '@container')}>
-        <Table className={tableTextClasses[style.textSize]}>
+        <ReportTable widths={widths} className={tableTextClasses[style.textSize]}>
           <TableHeader
             className={cn('sticky top-0 z-10 bg-card', separator && '[&_tr:last-child]:border-b-0')}
           >
@@ -1548,7 +1602,8 @@ export function Result({
                   rowSpan={pivotSeries ? 2 : undefined}
                   className={cn(headClass, headTextClass, fit && '[overflow-wrap:anywhere]')}
                   style={{ ...separator, ...dimensionStyle(index) }}
-                  {...sortHead(column)}
+                  data-leaf=""
+                  {...sortHead(column, index)}
                 />
               ))}
               {pivotSeries
@@ -1566,25 +1621,30 @@ export function Result({
                       key={column.key}
                       className={cn(headClass, headTextClass, 'text-right')}
                       style={{ ...separator, ...metricStyle(index) }}
-                      {...sortHead(column)}
+                      data-leaf=""
+                      {...sortHead(column, rowColumns.length + index)}
                     />
                   ))}
             </TableRow>
             {pivotSeries ? (
               <TableRow>
-                {pivotSeries.flatMap((series) =>
+                {pivotSeries.flatMap((series, group) =>
                   metricColumns.map((column, index) => (
                     <TableHead
-                      key={`${series.key}_${column.key}`}
+                      key={`${series.value}_${column.key}`}
                       className={cn(
                         compact ? 'h-6 px-1.5 py-0.5' : 'h-7 py-1',
                         headTextClass,
                         'border-l text-right',
                       )}
                       style={{ ...separator, ...metricStyle(index) }}
-                    >
-                      {column.label}
-                    </TableHead>
+                      data-leaf=""
+                      {...sortHead(
+                        column,
+                        rowColumns.length + group * metricColumns.length + index,
+                        series,
+                      )}
+                    />
                   )),
                 )}
               </TableRow>
@@ -1623,6 +1683,7 @@ export function Result({
                     return (
                       <TableCell
                         key={column.key}
+                        title={cellTitle(columnIndex, value)}
                         className={cn(
                           cellClass,
                           column.kind === 'metric' && 'text-right tabular-nums',
@@ -1674,21 +1735,18 @@ export function Result({
             })}
             {summary && !pivotSeries ? (
               <TableRow className="border-t-2 border-t-foreground/40 bg-muted font-semibold">
-                {columns.map((column, columnIndex) => (
-                  <TableCell
-                    key={column.key}
-                    className={cn(cellClass, column.kind === 'metric' && 'text-right tabular-nums')}
-                  >
-                    {truncated(
-                      columnIndex,
-                      columnIndex === 0 && definition.dimensions.length > 0
-                        ? 'Summary'
-                        : columnIndex < definition.dimensions.length
-                          ? ''
-                          : formatValue(summary[column.key], column),
-                    )}
-                  </TableCell>
-                ))}
+                {columns.map((column, index) =>
+                  plainCell(
+                    column,
+                    index,
+                    index === 0 && definition.dimensions.length > 0
+                      ? 'Summary'
+                      : index < definition.dimensions.length
+                        ? ''
+                        : formatValue(summary[column.key], column),
+                    cellClass,
+                  ),
+                )}
               </TableRow>
             ) : null}
           </TableBody>
@@ -1707,22 +1765,19 @@ export function Result({
               </TableRow>
               {tableComparisonRows.map((row, index) => (
                 <TableRow key={index}>
-                  {tableColumns.map((column, columnIndex) => (
-                    <TableCell
-                      key={column.key}
-                      className={cn(
-                        compact && cellClass,
-                        column.kind === 'metric' && 'text-right tabular-nums',
-                      )}
-                    >
-                      {truncated(columnIndex, formatValue(row[column.key], column))}
-                    </TableCell>
-                  ))}
+                  {tableColumns.map((column, index) =>
+                    plainCell(
+                      column,
+                      index,
+                      formatValue(row[column.key], column),
+                      compact ? cellClass : undefined,
+                    ),
+                  )}
                 </TableRow>
               ))}
             </TableBody>
           ) : null}
-        </Table>
+        </ReportTable>
         {/* Hidden while every row fits on one page. A page number rather than a row range,
             because subtotal and grand total rows take page slots and would skew the count. */}
         {definition.resultLimit.mode === 'pagination' && (page > 0 || hasMore) ? (

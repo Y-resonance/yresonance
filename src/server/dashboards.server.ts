@@ -1,3 +1,4 @@
+import { widgetMetrics } from '#/domain/query-result';
 import { isIncompleteFilterCondition } from '#/domain/widget-editing';
 import { groups, filterUses, filterError, scopedDefinition } from '#/domain/filters';
 import { loadQueryContext } from './records.server';
@@ -151,6 +152,11 @@ function favoritesFirst<T extends { favorite: boolean }>(dashboards: T[]) {
   return [...dashboards].sort((a, b) => Number(b.favorite) - Number(a.favorite));
 }
 
+// Saved keys can name groups no longer visible to a viewer, even in a copied widget.
+function stripPivotWidths(definition: WidgetDefinition) {
+  for (const metric of widgetMetrics(definition)) delete metric.pivotWidths;
+}
+
 export async function getDashboard(id: string, shareToken?: string, includeSharing = true) {
   const access = await authorizeDashboard(id, 'viewer', shareToken);
   // Give legacy widgets a stable base even across restores of older versions.
@@ -167,8 +173,10 @@ export async function getDashboard(id: string, shareToken?: string, includeShari
       const resolved = scopedDefinition(access.document, widget.definition, undefined, page.id);
       if (resolved !== widget.definition)
         widget.definitionHash = await hashJson([widget.definitionHash, resolved]);
-      if (access.role === 'viewer' && 'dataSourceId' in widget.definition)
+      if (access.role === 'viewer' && 'dataSourceId' in widget.definition) {
         delete widget.definition.filterIds;
+        stripPivotWidths(widget.definition);
+      }
     }
     if (access.role === 'viewer') delete page.filterIds;
   }
@@ -815,6 +823,7 @@ export async function copyWidget(request: Extract<ApiRequest, { action: 'copyWid
   const source = await authorizeDashboard(request.fromDashboardId, 'viewer');
   const original = widgetById(source.document, request.widgetId);
   let definition = original.definition;
+  if (source.role === 'viewer') stripPivotWidths(definition);
   if ('dataSourceId' in original.definition) {
     const sourceDataSource = await loadDataSource(
       original.definition.dataSourceId,

@@ -568,3 +568,56 @@ test('copying a widget across dashboards keeps its rules independent of matching
   expect(queryEngine.queryCalls.at(-1)?.parameters).toContain('APAC');
   expect(queryEngine.queryCalls.at(-1)?.parameters).not.toContain('EMEA');
 });
+
+test('copying a table from a read-only dashboard leaves historical pivot names behind', async () => {
+  const workspace = await signInToNewWorkspace();
+  const source = await seedDataSource(workspace);
+  const from = await createDashboard();
+  const to = await createDashboard();
+  const key = JSON.stringify([source.fieldIds.region, 'string:private']);
+  const table = await addWidget(from.id, {
+    type: 'table',
+    title: 'Sales',
+    dataSourceId: source.id,
+    dateRangeFieldId: source.fieldIds.day,
+    dimensions: [{ fieldId: source.fieldIds.day }],
+    pivotDimension: { fieldId: source.fieldIds.region },
+    metrics: [
+      {
+        source: { kind: 'field', fieldId: source.fieldIds.revenue, aggregation: 'sum' },
+        dataType: 'currency',
+        resizedWidth: 100,
+        pivotWidths: { [key]: 120 },
+      },
+    ],
+    resultLimit: { mode: 'top', amount: 10 },
+  });
+  const userId = newUserId();
+  const userEmail = 'copy@example.com';
+  setDirectory([{ id: userId, email: userEmail }]);
+  for (const [dashboardId, role] of [
+    [from.id, 'viewer'],
+    [to.id, 'editor'],
+  ] as const) {
+    await callService({
+      action: 'shareDashboard',
+      dashboardId,
+      operation: { kind: 'grant', userEmail, role },
+    });
+  }
+  signInAsUser(workspace, userId);
+  const copy = (await callService({
+    action: 'copyWidget',
+    fromDashboardId: from.id,
+    dashboardId: to.id,
+    pageId: to.pages[0].id,
+    widgetId: table.id,
+  })) as { widget: DashboardWidget };
+  const saved = (await openDashboard(to.id)).dashboard.pages[0].widgets.find(
+    (item) => item.id === copy.widget.id,
+  );
+  for (const widget of [copy.widget, saved]) {
+    expect(widget?.definition).toMatchObject({ type: 'table', metrics: [{ resizedWidth: 100 }] });
+    expect(widget?.definition).not.toHaveProperty('metrics.0.pivotWidths');
+  }
+});

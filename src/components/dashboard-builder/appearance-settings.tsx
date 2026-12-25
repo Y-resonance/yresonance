@@ -10,7 +10,6 @@ import {
 import {
   cssColor,
   defaultAppearance,
-  fitDimensionColumnWidth,
   resolveTableStyle,
   type ResolvedAppearance,
 } from '#/domain/appearance';
@@ -221,21 +220,6 @@ export function TableStyleSettings({
         {select('density', 'Density')}
         {select('textSize', 'Text size')}
         {select('columnSizing', 'Columns')}
-        {row(
-          'dimensionColumnWidth',
-          'Name width px',
-          <NumberSetting
-            label={`${label}: name column width`}
-            value={value?.dimensionColumnWidth}
-            inherited={
-              inherited.dimensionColumnWidth ??
-              (inherited.columnSizing === 'fit' ? fitDimensionColumnWidth : 'Auto')
-            }
-            min={48}
-            max={640}
-            onChange={(next) => update('dimensionColumnWidth', next)}
-          />,
-        )}
         {row(
           'headerSeparatorColor',
           'Heading line',
