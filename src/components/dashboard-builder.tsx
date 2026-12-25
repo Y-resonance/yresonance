@@ -937,7 +937,7 @@ function Builder({
         </p>
       ) : null}
       <div className="grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_20rem]">
-        <div>
+        <div className="min-w-0">
           {desktop !== false ? (
             <>
               {/* Pinned so a widget can be added from the bottom of a long canvas. z-40 sits above

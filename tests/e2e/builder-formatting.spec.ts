@@ -202,8 +202,11 @@ test('a compact report table keeps its decimals and fits its width and content',
   await expect.poll(async () => (await widths())[1]).toBeCloseTo(sibling!, 0);
   await name.dblclick();
   await expect.poll(() => table().dimensions[0]?.resizedWidth).toBeLessThan(before!);
+  const [fitted, expanded] = await widths();
+  expect(expanded).toBeGreaterThan(sibling!);
+  expect(fitted! + expanded!).toBeCloseTo(before! + sibling!, 0);
   await handles.last().press('Shift+ArrowLeft');
-  await expect.poll(() => table().metrics[0]?.resizedWidth).toBe(Math.round(sibling!) - 10);
+  await expect.poll(() => table().metrics[0]?.resizedWidth).toBe(Math.round(expanded!) - 10);
 
   await settings.getByRole('switch', { name: 'Fit height to content' }).click();
   await expect.poll(() => table().autoHeight).toBe(true);

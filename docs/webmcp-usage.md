@@ -122,9 +122,11 @@ before scrolling to preserve numbers), `dimensionColumnWidth` in pixels,
 draws a 2px line; a weight alone uses the brand colour. Each table dimension or metric accepts `columnWidth`
 (48 to 640 px). For dimensions this overrides the shared width, preferred in fit mode and a
 maximum in content mode. For metrics it sets a minimum, repeated across pivot groups.
-Dragging a divider saves an exact `resizedWidth` (48 to 640 px) on that dimension or non-pivot metric.
+Dragging a divider saves a `resizedWidth` (48 to 640 px) on that dimension or non-pivot metric.
 For a pivot metric, set the corresponding entry in its `pivotWidths` map instead. The key combines
 the pivot field ID with its typed value, for example `JSON.stringify(["f_platform", "string:FB"])`.
+Automatic columns fill spare space. When every column has a saved width, the table scales them
+proportionally to fill the widget. Wider tables scroll horizontally.
 Removing an override restores automatic sizing with the original width preferences.
 Metric `displayFormat` takes `radix` and
 `fixedDecimals: true` to keep trailing zeroes. Text and table widgets take `autoHeight: true`, so

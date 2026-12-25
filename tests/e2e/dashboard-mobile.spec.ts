@@ -118,3 +118,33 @@ test('the mobile builder canvas uses the dashboard theme', async ({ page }) => {
     .poll(() => card.evaluate((element) => getComputedStyle(element).getPropertyValue('--chart-1')))
     .toMatch(/^oklch\(/);
 });
+
+test('resized columns fill a phone table and scroll inside it when wider', async ({ page }) => {
+  const state = await mockYresonanceApi(page, { role: 'editor' });
+  const widget = state.dashboard.pages[0].widgets.find((item) => item.id === 'w_campaigns')!;
+  if (widget.definition.type !== 'table') throw new Error('Missing demo table');
+  state.dashboard.pages[0].widgets = [widget];
+  widget.definition.dimensions[0]!.resizedWidth = 95;
+  await page.goto('/dashboards/dash_demo');
+  const table = page.getByRole('table');
+  await expect(table.getByText('Spring sale')).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const gap = () => table.evaluate((t) => t.parentElement!.clientWidth - t.clientWidth);
+  await expect.poll(gap).toBe(0);
+  const name = table.getByRole('columnheader').first();
+  expect(await name.evaluate((th) => th.getBoundingClientRect().width)).toBe(95);
+  widget.definition.metrics[0]!.resizedWidth = 190;
+  await page.reload();
+  await expect.poll(gap).toBe(0);
+  const ratio = () =>
+    table.evaluate(
+      (t) => t.querySelectorAll('th')[1]!.offsetWidth / t.querySelector('th')!.offsetWidth,
+    );
+  await expect.poll(ratio).toBeCloseTo(2, 1);
+  await page.setViewportSize({ width: 500, height: 780 });
+  await expect.poll(gap).toBe(0);
+  expect(await ratio()).toBeCloseTo(2, 1);
+  await page.setViewportSize({ width: 320, height: 780 });
+  await expect.poll(gap).toBeLessThan(0);
+  expect(await page.evaluate(documentOverflow)).toBeLessThanOrEqual(0);
+});
