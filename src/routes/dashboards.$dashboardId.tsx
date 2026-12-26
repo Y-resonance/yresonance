@@ -289,23 +289,25 @@ function DashboardContent() {
             {!canEdit && <ExportButton />}
             {canEdit ? (
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 max-sm:w-full sm:gap-x-5">
-                <Label className="text-muted-foreground" htmlFor="viewer-mode">
-                  <span>
-                    Viewer<span className="max-sm:sr-only"> mode</span>
-                  </span>
-                  <Switch
-                    id="viewer-mode"
-                    checked={previewingAsViewer}
-                    onCheckedChange={(checked) =>
-                      void navigate({
-                        search: (current) => ({
-                          ...current,
-                          preview: checked ? ('viewer' as const) : undefined,
-                        }),
-                      })
-                    }
-                  />
-                </Label>
+                <DashboardActionTooltip label="Preview this dashboard with view-only access.">
+                  <Label className="text-muted-foreground" htmlFor="viewer-mode">
+                    <span>
+                      Viewer<span className="max-sm:sr-only"> mode</span>
+                    </span>
+                    <Switch
+                      id="viewer-mode"
+                      checked={previewingAsViewer}
+                      onCheckedChange={(checked) =>
+                        void navigate({
+                          search: (current) => ({
+                            ...current,
+                            preview: checked ? ('viewer' as const) : undefined,
+                          }),
+                        })
+                      }
+                    />
+                  </Label>
+                </DashboardActionTooltip>
                 <div className="ml-auto flex items-center text-muted-foreground sm:gap-1">
                   <DuplicateDashboard
                     dashboard={{
