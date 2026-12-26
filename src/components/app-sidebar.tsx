@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { usePageDrag } from './page-drag';
+import { useState, useEffect, useCallback } from 'react';
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import {
   BookOpenIcon,
@@ -197,9 +198,15 @@ function DashboardPagesList({
   });
   const locked = usePageNavigationLocked() || editor.saving;
   const [collapsed, setCollapsed] = useState<string[]>([]);
-  const rows = pageRows(dashboard.pages);
-  const parents = new Set(dashboard.pages.map((page) => page.parentId));
-  const nested = dashboard.pages.some((page) => page.parentId);
+  const expand = useCallback(
+    (id: string) =>
+      setCollapsed((ids) => (ids.includes(id) ? ids.filter((item) => item !== id) : ids)),
+    [],
+  );
+  const drag = usePageDrag(editor.pages, locked || !canEdit, editor.move, expand);
+  const rows = pageRows(editor.pages);
+  const parents = new Set(editor.pages.map((page) => page.parentId));
+  const nested = editor.pages.some((page) => page.parentId);
   useEffect(() => {
     const ancestors = pagePath(payload.dashboard.pages, activeId).slice(0, -1);
     setCollapsed((current) => current.filter((id) => !ancestors.some((page) => page.id === id)));
@@ -210,7 +217,17 @@ function DashboardPagesList({
   return (
     <SidebarGroup>
       <SidebarGroupLabel>{dashboard.name}</SidebarGroupLabel>
-      <SidebarMenu aria-label="Dashboard pages">
+      <SidebarMenu
+        aria-label="Dashboard pages"
+        className={drag.dragging ? 'relative select-none cursor-grabbing' : 'relative'}
+      >
+        {drag.line && (
+          <li
+            aria-hidden
+            className="pointer-events-none absolute right-0 z-10 h-0.5 -translate-y-1/2 bg-blue-500"
+            style={drag.line}
+          />
+        )}
         {rows.map(({ page, depth }, index) => {
           const expanded = (!isMobile && state === 'collapsed') || !collapsed.includes(page.id);
           const invisible = page.parentId && hidden.has(page.parentId);
@@ -220,9 +237,11 @@ function DashboardPagesList({
           return (
             <SidebarMenuItem
               key={page.id}
-              className="flex items-center group-data-[collapsible=icon]:ml-0!"
+              data-page-row={page.id}
+              className={`flex items-center rounded-md group-data-[collapsible=icon]:ml-0! ${drag.hover === page.id ? 'bg-blue-500/15 ring-2 ring-inset ring-blue-500' : ''} ${drag.dragging === page.id ? 'opacity-45' : ''}`}
               style={{ marginLeft: Math.min(depth, 6) * 16 }}
             >
+              {canEdit && editor.pages.length > 1 && drag.handle(page)}
               {hasChildren && (
                 <button
                   type="button"

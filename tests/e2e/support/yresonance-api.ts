@@ -1,4 +1,4 @@
-import { publishedPages } from '#/domain/dashboard-pages';
+import { placePage, publishedPages } from '#/domain/dashboard-pages';
 import { apiRequestSchema } from '#/api/contracts';
 import { datasourceProviders } from '#/data/providers/catalog';
 import { restack } from '#/domain/layout';
@@ -223,17 +223,17 @@ export async function mockYresonanceApi(page: Page, options: MockOptions = {}) {
         return ok(route, state.dashboard);
       }
       case 'updatePage': {
-        const index = state.dashboard.pages.indexOf(targetPage);
-        const updated = {
-          ...targetPage,
-          parentId:
-            request.parentId === undefined ? targetPage.parentId : (request.parentId ?? undefined),
-          filterIds: request.filterIds ?? targetPage.filterIds,
-          name: request.name ?? targetPage.name,
-          hidden: request.hidden ?? targetPage.hidden,
-        };
-        state.dashboard.pages.splice(index, 1);
-        state.dashboard.pages.splice(request.position ?? index, 0, updated);
+        const parentId =
+          request.parentId === undefined ? targetPage.parentId : (request.parentId ?? undefined);
+        if (parentId !== targetPage.parentId || request.position !== undefined) {
+          const result = placePage(state.dashboard.pages, targetPage, parentId, request.position);
+          if (!result.pages) throw new Error(result.error);
+          state.dashboard.pages = result.pages;
+        }
+        const updated = state.dashboard.pages.find((item) => item.id === targetPage.id)!;
+        updated.filterIds = request.filterIds ?? targetPage.filterIds;
+        updated.name = request.name ?? targetPage.name;
+        updated.hidden = request.hidden ?? targetPage.hidden;
         return ok(route, state.dashboard);
       }
       case 'removePage': {

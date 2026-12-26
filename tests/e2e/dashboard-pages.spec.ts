@@ -231,16 +231,11 @@ test('nested pages expand independently and share links follow the active branch
   await page.getByRole('button', { name: 'Expand Overview' }).click();
   await expect(pageLink(page, 'Awareness')).toBeVisible();
   await page.getByRole('button', { name: 'Page actions for Awareness' }).click();
-  await page.getByRole('menuitem', { name: 'Rename page or move' }).click();
-  await page.getByLabel('Parent page').click();
-  await page.getByRole('option', { name: 'Top level' }).click();
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Move out one level' }).click();
   await expect(page.getByRole('button', { name: 'Collapse July' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Page actions for Awareness' }).click();
-  await page.getByRole('menuitem', { name: 'Rename page or move' }).click();
-  await page.getByLabel('Parent page').click();
-  await page.getByRole('option', { name: 'July' }).click();
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Move Awareness', exact: true })
+    .dragTo(pageLink(page, 'July'));
   await expect(page.getByRole('button', { name: 'Collapse July' })).toBeVisible();
   await page.goto('/share/demo?page=page_3');
   await expect(page.getByRole('tab', { name: 'Awareness' })).toHaveAttribute(
@@ -251,4 +246,45 @@ test('nested pages expand independently and share links follow the active branch
   await expect(page.getByRole('tab', { name: 'Awareness' })).toHaveCount(0);
   await page.getByRole('tab', { name: 'July' }).click();
   await expect(page.getByRole('tab', { name: 'Awareness' })).toBeVisible();
+});
+
+test('dragging a branch reorders its children together and preserves the open canvas', async ({
+  page,
+  isMobile,
+}) => {
+  const state = await mockYresonanceApi(page);
+  const blank = { widgets: [], hidden: false, canvasRows: 10 };
+  state.dashboard.pages.push(
+    { ...blank, id: 'month', name: 'July' },
+    { ...blank, id: 'detail', name: 'Detail', parentId: 'month' },
+  );
+  await page.goto('/dashboards/dash_demo');
+  await showPages(page, isMobile);
+  const handle = page.getByRole('button', { name: 'Move July', exact: true });
+  const top = pageLink(page, 'Overview');
+  if (isMobile) {
+    const session = await page.context().newCDPSession(page);
+    const from = (await handle.boundingBox())!;
+    const to = (await top.boundingBox())!;
+    await session.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: from.x + 10, y: from.y + 14 }],
+    });
+    await session.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ x: to.x + 40, y: to.y + 4 }],
+    });
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  } else {
+    await handle.dragTo(top, { targetPosition: { x: 40, y: 4 } });
+  }
+  await expect
+    .poll(() => state.dashboard.pages.map((item) => item.name))
+    .toEqual(['July', 'Detail', 'Overview']);
+  await expect(top).toHaveAttribute('data-active', '');
+  await page.reload();
+  await showPages(page, isMobile);
+  await expect(top).toHaveAttribute('data-active', '');
+  await page.getByRole('button', { name: 'Collapse July' }).click();
+  await expect(pageLink(page, 'Detail')).toHaveCount(0);
 });
