@@ -149,6 +149,8 @@ export function axisLabel(
 }
 
 export interface FieldPickerProps {
+  'aria-invalid'?: boolean;
+  'aria-describedby'?: string;
   label: string;
   value: string;
   fields: Array<{ id: string; label: string; group?: string; prefix?: string }>;
@@ -174,6 +176,7 @@ export function FieldPicker({
   onCreate,
   customName,
   anchor,
+  ...validation
 }: FieldPickerProps) {
   const [open, setOpen] = useState(false);
   const selected = fields.find((field) => field.id === value);
@@ -186,6 +189,7 @@ export function FieldPicker({
         <PopoverTrigger
           render={
             <Button
+              {...validation}
               variant={appearance === 'default' || appearance === 'add' ? 'outline' : 'ghost'}
               className={cn(
                 'w-full font-normal',
