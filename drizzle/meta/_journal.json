@@ -43,6 +43,13 @@
       "when": 1796290595291,
       "tag": "0005_collaborative_editing",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798218037527,
+      "tag": "0006_rest_access",
+      "breakpoints": true
     }
   ]
 }

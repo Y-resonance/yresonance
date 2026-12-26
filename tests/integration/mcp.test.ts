@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { generateKeyPair, exportJWK, SignJWT } from 'jose';
+import { exportJWK, SignJWT } from 'jose';
 import { database } from '#/server/database.server';
 import { users } from '#/db/schema';
 import { eq } from 'drizzle-orm';
@@ -15,7 +15,7 @@ import {
   callService,
 } from './fixtures';
 import { queryEngine } from './doubles/query-engine';
-import { discovery, issuer } from './doubles/oidc';
+import { discovery, issuer, issuerKeys } from './doubles/oidc';
 
 const resource = 'https://app.test/mcp';
 const original = platform.auth;
@@ -166,7 +166,7 @@ test('discovery and direct calls enforce scopes and tenant even with an active b
 });
 
 test('accepts only active signed access tokens and preserves omitted profile fields', async () => {
-  const { privateKey, publicKey } = await generateKeyPair('RS256');
+  const { privateKey, publicKey } = await issuerKeys();
   const key = await exportJWK(publicKey);
   let active = true;
   vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {

@@ -1,0 +1,26 @@
+import type { ApiRequest } from './contracts';
+// A new page tool needs write access until explicitly approved for read-only tokens.
+export const readActions = new Set<ApiRequest['action']>([
+  'exportExcel',
+  'browseDatasource',
+  'listDatasourceConnections',
+  'previewCalculatedFieldValues',
+  'describeDatasource',
+  'explainWidget',
+  'getControlOptions',
+  'suggestFilterValues',
+  'getDashboard',
+  'getDataAvailability',
+  'getVersion',
+  'listAssets',
+  'listDashboards',
+  'listDataSources',
+  'listDatasourceProviders',
+  'listLibraryMetrics',
+  'listR2Objects',
+  'listVersions',
+  'previewWidget',
+  'queryWidget',
+  'validateCalculatedField',
+  'validateMetricExpression',
+]);

@@ -22,10 +22,15 @@ function currentSession() {
  * deployment is one workspace, and a role in the access token makes a user admin. Sessions
  * live in an encrypted cookie; users are recorded in Postgres when they sign in.
  */
-export function oidc(): PlatformConfig['auth'] {
+export function oidc(
+  membership?: (userId: string) => Promise<{ isAdmin: boolean } | null>,
+): PlatformConfig['auth'] {
   return {
     issuer: () => oidcSettings().issuer,
     verifyAccessToken,
+    personalTokenRole: membership
+      ? async (userId, orgId) => (orgId === OIDC_ORG_ID ? membership(userId) : null)
+      : undefined,
     requestIdentity: async () => identityOf(currentSession()),
     directory: {
       users: directoryUsers,

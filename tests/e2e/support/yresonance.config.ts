@@ -5,4 +5,12 @@ import { oidc } from '../../../src/platform/adapters/oidc';
 import { defineConfig } from '../../../src/platform/config';
 import hosted from '../../../cloud/yresonance.config';
 
-export default defineConfig({ ...hosted, auth: oidc() });
+export default defineConfig({
+  ...hosted,
+  auth: oidc(async (userId) => (userId === 'e2e-user' ? { isAdmin: true } : null)),
+  rest: {
+    enabled: true,
+    resourceUrl: 'http://localhost:' + (process.env.YRESONANCE_PORT ?? '3140') + '/v1',
+    clientIds: ['reports'],
+  },
+});

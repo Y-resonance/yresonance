@@ -251,7 +251,7 @@ function recordLatency(
   recordProductMetric(event, { labels: [action, result], numbers: [durationMs] });
 }
 
-const dashboardSaveActions = new Set<ApiRequest['action']>([
+export const dashboardSaveActions = new Set<ApiRequest['action']>([
   'addPage',
   'updatePage',
   'removePage',

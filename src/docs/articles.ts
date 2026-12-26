@@ -18,6 +18,24 @@ export const articles = [
     description:
       'Use Claude, ChatGPT, Codex or Cursor with one workspace, even when your browser is closed.',
   },
+  {
+    slug: 'integrations/rest',
+    file: 'rest',
+    title: 'REST API',
+    description: 'Build dashboards and query reports from your application.',
+  },
+  {
+    slug: 'integrations/rest/authentication',
+    file: 'rest-authentication',
+    title: 'REST authentication',
+    description: 'Create a personal token or connect an application with OAuth.',
+  },
+  {
+    slug: 'integrations/rest/deployment',
+    file: 'rest-deployment',
+    title: 'REST deployment',
+    description: 'Configure API access, OAuth clients and live membership checks.',
+  },
 ];
 
 // Plain level-two headings define the same sections for links, search and rendering.
