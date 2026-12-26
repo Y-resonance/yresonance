@@ -46,7 +46,7 @@ for (const role of ['editor', 'viewer', 'shared'] as const) {
       return route.fallback();
     });
     await page.goto(role === 'shared' ? '/share/demo' : '/dashboards/dash_demo');
-    const refresh = page.getByRole('button', { name: 'Fetch fresh data' });
+    const refresh = page.getByRole('button', { name: 'Refresh data from DuckDB' });
     await expect(refresh).toBeEnabled();
     // Refresh must retain the selected platform.
     await page.getByRole('button', { name: 'Choose Platform values' }).click();
@@ -88,3 +88,29 @@ for (const role of ['editor', 'viewer', 'shared'] as const) {
     await expect.poll(() => requests.at(-1)?.refresh).toBe(false);
   });
 }
+
+test('refresh names only the engines queried on the active page', async ({ page }) => {
+  const state = await mockYresonanceApi(page);
+  state.additionalSources.push(
+    { id: 'sales', name: 'Sales', dialect: 'bigquery' },
+    { id: 'costs', name: 'Costs', dialect: 'clickhouse' },
+  );
+  const overview = state.dashboard.pages[0];
+  const detail = structuredClone(overview);
+  detail.id = 'detail';
+  detail.name = 'Detail';
+  for (const widget of detail.widgets) {
+    widget.id += '_detail';
+    if ('dateRangeFieldId' in widget.definition)
+      widget.definition.dataSourceId = widget.definition.type === 'table' ? 'sales' : 'costs';
+  }
+  state.dashboard.pages.push(detail);
+  await page.goto('/share/demo');
+  await expect(
+    page.getByRole('button', { name: 'Refresh data from DuckDB', exact: true }),
+  ).toBeVisible();
+  await page.getByRole('tab', { name: 'Detail' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Refresh data from BigQuery and ClickHouse', exact: true }),
+  ).toBeVisible();
+});
