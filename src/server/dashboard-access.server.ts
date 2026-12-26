@@ -1,3 +1,4 @@
+import { publishedPages } from '#/domain/dashboard-pages';
 import { dashboardWidgets } from '#/domain/schema';
 import { loadDashboard } from './records.server';
 import { and, eq, isNull, getTableColumns, sql } from 'drizzle-orm';
@@ -162,5 +163,5 @@ export function dashboardUsesDataSource(dashboard: DashboardDocument, dataSource
 }
 
 export function viewerDocument(document: DashboardDocument): DashboardDocument {
-  return { ...document, pages: document.pages.filter((page) => !page.hidden) };
+  return { ...document, pages: publishedPages(document.pages) };
 }

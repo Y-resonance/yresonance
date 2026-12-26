@@ -197,3 +197,48 @@ test('builder filters and date selections survive page switches and a save finis
   );
   if (isMobile) await expect(page.getByRole('dialog')).toHaveCount(0);
 });
+
+test('nested pages expand independently and share links follow the active branch', async ({
+  page,
+  isMobile,
+}) => {
+  await mockYresonanceApi(page);
+  await page.goto('/dashboards/dash_demo');
+  await showPages(page, isMobile);
+  for (const [parent, name] of [
+    ['Overview', 'July'],
+    ['July', 'Awareness'],
+  ] as const) {
+    await page.getByRole('button', { name: `Page actions for ${parent}` }).click();
+    await page.getByRole('menuitem', { name: 'Add subpage' }).click();
+    await page.getByLabel('Page name').fill(name);
+    await page.getByLabel('Page name').press('Enter');
+    await expect(pageLink(page, name)).toHaveAttribute('data-active', '');
+  }
+  await expect(page.getByLabel('Page name')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Collapse Overview' }).click();
+  await expect(pageLink(page, 'Awareness')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Expand Overview' }).click();
+  await expect(pageLink(page, 'Awareness')).toBeVisible();
+  await page.getByRole('button', { name: 'Page actions for Awareness' }).click();
+  await page.getByRole('menuitem', { name: 'Rename page or move' }).click();
+  await page.getByLabel('Parent page').click();
+  await page.getByRole('option', { name: 'Top level' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Collapse July' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Page actions for Awareness' }).click();
+  await page.getByRole('menuitem', { name: 'Rename page or move' }).click();
+  await page.getByLabel('Parent page').click();
+  await page.getByRole('option', { name: 'July' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Collapse July' })).toBeVisible();
+  await page.goto('/share/demo?page=page_2');
+  await expect(page.getByRole('tab', { name: 'Awareness' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await page.getByRole('tab', { name: 'Overview' }).click();
+  await expect(page.getByRole('tab', { name: 'Awareness' })).toHaveCount(0);
+  await page.getByRole('tab', { name: 'July' }).click();
+  await expect(page.getByRole('tab', { name: 'Awareness' })).toBeVisible();
+});

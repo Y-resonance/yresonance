@@ -1,3 +1,4 @@
+import { publishedPages } from '#/domain/dashboard-pages';
 import { apiRequestSchema } from '#/api/contracts';
 import { datasourceProviders } from '#/data/providers/catalog';
 import { restack } from '#/domain/layout';
@@ -212,6 +213,7 @@ export async function mockYresonanceApi(page: Page, options: MockOptions = {}) {
       case 'addPage': {
         state.dashboard.pages.push({
           id: `page_${state.dashboard.pages.length}`,
+          parentId: request.parentId,
           name: request.name!,
           hidden: request.hidden ?? false,
           canvasRows: 10,
@@ -223,6 +225,8 @@ export async function mockYresonanceApi(page: Page, options: MockOptions = {}) {
         const index = state.dashboard.pages.indexOf(targetPage);
         const updated = {
           ...targetPage,
+          parentId:
+            request.parentId === undefined ? targetPage.parentId : (request.parentId ?? undefined),
           filterIds: request.filterIds ?? targetPage.filterIds,
           name: request.name ?? targetPage.name,
           hidden: request.hidden ?? targetPage.hidden,
@@ -294,7 +298,7 @@ export async function mockYresonanceApi(page: Page, options: MockOptions = {}) {
         return ok(route, {
           dashboard:
             options.role === 'viewer' || request.action === 'getSharedDashboard'
-              ? { ...state.dashboard, pages: state.dashboard.pages.filter((page) => !page.hidden) }
+              ? { ...state.dashboard, pages: publishedPages(state.dashboard.pages) }
               : state.dashboard,
           role: options.role ?? 'editor',
           dataSources: [{ id: dataSourceId, name: state.source.name }],

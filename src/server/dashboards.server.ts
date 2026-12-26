@@ -1,3 +1,4 @@
+import { placePage } from '#/domain/dashboard-pages';
 import { widgetMetrics } from '#/domain/query-result';
 import { isIncompleteFilterCondition } from '#/domain/widget-editing';
 import { groups, filterUses, filterError, scopedDefinition } from '#/domain/filters';
@@ -445,6 +446,9 @@ export async function duplicateDashboard(
   const copiedWidgets = new Map(remapped.map((item, index) => [item.widget.id, widgets[index]!]));
 
   const now = new Date().toISOString();
+  const pageIds = new Map(
+    original.document.pages.map((page) => [page.id, `page_${crypto.randomUUID()}`]),
+  );
   const document: DashboardDocument = {
     ...original.document,
     filterLibrary,
@@ -452,7 +456,8 @@ export async function duplicateDashboard(
     name: request.name,
     pages: original.document.pages.map((page) => ({
       ...page,
-      id: `page_${crypto.randomUUID()}`,
+      id: pageIds.get(page.id)!,
+      parentId: page.parentId ? pageIds.get(page.parentId) : undefined,
       widgets: page.widgets.map((widget) => copiedWidgets.get(widget.id)!),
     })),
     createdBy: session.userId,
@@ -540,6 +545,20 @@ export function pageById(document: DashboardDocument, pageId: string) {
   return page;
 }
 
+function positionPage(
+  pages: DashboardPage[],
+  page: DashboardPage,
+  parentId?: string,
+  position?: number,
+) {
+  const result = placePage(pages, page, parentId, position);
+  if (result.error === 'invalid_page_parent')
+    throw new ApiError(400, result.error, 'Choose a parent outside this page and its subpages.');
+  if (result.error)
+    throw new ApiError(400, result.error, 'Page position is outside its sibling list.');
+  return result.pages;
+}
+
 export async function addPage(request: Extract<ApiRequest, { action: 'addPage' }>) {
   const access = await authorizeDashboard(request.dashboardId, 'editor');
   const page: DashboardPage = {
@@ -551,7 +570,7 @@ export async function addPage(request: Extract<ApiRequest, { action: 'addPage' }
   };
   const updated = {
     ...access.document,
-    pages: [...access.document.pages, page],
+    pages: positionPage(access.document.pages, page, request.parentId),
     updatedAt: nextDashboardTimestamp(access.row.updatedAt),
   };
   await persistDashboard(access, updated);
@@ -580,15 +599,21 @@ export async function updatePage(request: Extract<ApiRequest, { action: 'updateP
     )
       throw new ApiError(400, 'invalid_filter', 'Choose a filter for a datasource on this page.');
   }
-  if (request.position !== undefined && request.position >= access.document.pages.length)
-    throw new ApiError(400, 'invalid_page_position', 'Page position is outside the dashboard.');
-  const pages = access.document.pages.filter((item) => item.id !== page.id);
-  pages.splice(request.position ?? access.document.pages.indexOf(page), 0, {
-    ...page,
-    name: request.name ?? page.name,
-    hidden: request.hidden ?? page.hidden,
-    filterIds: request.filterIds ?? page.filterIds,
-  });
+  const parentId = request.parentId === undefined ? page.parentId : (request.parentId ?? undefined);
+  const ordered =
+    parentId !== page.parentId || request.position !== undefined
+      ? positionPage(access.document.pages, page, parentId, request.position)
+      : access.document.pages;
+  const pages = ordered.map((item) =>
+    item.id !== page.id
+      ? item
+      : {
+          ...item,
+          name: request.name ?? page.name,
+          hidden: request.hidden ?? page.hidden,
+          filterIds: request.filterIds ?? page.filterIds,
+        },
+  );
   const updated = {
     ...access.document,
     pages,
@@ -613,7 +638,9 @@ export async function removePage(request: Extract<ApiRequest, { action: 'removeP
       'page_confirmation_required',
       'Removing a page with widgets requires confirm: true.',
     );
-  const pages = access.document.pages.filter((item) => item.id !== page.id);
+  const pages = access.document.pages
+    .filter((item) => item.id !== page.id)
+    .map((item) => (item.parentId === page.id ? { ...item, parentId: page.parentId } : item));
   assertRemainingPage(pages);
   const updated = {
     ...access.document,

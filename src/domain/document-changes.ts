@@ -1,3 +1,4 @@
+import { validPageOrder } from './dashboard-pages';
 import { stableStringify } from './hash';
 import { requiredCanvasRows } from './layout';
 import type { DashboardDocument, DashboardPage, DashboardWidget } from './schema';
@@ -17,6 +18,7 @@ export interface WidgetEntry {
 
 /** A page without its widgets. `index` only places a page that returns. */
 export interface PageEntry {
+  parentId?: string;
   filterIds?: string[];
   index: number;
   name: string;
@@ -44,7 +46,7 @@ export type RevertResult =
   | { ok: false; widget?: DashboardWidget; pageId?: string };
 
 const widgetFields = ['pageId', 'layout', 'definition'] as const;
-const pageFields = ['name', 'filterIds', 'hidden'] as const;
+const pageFields = ['parentId', 'name', 'filterIds', 'hidden'] as const;
 const settingsFields = ['name', 'timezone', 'defaultDateRange', 'theme', 'filterLibrary'] as const;
 
 // Documents built in code can carry `undefined` keys that stored JSON never has.
@@ -73,6 +75,7 @@ function widgetEntries(document: DashboardDocument) {
 function pageEntry(page: DashboardPage, index: number): PageEntry {
   return {
     index,
+    parentId: page.parentId,
     name: page.name,
     filterIds: page.filterIds,
     hidden: page.hidden,
@@ -272,6 +275,7 @@ export function revertChanges(
     returning.push({ id: change.id, index: target.index });
     pages.splice(Math.min(target.index, pages.length), 0, {
       id: change.id,
+      parentId: target.parentId,
       name: target.name,
       hidden: target.hidden,
       filterIds: target.filterIds,
@@ -375,6 +379,7 @@ export function revertChanges(
     if (!sameRelativeOrder(current, from(settingsChange).pageOrder)) return { ok: false };
     pages = reorder(pages, (page) => page.id, to(settingsChange).pageOrder);
   }
+  if (!validPageOrder(pages)) return { ok: false };
   return {
     ok: true,
     document: {

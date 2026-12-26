@@ -1,6 +1,8 @@
+import { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import {
   BookOpenIcon,
+  ChevronRightIcon,
   DatabaseIcon,
   LayoutDashboardIcon,
   Settings2Icon,
@@ -33,7 +35,7 @@ import {
   SidebarRail,
   useSidebar,
 } from '#/components/ui/sidebar';
-import { activeDashboardPage } from '#/domain/dashboard-pages';
+import { activeDashboardPage, pagePath, pageRows, publishedPages } from '#/domain/dashboard-pages';
 import { appName } from '#/lib/app-name';
 import { useAuth } from '#/platform/index.ui';
 
@@ -169,7 +171,7 @@ function DashboardPagesList({
   onNavigate: () => void;
 }) {
   const navigate = useNavigate();
-  const { isMobile } = useSidebar();
+  const { isMobile, state } = useSidebar();
   const search = useLocation({
     select: (location): { page?: string; dateRange?: string; preview?: 'viewer' } =>
       location.search,
@@ -179,7 +181,7 @@ function DashboardPagesList({
   // Viewer mode previews what a viewer gets, and drafts are hidden from viewers.
   const dashboard = canEdit
     ? payload.dashboard
-    : { ...payload.dashboard, pages: payload.dashboard.pages.filter((page) => !page.hidden) };
+    : { ...payload.dashboard, pages: publishedPages(payload.dashboard.pages) };
   const activeId = activeDashboardPage(dashboard, search.page)?.id;
   const editor = usePageEditor({
     dataSources: payload.dataSources,
@@ -194,63 +196,99 @@ function DashboardPagesList({
       }),
   });
   const locked = usePageNavigationLocked() || editor.saving;
+  const [collapsed, setCollapsed] = useState<string[]>([]);
+  const rows = pageRows(dashboard.pages);
+  const parents = new Set(dashboard.pages.map((page) => page.parentId));
+  const nested = dashboard.pages.some((page) => page.parentId);
+  useEffect(() => {
+    const ancestors = pagePath(payload.dashboard.pages, activeId).slice(0, -1);
+    setCollapsed((current) => current.filter((id) => !ancestors.some((page) => page.id === id)));
+  }, [payload.dashboard.pages, activeId]);
+  const hidden = new Set<string>();
   if (dashboard.pages.length < 2 && !canEdit) return null;
 
   return (
     <SidebarGroup>
       <SidebarGroupLabel>{dashboard.name}</SidebarGroupLabel>
       <SidebarMenu aria-label="Dashboard pages">
-        {dashboard.pages.map((page, index) => (
-          <SidebarMenuItem key={page.id}>
-            <SidebarMenuButton
-              isActive={page.id === activeId}
-              tooltip={page.name}
-              render={
-                <Link
-                  disabled={locked}
-                  to="/dashboards/$dashboardId"
-                  params={{ dashboardId }}
-                  search={{ ...search, page: page.id }}
-                  onClick={onNavigate}
-                />
-              }
+        {rows.map(({ page, depth }, index) => {
+          const expanded = (!isMobile && state === 'collapsed') || !collapsed.includes(page.id);
+          const invisible = page.parentId && hidden.has(page.parentId);
+          if (!expanded || invisible) hidden.add(page.id);
+          if (invisible) return null;
+          const hasChildren = parents.has(page.id);
+          return (
+            <SidebarMenuItem
+              key={page.id}
+              className="flex items-center group-data-[collapsible=icon]:ml-0!"
+              style={{ marginLeft: Math.min(depth, 6) * 16 }}
             >
-              <span
-                aria-hidden="true"
-                className="flex size-4 shrink-0 items-center justify-center text-xs text-muted-foreground tabular-nums"
+              {hasChildren && (
+                <button
+                  type="button"
+                  className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent group-data-[collapsible=icon]:hidden"
+                  aria-expanded={expanded}
+                  aria-label={`${expanded ? 'Collapse' : 'Expand'} ${page.name}`}
+                  onClick={() =>
+                    setCollapsed((current) =>
+                      expanded ? [...current, page.id] : current.filter((id) => id !== page.id),
+                    )
+                  }
+                >
+                  <ChevronRightIcon className={expanded ? 'size-4 rotate-90' : 'size-4'} />
+                </button>
+              )}
+              <SidebarMenuButton
+                className={nested && !hasChildren ? 'min-w-0 pl-9' : 'min-w-0'}
+                isActive={page.id === activeId}
+                tooltip={page.name}
+                render={
+                  <Link
+                    disabled={locked}
+                    to="/dashboards/$dashboardId"
+                    params={{ dashboardId }}
+                    search={{ ...search, page: page.id }}
+                    onClick={onNavigate}
+                  />
+                }
               >
-                {index + 1}
-              </span>
-              <span className="flex-1">{page.name}</span>
-              {page.hidden ? <span className="text-xs text-muted-foreground">Draft</span> : null}
-            </SidebarMenuButton>
-            {canEdit ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={<SidebarMenuAction showOnHover />}
-                  aria-label={`Page actions for ${page.name}`}
-                  disabled={locked}
+                <span
+                  aria-hidden="true"
+                  className={`${nested ? 'hidden group-data-[collapsible=icon]:flex' : 'flex'} size-4 shrink-0 items-center justify-center text-xs text-muted-foreground tabular-nums`}
                 >
-                  <Settings2Icon />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                  side={isMobile ? 'bottom' : 'right'}
-                  align={isMobile ? 'end' : 'start'}
-                  className="min-w-44"
-                >
-                  <PageActionItems editor={editor} page={page} />
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : null}
-          </SidebarMenuItem>
-        ))}
+                  {index + 1}
+                </span>
+                <span className="flex-1 truncate">{page.name}</span>
+                {page.hidden ? <span className="text-xs text-muted-foreground">Draft</span> : null}
+              </SidebarMenuButton>
+              {canEdit ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={<SidebarMenuAction showOnHover />}
+                    aria-label={`Page actions for ${page.name}`}
+                    disabled={locked}
+                  >
+                    <Settings2Icon />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    side={isMobile ? 'bottom' : 'right'}
+                    align={isMobile ? 'end' : 'start'}
+                    className="min-w-44"
+                  >
+                    <PageActionItems editor={editor} page={page} />
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : null}
+            </SidebarMenuItem>
+          );
+        })}
         {canEdit ? (
           <SidebarMenuItem>
             <SidebarMenuButton
               className="text-muted-foreground"
               tooltip="Add page"
               disabled={locked}
-              onClick={editor.startAdd}
+              onClick={() => editor.startAdd()}
             >
               <PlusIcon />
               <span>Add page</span>

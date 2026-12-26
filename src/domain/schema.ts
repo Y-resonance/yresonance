@@ -1,3 +1,4 @@
+import { validPageOrder } from './dashboard-pages.ts';
 import { z } from 'zod';
 import { lastThirtyDaysRange, withoutToday } from './dates';
 import { migrateTextDefinition, textContentSchema } from './text-content.ts';
@@ -520,6 +521,7 @@ const dashboardFields = {
 
 export const dashboardPageSchema = z
   .object({
+    parentId: z.string().min(1).optional(),
     hidden: z.boolean().default(false),
     id: z.string().min(1),
     name: z.string().trim().min(1),
@@ -542,6 +544,10 @@ const currentDashboardSchema = z
     schemaVersion: z.literal(3),
     filterLibrary: z.array(namedFilterSchema).optional(),
     pages: z.array(dashboardPageSchema).min(1),
+  })
+  .refine((document) => validPageOrder(document.pages), {
+    message: 'Invalid page hierarchy.',
+    path: ['pages'],
   })
   .refine(
     (document) => new Set(document.pages.map((page) => page.id)).size === document.pages.length,
