@@ -1,5 +1,7 @@
 export type SqlDialect = 'duckdb' | 'clickhouse' | 'bigquery';
 
+export const dialectNames = { bigquery: 'BigQuery', clickhouse: 'ClickHouse', duckdb: 'DuckDB' };
+
 export function quoteSqlIdentifier(value: string, dialect: SqlDialect = 'duckdb') {
   if (dialect === 'bigquery') return `\`${value.replaceAll('\\', '\\\\').replaceAll('`', '\\`')}\``;
   const escaped = dialect !== 'duckdb' ? value.replaceAll('\\', '\\\\') : value;

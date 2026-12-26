@@ -278,7 +278,7 @@ function DashboardContent() {
                 pageId={activePage?.id}
                 version={payload.dashboard.updatedAt}
               />
-              <DashboardRefreshButton />
+              <DashboardRefreshButton page={activePage} dataSources={payload.dataSources} />
               {canEdit && (
                 <div className="ml-1 flex shrink-0 items-center sm:ml-2">
                   <PresentEditors editors={presence.editors} />
