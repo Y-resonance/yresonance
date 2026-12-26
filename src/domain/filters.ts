@@ -75,12 +75,15 @@ const legacyComparisons = new Set<Condition['operator']>([
 const calendarDay = z.iso.date();
 const legacyDate = z.union([calendarDay, z.iso.datetime({ offset: true, local: true })]);
 
+export const missingField = 'Select a field from this datasource.';
+export const missingValue = 'Enter all required values.';
+
 export function filterError(filter: WidgetFilter, fields: { id: string; semanticType: string }[]) {
   for (const group of groups(filter)) {
     if (!group.conditions.length) return 'Add a condition.';
     for (const c of group.conditions) {
       const field = fields.find((f) => f.id === c.fieldId);
-      if (!field) return 'Select a field from this datasource.';
+      if (!field) return missingField;
       const legacy =
         (!c.typed && legacyComparisons.has(c.operator)) ||
         ['contains', 'notContains', 'notEquals', 'notIn', 'isNotEmpty'].includes(c.operator);
@@ -95,7 +98,7 @@ export function filterError(filter: WidgetFilter, fields: { id: string; semantic
         (!list && c.operator !== 'between' && Array.isArray(c.value)) ||
         values.some((v) => !['string', 'number', 'boolean'].includes(typeof v))
       )
-        return 'Enter all required values.';
+        return missingValue;
       const type = formulaTypeForSemanticType(field.semanticType);
       if (type === 'number' && values.some((v) => !validNumber(v))) return 'Enter a number.';
       if (type === 'date') {

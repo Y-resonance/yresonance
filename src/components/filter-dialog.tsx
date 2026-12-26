@@ -1,5 +1,5 @@
 import { useDebouncedValue } from '#/lib/use-debounced-value';
-import { useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { SuggestionInput } from './ui/suggestion-input';
 import { Calendar } from './ui/calendar';
 import { Popover, PopoverTrigger, PopoverContent } from './ui/popover';
@@ -12,11 +12,13 @@ import {
   filterUses,
   groups,
   linkedFilters,
+  missingField,
+  missingValue,
   operators,
   type Condition,
 } from '#/domain/filters';
 import type { DashboardDocument, DashboardPage, NamedFilter } from '#/domain/schema';
-import { type WidgetFilter } from '#/domain/widget-editing';
+import { filterConditionValues, type WidgetFilter } from '#/domain/widget-editing';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { SelectField } from '#/components/ui/select-field';
@@ -94,6 +96,7 @@ export function FilterDialog({
   const [editing, setEditing] = useState<NamedFilter>();
   const [rows, setRows] = useState<Condition[][]>([]);
   const [error, setError] = useState('');
+  const [reveal, setReveal] = useState(false);
   const [busy, setBusy] = useState(false);
   const ids = (definition ? definition.filterIds : page.filterIds) ?? [];
   const library = dashboard.filterLibrary ?? [];
@@ -107,6 +110,7 @@ export function FilterDialog({
   function start(next: Mode, saved?: NamedFilter) {
     setDraftId(saved?.id ?? crypto.randomUUID());
     setSavedDraft(undefined);
+    setReveal(false);
     setMode(next);
     setEditing(saved);
     setName(saved?.name ?? '');
@@ -152,6 +156,8 @@ export function FilterDialog({
       ? definition.filter
       : { ...group(rows[0] ?? []), and: rows.slice(1).map(group) };
   const invalid = filterError(draft, fields);
+  const disabled = !!invalid || (mode !== 'inline' && !name.trim());
+  const inlineError = mode !== 'promote' && (invalid === missingField || invalid === missingValue);
   async function save(libraryOnly = false) {
     if (mode === 'inline' && widget) {
       if (!(await widget.save({ ...widget.definition, filter: draft })))
@@ -292,10 +298,19 @@ export function FilterDialog({
           ) : (
             <>
               {mode !== 'inline' && (
-                <label className="grid gap-1">
-                  Filter name
-                  <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} />
-                </label>
+                <RequiredField label="Filter name" missing={!name.trim()} reveal={reveal}>
+                  {(props) => (
+                    <label className="grid gap-1">
+                      Filter name
+                      <Input
+                        {...props}
+                        autoFocus
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                      />
+                    </label>
+                  )}
+                </RequiredField>
               )}
               {mode === 'new' && !savedDraft && !busy && sourceIds.length > 1 && (
                 <FieldPicker
@@ -324,7 +339,7 @@ export function FilterDialog({
                       <div key={j} className="grid gap-2">
                         {j > 0 && <span className="text-xs text-muted-foreground">OR</span>}
                         <ConditionRow
-                          {...{ dashboardId, source, fields, condition }}
+                          {...{ dashboardId, source, fields, condition, reveal }}
                           change={(c) =>
                             setRows(
                               rows.map((r, k) =>
@@ -370,7 +385,9 @@ export function FilterDialog({
               {metadata.isError ? (
                 <p role="alert">Could not load fields.</p>
               ) : (
-                invalid && metadata.data && <p className="text-muted-foreground">{invalid}</p>
+                invalid &&
+                !inlineError &&
+                metadata.data && <p className="text-muted-foreground">{invalid}</p>
               )}
               <DialogFooter>
                 {editing && !uses.length && (
@@ -395,21 +412,25 @@ export function FilterDialog({
                 >
                   Back
                 </Button>
-                {mode === 'new' && (
-                  <Button
-                    variant="outline"
-                    disabled={!!invalid || !name.trim()}
-                    onClick={() => run(() => save(true))}
-                  >
-                    Save to library only
-                  </Button>
-                )}
-                <Button
-                  disabled={!!invalid || (mode !== 'inline' && !name.trim())}
-                  onClick={() => run(save)}
+                <div
+                  className="flex flex-col-reverse gap-2 sm:flex-row"
+                  onPointerEnter={() => {
+                    if (disabled) setReveal(true);
+                  }}
                 >
-                  {mode === 'new' ? 'Save and attach' : 'Save filter'}
-                </Button>
+                  {mode === 'new' && (
+                    <Button
+                      variant="outline"
+                      disabled={disabled}
+                      onClick={() => run(() => save(true))}
+                    >
+                      Save to library only
+                    </Button>
+                  )}
+                  <Button disabled={disabled} onClick={() => run(save)}>
+                    {mode === 'new' ? 'Save and attach' : 'Save filter'}
+                  </Button>
+                </div>
               </DialogFooter>
             </>
           )}
@@ -421,6 +442,32 @@ export function FilterDialog({
         </fieldset>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function RequiredField({
+  label,
+  missing,
+  reveal,
+  children,
+}: {
+  label: string;
+  missing: boolean;
+  reveal: boolean;
+  children: (props: { 'aria-invalid': boolean; 'aria-describedby'?: string }) => ReactNode;
+}) {
+  const id = useId();
+  const [touched, setTouched] = useState(false);
+  const show = missing && (touched || reveal);
+  return (
+    <div className="grid min-w-0 flex-1 gap-1" onBlur={() => setTouched(true)}>
+      {children({ 'aria-invalid': show, 'aria-describedby': show ? id : undefined })}
+      {show && (
+        <span id={id} className="text-xs text-destructive">
+          {label} is required
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -470,6 +517,7 @@ function ConditionRow({
   source,
   fields,
   condition: c,
+  reveal,
   change,
   remove,
 }: {
@@ -477,6 +525,7 @@ function ConditionRow({
   source: string;
   fields: SourceField[];
   condition: Condition;
+  reveal: boolean;
   change: (c: Condition) => void;
   remove?: () => void;
 }) {
@@ -487,7 +536,7 @@ function ConditionRow({
   const range = c.operator === 'between';
   const values: unknown[] = Array.isArray(c.value) ? c.value : [c.value ?? ''];
   return (
-    <div className="grid min-w-0 items-end gap-2 sm:grid-cols-[auto_minmax(0,1fr)_auto_minmax(0,1fr)_2rem]">
+    <div className="grid min-w-0 items-start gap-2 sm:pt-7 sm:grid-cols-[auto_minmax(0,1fr)_auto_minmax(0,1fr)_2rem]">
       <SelectField
         aria-label="Include or exclude"
         value={c.exclude ? 'exclude' : 'include'}
@@ -497,14 +546,25 @@ function ConditionRow({
           { value: 'exclude', label: 'Exclude' },
         ]}
       />
-      <FieldPicker
-        label="Field"
-        value={c.fieldId}
-        fields={fieldChoices(fields)}
-        onChange={(fieldId) =>
-          change({ fieldId, typed: true, exclude: c.exclude, operator: 'equals' })
-        }
-      />
+      <div className="sm:-mt-7">
+        <RequiredField
+          label="Field"
+          missing={!fields.some((f) => f.id === c.fieldId)}
+          reveal={reveal}
+        >
+          {(props) => (
+            <FieldPicker
+              {...props}
+              label="Field"
+              value={c.fieldId}
+              fields={fieldChoices(fields)}
+              onChange={(fieldId) =>
+                change({ fieldId, typed: true, exclude: c.exclude, operator: 'equals' })
+              }
+            />
+          )}
+        </RequiredField>
+      </div>
       <SelectField
         aria-label="Operator"
         value={c.operator}
@@ -529,16 +589,23 @@ function ConditionRow({
                 change({ ...c, value: updated });
               }
               return (
-                <div key={label} className="flex items-center gap-1">
-                  <span className="w-9 shrink-0 text-xs text-muted-foreground">{label}</span>
-                  <Input
-                    aria-label={label}
-                    type={type === 'date' ? 'text' : 'number'}
-                    value={value}
-                    onChange={(e) => update(e.target.value)}
-                  />
-                  {type === 'date' && <DateButton label={label} value={value} change={update} />}
-                </div>
+                <RequiredField key={label} label={label} missing={!value.trim()} reveal={reveal}>
+                  {(props) => (
+                    <div className="flex items-center gap-1">
+                      <span className="w-9 shrink-0 text-xs text-muted-foreground">{label}</span>
+                      <Input
+                        {...props}
+                        aria-label={label}
+                        type={type === 'date' ? 'text' : 'number'}
+                        value={value}
+                        onChange={(e) => update(e.target.value)}
+                      />
+                      {type === 'date' && (
+                        <DateButton label={label} value={value} change={update} />
+                      )}
+                    </div>
+                  )}
+                </RequiredField>
               );
             })
           : c.operator !== 'isEmpty' &&
@@ -546,20 +613,31 @@ function ConditionRow({
               <>
                 {(list ? values : [c.value ?? '']).map((value, index) => (
                   <div className="flex gap-1" key={index}>
-                    <ValueInput
-                      dashboardId={dashboardId}
-                      source={source}
-                      fieldId={c.fieldId}
-                      date={type === 'date'}
-                      regex={c.operator.startsWith('regex')}
-                      value={String(value)}
-                      change={(next) =>
-                        change({
-                          ...c,
-                          value: list ? values.map((v, i) => (i === index ? next : v)) : next,
-                        })
-                      }
-                    />
+                    <RequiredField
+                      label="Value"
+                      missing={index === 0 && !filterConditionValues(c).length}
+                      reveal={reveal}
+                    >
+                      {(props) => (
+                        <div className="flex min-w-0 gap-1">
+                          <ValueInput
+                            {...props}
+                            dashboardId={dashboardId}
+                            source={source}
+                            fieldId={c.fieldId}
+                            date={type === 'date'}
+                            regex={c.operator.startsWith('regex')}
+                            value={String(value)}
+                            change={(next) =>
+                              change({
+                                ...c,
+                                value: list ? values.map((v, i) => (i === index ? next : v)) : next,
+                              })
+                            }
+                          />
+                        </div>
+                      )}
+                    </RequiredField>
                     {list && values.length > 1 && (
                       <Button
                         variant="ghost"
@@ -604,12 +682,15 @@ function ValueInput({
   regex,
   value,
   change,
+  ...validation
 }: {
   dashboardId: string;
   source: string;
   fieldId: string;
   date: boolean;
   regex: boolean;
+  'aria-invalid': boolean;
+  'aria-describedby'?: string;
   value: string;
   change: (value: string) => void;
 }) {
@@ -623,6 +704,7 @@ function ValueInput({
   return (
     <>
       <SuggestionInput
+        {...validation}
         aria-label="Value"
         placeholder="Value"
         items={suggestions.data?.values.map(String) ?? []}
