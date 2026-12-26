@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { DocsHeading } from './heading';
+import { useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Code } from './code';
@@ -178,6 +179,10 @@ function Payload({ spec, body }: { spec: Spec; body: Content }) {
   );
 }
 
+function SectionHeading({ title, id }: { title: string; id: string }) {
+  return <DocsHeading title={title} id={id} className="mt-8 mb-2 text-lg font-semibold" />;
+}
+
 export function Reference({ endpoint }: { endpoint: Endpoint }) {
   const { title, description, group, method, path, access } = endpoint;
   const { data, error } = useQuery({
@@ -190,8 +195,13 @@ export function Reference({ endpoint }: { endpoint: Endpoint }) {
     staleTime: Infinity,
   });
   const operation = data?.paths[path]?.[method.toLowerCase()];
+  // Direct links can arrive before OpenAPI has loaded the section headings.
+  useEffect(() => {
+    if (operation && window.location.hash)
+      document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
+  }, [operation]);
   return (
-    <article className="[&_h3]:mt-8 [&_h3]:mb-2 [&_h3]:text-lg [&_h3]:font-semibold">
+    <article>
       <div className="mb-3 text-sm text-muted-foreground">
         <Link
           className="hover:underline"
@@ -203,7 +213,7 @@ export function Reference({ endpoint }: { endpoint: Endpoint }) {
         </Link>{' '}
         / {group}
       </div>
-      <h2 className="text-3xl font-semibold tracking-tight">{title}</h2>
+      <DocsHeading level={2} title={title} className="text-3xl font-semibold tracking-tight" />
       <div className="my-4 flex items-baseline gap-3 font-mono text-sm">
         <strong
           className={
@@ -237,13 +247,16 @@ export function Reference({ endpoint }: { endpoint: Endpoint }) {
             const params = operation.parameters?.filter((param) => param.in === location);
             return params?.length ? (
               <section key={location}>
-                <h3>
-                  {location === 'path'
-                    ? 'Path parameters'
-                    : location === 'query'
-                      ? 'Query parameters'
-                      : 'Headers'}
-                </h3>
+                <SectionHeading
+                  id={location}
+                  title={
+                    location === 'path'
+                      ? 'Path parameters'
+                      : location === 'query'
+                        ? 'Query parameters'
+                        : 'Headers'
+                  }
+                />
                 {params.map((param) => (
                   <Field key={param.name} spec={data} value={param.schema} {...param} />
                 ))}
@@ -252,13 +265,16 @@ export function Reference({ endpoint }: { endpoint: Endpoint }) {
           })}
           {operation.requestBody && (
             <>
-              <h3>Request body</h3>
+              <SectionHeading id="request-body" title="Request body" />
               <Payload spec={data} body={operation.requestBody} />
             </>
           )}
           {Object.entries(operation.responses).map(([status, body]) => (
             <section key={status}>
-              <h3>{status === 'default' ? 'Errors' : 'Response · ' + status}</h3>
+              <SectionHeading
+                id={status === 'default' ? 'errors' : 'response-' + status}
+                title={status === 'default' ? 'Errors' : 'Response · ' + status}
+              />
               {status === 'default' && <p className="mb-2 text-sm leading-6">{body.description}</p>}
               <Payload spec={data} body={body} />
             </section>

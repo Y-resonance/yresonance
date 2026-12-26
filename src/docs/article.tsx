@@ -1,4 +1,5 @@
-import { Link, lazyRouteComponent, notFound } from '@tanstack/react-router';
+import { lazyRouteComponent, notFound } from '@tanstack/react-router';
+import { DocsHeading } from './heading';
 import { Code } from './code';
 import { endpoints } from './endpoints';
 import Markdown from 'react-markdown';
@@ -16,15 +17,16 @@ function Article({
 }) {
   return (
     <article className="leading-7 [&_a]:underline-offset-4 [&_img]:rounded-md [&_li]:mt-2 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:mt-4 [&_p_a]:underline [&_ul]:list-disc [&_ul]:pl-6">
-      <h2 className="text-3xl font-semibold tracking-tight">{title}</h2>
+      <DocsHeading level={2} title={title} className="text-3xl font-semibold tracking-tight" />
       <p className="text-lg text-muted-foreground">{description}</p>
       {sections.map(({ heading, id, body }) => (
         <section key={id} className="mt-9">
-          <h3 id={id} className="mb-4 scroll-mt-5 text-xl font-semibold tracking-tight">
-            <Link to="/docs/$" params={{ _splat: slug }} hash={id} className="hover:underline">
-              {heading}
-            </Link>
-          </h3>
+          <DocsHeading
+            title={heading}
+            id={id}
+            slug={slug}
+            className="mb-4 text-xl font-semibold tracking-tight"
+          />
           <Markdown
             components={{
               code: Code,
