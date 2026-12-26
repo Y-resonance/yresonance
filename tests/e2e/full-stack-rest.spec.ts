@@ -5,7 +5,7 @@ test('issue a personal token, run the published example and revoke access', asyn
   test.setTimeout(120000);
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Dashboards', level: 1 })).toBeVisible();
-  await page.goto('/docs/integrations/rest');
+  await page.goto('/docs/integrations/rest/authentication');
   const name = 'reports-' + crypto.randomUUID();
 
   await page.getByPlaceholder('Reporting service').fill(name);
@@ -13,8 +13,9 @@ test('issue a personal token, run the published example and revoke access', asyn
   await page.getByRole('option', { name: 'Edit' }).click();
   await page.getByRole('button', { name: 'Create token' }).click();
   const secret = await page
+    .getByText('Copy now. This secret is shown once.')
+    .locator('..')
     .locator('code')
-    .filter({ hasText: /^yr_pat_/ })
     .innerText();
   const revoke = page
     .getByText(name, { exact: true })
@@ -24,7 +25,7 @@ test('issue a personal token, run the published example and revoke access', asyn
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(revoke).toBeEnabled();
   await runExample(page, secret);
-  await page.goto('/docs/integrations/rest');
+  await page.goto('/docs/integrations/rest/authentication');
   await revoke.click();
   await expect(page.getByText(name, { exact: true })).toHaveCount(0);
   expect(
@@ -73,4 +74,30 @@ test('browse the REST reference and reopen a nested request schema', async ({ pa
   await nav.getByRole('link', { name: 'List dashboards' }).click();
   await expect(page.getByRole('heading', { name: 'Query parameters' })).toBeVisible();
   await expect(page.getByText('limit', { exact: true })).toBeVisible();
+});
+
+test('the authentication guide remains readable without personal tokens', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('heading', { name: 'Dashboards', level: 1 }).waitFor();
+  await page.route('**/api/personal-tokens', (route) => route.fulfill({ status: 404 }));
+  await page.goto('/docs/integrations/rest');
+  const request = page.waitForResponse('**/api/personal-tokens');
+  await page
+    .getByRole('article')
+    .getByRole('link', { name: 'Authentication', exact: true })
+    .click();
+  await request;
+  const guide = page.getByRole('article');
+  await expect(guide.getByText('Loading tokens…')).toHaveCount(0);
+  await expect(guide.getByText(/Personal tokens are disabled|Could not manage tokens/)).toHaveCount(
+    0,
+  );
+  await expect(guide.getByRole('heading', { name: 'Create a token' })).toBeVisible();
+  await expect(guide.getByRole('img')).toHaveCount(3);
+  for (const image of await guide.getByRole('img').all()) {
+    await image.scrollIntoViewIfNeeded();
+    await expect
+      .poll(() => image.evaluate((node) => (node as HTMLImageElement).naturalWidth))
+      .toBeGreaterThan(0);
+  }
 });

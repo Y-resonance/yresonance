@@ -20,12 +20,8 @@ async function command(body: Parameters<typeof manageTokens>[0]) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
-  if (!response.ok)
-    throw new Error(
-      response.status === 404
-        ? 'Personal tokens are disabled on this deployment.'
-        : 'Could not manage tokens. Check your workspace and try again.',
-    );
+  if (response.status === 404 && body.action === 'list') return null;
+  if (!response.ok) throw new Error('Could not manage tokens. Check your workspace and try again.');
   return response.json() as ReturnType<typeof manageTokens>;
 }
 
@@ -37,7 +33,7 @@ function PersonalTokens({ session }: { session: string }) {
   const [error, setError] = useState('');
   const list = useQuery({
     queryKey: ['personal-tokens', session],
-    queryFn: async () => (await command({ action: 'list' })) as Tokens,
+    queryFn: async () => (await command({ action: 'list' })) as Tokens | null,
     retry: false,
     gcTime: 0,
   });
@@ -46,7 +42,7 @@ function PersonalTokens({ session }: { session: string }) {
     setError('');
     try {
       const result = await command(body);
-      if (result.secret) setSecret(result.secret);
+      if (result?.secret) setSecret(result.secret);
       await list.refetch();
     } catch {
       setError('Token request failed. Check your workspace and try again.');
@@ -55,6 +51,7 @@ function PersonalTokens({ session }: { session: string }) {
     }
   }
   const data = list.data;
+  if (data === null) return null;
   if (!data) return <p>{list.error?.message ?? 'Loading tokens…'}</p>;
   return (
     <div className="mt-4 text-sm ph-no-capture">

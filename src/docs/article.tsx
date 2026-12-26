@@ -5,6 +5,12 @@ import { endpoints } from './endpoints';
 import Markdown from 'react-markdown';
 import { articles, sections as parseSections } from './articles';
 
+const images = import.meta.glob<string>('./images/*.png', {
+  eager: true,
+  import: 'default',
+  query: '?format=webp&lossless',
+});
+
 function Article({
   title,
   description,
@@ -30,6 +36,24 @@ function Article({
           <Markdown
             components={{
               code: Code,
+              img: ({ src, alt }) => {
+                if (typeof src !== 'string' || !images[src]) return <img src={src} alt={alt} />;
+                return (
+                  <a
+                    href={images[src]}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block cursor-zoom-in"
+                  >
+                    <img
+                      className="w-full bg-[#f6f8fa] p-3"
+                      src={images[src]}
+                      alt={alt}
+                      loading="lazy"
+                    />
+                  </a>
+                );
+              },
               pre: ({ children }) => (
                 <pre className="my-4 overflow-auto rounded-md text-sm">{children}</pre>
               ),
@@ -51,7 +75,10 @@ const guides = articles.map(({ file, ...meta }) => ({
   Content: lazyRouteComponent(async () => {
     const markdown = await files[`./${file}.md`]();
     const sections = parseSections(markdown);
-    const Tools = file === 'rest' ? (await import('./rest-tools')).RestTools : undefined;
+    const Tools =
+      file === 'rest' || file === 'rest-authentication'
+        ? (await import('./rest-tools')).RestTools
+        : undefined;
     return { default: () => <Article {...meta} sections={sections} Tools={Tools} /> };
   }),
 }));

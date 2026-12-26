@@ -221,7 +221,7 @@ Raise the package version, build again, run the migrations, then start the new b
 
 ## REST API
 
-REST is disabled by default. See the [REST guide](../src/docs/rest.md#deployment) for the
+REST is disabled by default. See the [REST guide](../src/docs/rest-deployment.md#enable-rest) for the
 deployment config, OAuth allowlist, live OIDC membership callback and Keycloak example.
 Apply migrations before enabling it. Public documentation lives at `/docs/integrations/rest`.
 

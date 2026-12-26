@@ -22,7 +22,19 @@ export const articles = [
     slug: 'integrations/rest',
     file: 'rest',
     title: 'REST API',
-    description: 'Create personal tokens and build dashboards from your application.',
+    description: 'Build dashboards and query reports from your application.',
+  },
+  {
+    slug: 'integrations/rest/authentication',
+    file: 'rest-authentication',
+    title: 'REST authentication',
+    description: 'Create a personal token or connect an application with OAuth.',
+  },
+  {
+    slug: 'integrations/rest/deployment',
+    file: 'rest-deployment',
+    title: 'REST deployment',
+    description: 'Configure API access, OAuth clients and live membership checks.',
   },
 ];
 

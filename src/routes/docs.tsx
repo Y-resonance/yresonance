@@ -12,7 +12,7 @@ import {
 } from '#/components/ui/sidebar';
 import { useAuth } from '#/platform/index.ui';
 import { EndpointLinks } from '#/docs/endpoint-links';
-import { restSlug } from '#/docs/endpoints';
+import { endpoints, restSlug } from '#/docs/endpoints';
 import { pageTitle } from '#/lib/page-title';
 
 export const Route = createFileRoute('/docs')({
@@ -54,7 +54,8 @@ function DocsNavigation() {
         {articles.map(({ slug, title, sections }, index) => {
           const active =
             pathname === '/docs/' + slug ||
-            (slug === restSlug && pathname.startsWith('/docs/' + slug + '/'));
+            (slug === restSlug &&
+              endpoints.some((endpoint) => pathname === '/docs/' + endpoint.slug));
           return (
             <SidebarMenuItem key={slug}>
               <SidebarMenuButton
