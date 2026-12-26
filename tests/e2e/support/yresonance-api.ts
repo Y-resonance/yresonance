@@ -212,14 +212,19 @@ export async function mockYresonanceApi(page: Page, options: MockOptions = {}) {
       ) ?? state.dashboard.pages[0]!;
     switch (request.action) {
       case 'addPage': {
-        state.dashboard.pages.push({
-          id: `page_${state.dashboard.pages.length}`,
-          parentId: request.parentId,
-          name: request.name!,
-          hidden: request.hidden ?? false,
-          canvasRows: 10,
-          widgets: [],
-        });
+        const result = placePage(
+          state.dashboard.pages,
+          {
+            id: `page_${state.dashboard.pages.length}`,
+            name: request.name!,
+            hidden: request.hidden ?? false,
+            canvasRows: 10,
+            widgets: [],
+          },
+          request.parentId,
+        );
+        if (!result.pages) throw new Error(result.error);
+        state.dashboard.pages = result.pages;
         return ok(route, state.dashboard);
       }
       case 'updatePage': {
@@ -237,7 +242,11 @@ export async function mockYresonanceApi(page: Page, options: MockOptions = {}) {
         return ok(route, state.dashboard);
       }
       case 'removePage': {
-        state.dashboard.pages = state.dashboard.pages.filter((page) => page.id !== request.pageId);
+        state.dashboard.pages = state.dashboard.pages
+          .filter((page) => page.id !== request.pageId)
+          .map((page) =>
+            page.parentId === request.pageId ? { ...page, parentId: targetPage.parentId } : page,
+          );
         return ok(route, state.dashboard);
       }
       case 'moveWidget': {

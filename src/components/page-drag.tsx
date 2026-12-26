@@ -13,6 +13,8 @@ type Target = {
 
 function destination(pages: Page[], drag: Drag): Target | undefined {
   const { page, list, x, y, startX } = drag;
+  const viewport = list.closest('[data-sidebar="content"]')?.getBoundingClientRect();
+  if (!viewport || y < viewport.top || y >= viewport.bottom) return;
   const bounds = list.getBoundingClientRect();
   if (x < bounds.left - 8 || x > bounds.right) return;
   const rows = Array.from(list.querySelectorAll<HTMLElement>('[data-page-row]'));

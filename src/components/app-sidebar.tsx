@@ -203,10 +203,11 @@ function DashboardPagesList({
       setCollapsed((ids) => (ids.includes(id) ? ids.filter((item) => item !== id) : ids)),
     [],
   );
-  const drag = usePageDrag(editor.pages, locked || !canEdit, editor.move, expand);
-  const rows = pageRows(editor.pages);
-  const parents = new Set(editor.pages.map((page) => page.parentId));
-  const nested = editor.pages.some((page) => page.parentId);
+  const pages = canEdit ? editor.pages : dashboard.pages;
+  const drag = usePageDrag(pages, locked || !canEdit, editor.move, expand);
+  const rows = pageRows(pages);
+  const parents = new Set(pages.map((page) => page.parentId));
+  const nested = pages.some((page) => page.parentId);
   useEffect(() => {
     const ancestors = pagePath(payload.dashboard.pages, activeId).slice(0, -1);
     setCollapsed((current) => current.filter((id) => !ancestors.some((page) => page.id === id)));
@@ -241,7 +242,7 @@ function DashboardPagesList({
               className={`flex items-center rounded-md group-data-[collapsible=icon]:ml-0! ${drag.hover === page.id ? 'bg-blue-500/15 ring-2 ring-inset ring-blue-500' : ''} ${drag.dragging === page.id ? 'opacity-45' : ''}`}
               style={{ marginLeft: Math.min(depth, 6) * 16 }}
             >
-              {canEdit && editor.pages.length > 1 && drag.handle(page)}
+              {canEdit && pages.length > 1 && drag.handle(page)}
               {hasChildren && (
                 <button
                   type="button"
