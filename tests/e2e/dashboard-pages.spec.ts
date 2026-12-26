@@ -202,7 +202,7 @@ test('nested pages expand independently and share links follow the active branch
   page,
   isMobile,
 }) => {
-  await mockYresonanceApi(page);
+  const state = await mockYresonanceApi(page);
   await page.goto('/dashboards/dash_demo');
   await showPages(page, isMobile);
   for (const [parent, name] of [
@@ -212,6 +212,16 @@ test('nested pages expand independently and share links follow the active branch
     await page.getByRole('button', { name: `Page actions for ${parent}` }).click();
     await page.getByRole('menuitem', { name: 'Add subpage' }).click();
     await page.getByLabel('Page name').fill(name);
+    // A colleague adds a sibling after the dialog opens, before our next refresh.
+    if (name === 'July')
+      state.dashboard.pages.push({
+        id: 'june',
+        name: 'June',
+        parentId: state.dashboard.pages[0].id,
+        hidden: false,
+        canvasRows: 10,
+        widgets: [],
+      });
     await page.getByLabel('Page name').press('Enter');
     await expect(pageLink(page, name)).toHaveAttribute('data-active', '');
   }
@@ -232,7 +242,7 @@ test('nested pages expand independently and share links follow the active branch
   await page.getByRole('option', { name: 'July' }).click();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Collapse July' })).toBeVisible();
-  await page.goto('/share/demo?page=page_2');
+  await page.goto('/share/demo?page=page_3');
   await expect(page.getByRole('tab', { name: 'Awareness' })).toHaveAttribute(
     'aria-selected',
     'true',

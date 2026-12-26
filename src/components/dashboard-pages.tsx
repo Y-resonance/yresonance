@@ -83,8 +83,10 @@ export function usePageEditor({
       const updated = await operation();
       await refresh?.();
       if (selectNew) {
-        const previous = new Set(dashboard.pages.map((page) => page.id));
-        const added = updated.pages.find((page) => !previous.has(page.id));
+        // The server appends to this sibling list, even if a colleague added pages meanwhile.
+        const added = updated.pages
+          .filter((page) => page.parentId === (parentId || undefined))
+          .at(-1);
         if (added) onPageChange(added.id);
       } else if (!updated.pages.some((item) => item.id === pageId))
         onPageChange(updated.pages[0]!.id);
