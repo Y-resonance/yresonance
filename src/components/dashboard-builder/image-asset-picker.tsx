@@ -5,6 +5,7 @@ import { useApiQuery } from '#/api/query';
 import { uploadFile, UploadCancelledError } from '#/api/upload';
 import { browserAnalytics } from '#/analytics/browser';
 import {
+  imageAssetUrl,
   imageContentTypes,
   imageUploadRejection,
   MAX_IMAGE_UPLOAD_BYTES,
@@ -154,6 +155,17 @@ export function ImageAssetPicker({
                 )}
                 onClick={() => onSelect(asset)}
               >
+                <img
+                  src={imageAssetUrl(dashboardId, asset.id, { thumbnail: true })}
+                  alt=""
+                  loading="lazy"
+                  className="h-6 w-10 shrink-0 rounded-sm object-contain"
+                  style={{
+                    backgroundImage:
+                      'conic-gradient(#808a99 25%, #a0abba 0 50%, #808a99 0 75%, #a0abba 0)',
+                    backgroundSize: '8px 8px',
+                  }}
+                />
                 <span className="min-w-0 flex-1 truncate">{asset.name}</span>
                 <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
                   {asset.width}×{asset.height}

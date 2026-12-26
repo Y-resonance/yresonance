@@ -151,9 +151,10 @@ export function imageAssetKey(workspacePrefix: string, assetId: string, variant 
 export function imageAssetUrl(
   dashboardId: string,
   assetId: string,
-  options: { width?: number; shareToken?: string } = {},
+  options: { width?: number; shareToken?: string; thumbnail?: boolean } = {},
 ) {
   const search = new URLSearchParams();
+  if (options.thumbnail) search.set('thumbnail', '1');
   if (options.width) search.set('w', String(options.width));
   if (options.shareToken) search.set('share', options.shareToken);
   const query = search.toString();
