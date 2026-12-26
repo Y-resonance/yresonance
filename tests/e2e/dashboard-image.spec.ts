@@ -96,23 +96,28 @@ test('adding an image places a placeholder and the editor uploads its image in t
   expect(uploads).toEqual(['client-logo.png']);
 });
 
-test('an editor picks a workspace image only after the widget saved it', async ({ page }) => {
+test('the picker previews an image before saving and the widget loads it after saving', async ({
+  page,
+}) => {
   const state = await mockYresonanceApi(page, { role: 'editor' });
   state.assets.push(logo);
   await mockAssetRoutes(page, state.assets);
   const stored = () => state.dashboard.pages[0].widgets.find((item) => item.id === added);
   const imageRequests: boolean[] = [];
   page.on('request', (request) => {
-    if (request.url().includes('/assets/asset_logo'))
+    const url = new URL(request.url());
+    if (url.pathname.endsWith('/assets/asset_logo') && !url.searchParams.has('thumbnail'))
       imageRequests.push(
         stored()?.definition.type === 'image' && 'assetId' in stored()!.definition,
       );
   });
   await addPlaceholder(page);
 
-  await page.getByRole('button', { name: /client-logo\.png/u }).click();
+  const option = page.getByRole('button', { name: /client-logo\.png/u });
+  await expect(option.locator('img')).toHaveJSProperty('naturalWidth', logo.width);
+  await option.click();
   await expect(page.getByAltText('client logo')).toBeVisible();
-  // The asset route refuses an image until the saved dashboard shows it.
+  // Only the thumbnail can load before the dashboard references this image.
   await expect.poll(() => imageRequests.length).toBeGreaterThan(0);
   expect(imageRequests).not.toContain(false);
 });
