@@ -6,7 +6,7 @@ import { DashboardRefreshButton } from '#/components/dashboard-query-refresh';
 import { useTrackPageView } from '#/hooks/use-track-page-view';
 import { setPageNavigationLocked } from '#/components/dashboard-pages';
 import { dashboardWidgets } from '#/domain/schema';
-import { activeDashboardPage } from '#/domain/dashboard-pages';
+import { activeDashboardPage, publishedPages } from '#/domain/dashboard-pages';
 import { createSerialQueue } from '#/domain/serial-queue';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { SettingsIcon } from 'lucide-react';
@@ -191,7 +191,7 @@ function DashboardContent() {
   const displayedDashboard =
     payload &&
     (previewingAsViewer
-      ? { ...payload.dashboard, pages: payload.dashboard.pages.filter((page) => !page.hidden) }
+      ? { ...payload.dashboard, pages: publishedPages(payload.dashboard.pages) }
       : payload.dashboard);
   const activePage = displayedDashboard && activeDashboardPage(displayedDashboard, search.page);
   const loadError = error ?? (payload ? undefined : dashboardQuery.error?.message);

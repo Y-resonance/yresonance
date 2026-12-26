@@ -1,4 +1,4 @@
-import { ListFilter } from 'lucide-react';
+import { placePage } from '#/domain/dashboard-pages';
 import { actionFailed } from '#/components/action-feedback';
 import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
 import type { DashboardDocument } from '#/domain/schema';
@@ -7,7 +7,18 @@ import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Field, FieldLabel, FieldGroup } from './ui/field';
 import { Switch } from './ui/switch';
-import { ArrowDown, ArrowUp, Eye, EyeOff, Pencil, Trash2 } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  IndentIncrease,
+  IndentDecrease,
+  Eye,
+  EyeOff,
+  ListFilter,
+  Pencil,
+  Plus,
+  Trash2,
+} from 'lucide-react';
 import { DropdownMenuGroup, DropdownMenuItem } from './ui/dropdown-menu';
 import {
   Dialog,
@@ -69,6 +80,8 @@ export function usePageEditor({
   const [dialog, setDialog] = useState<
     { kind: 'add' } | { kind: 'filters' | 'rename' | 'remove'; page: Page }
   >();
+  const [parentId, setParentId] = useState<string>();
+  const [pendingPages, setPendingPages] = useState<Page[]>();
   const [name, setName] = useState('');
   const [hidden, setHidden] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -80,18 +93,25 @@ export function usePageEditor({
     try {
       const updated = await operation();
       await refresh?.();
-      if (selectNew) onPageChange(updated.pages.at(-1)!.id);
-      else if (!updated.pages.some((item) => item.id === pageId))
+      if (selectNew) {
+        // The server appends to this sibling list, even if a colleague added pages meanwhile.
+        const added = updated.pages.filter((page) => page.parentId === parentId).at(-1);
+        if (added) onPageChange(added.id);
+      } else if (!updated.pages.some((item) => item.id === pageId))
         onPageChange(updated.pages[0]!.id);
       setDialog(undefined);
     } catch (caught) {
       actionFailed("Couldn't update dashboard pages.", caught);
       setError(caught instanceof Error ? caught.message : String(caught));
     } finally {
+      setPendingPages(undefined);
       setSaving(false);
     }
   }
-  const update = (page: Page, change: { hidden?: boolean; position?: number; name?: string }) =>
+  const update = (
+    page: Page,
+    change: { parentId?: string | null; hidden?: boolean; position?: number; name?: string },
+  ) =>
     mutate(() =>
       callApi({ action: 'updatePage', dashboardId: dashboard.id, pageId: page.id, ...change }),
     );
@@ -105,7 +125,9 @@ export function usePageEditor({
     error,
     setName,
     setHidden,
-    startAdd: () => {
+    pages: pendingPages ?? dashboard.pages,
+    startAdd: (parent?: Page) => {
+      setParentId(parent?.id);
       setName('');
       setHidden(false);
       setError(undefined);
@@ -128,13 +150,34 @@ export function usePageEditor({
       if (!saving) setDialog(undefined);
     },
     toggleHidden: (page: Page) => void update(page, { hidden: !page.hidden }),
-    move: (page: Page, offset: -1 | 1) =>
-      void update(page, { position: dashboard.pages.indexOf(page) + offset }),
+    move: (page: Page, parentId?: string, position?: number) => {
+      const result = placePage(dashboard.pages, page, parentId, position);
+      if (
+        !result.pages ||
+        result.pages.every(
+          (item, i) =>
+            item.id === dashboard.pages[i]?.id && item.parentId === dashboard.pages[i]?.parentId,
+        )
+      )
+        return;
+      // A URL without a page ID follows the first page. Keep the current canvas open.
+      if (pageId && pageId === dashboard.pages[0]?.id && pageId !== result.pages[0]?.id)
+        onPageChange(pageId);
+      setPendingPages(result.pages);
+      void update(page, { parentId: parentId ?? null, position });
+    },
     submit: () => {
       if (saving || !name.trim() || !dialog) return;
       if (dialog.kind === 'add')
         void mutate(
-          () => callApi({ action: 'addPage', dashboardId: dashboard.id, name, hidden }),
+          () =>
+            callApi({
+              action: 'addPage',
+              dashboardId: dashboard.id,
+              name,
+              hidden,
+              parentId,
+            }),
           true,
         );
       else if (dialog.kind === 'rename') void update(dialog.page, { name });
@@ -158,8 +201,15 @@ type PageEditor = ReturnType<typeof usePageEditor>;
 
 export function PageActionItems({ editor, page }: { editor: PageEditor; page: Page }) {
   const { pages } = editor.dashboard;
+  const siblings = pages.filter((item) => item.parentId === page.parentId);
+  const index = siblings.indexOf(page);
+  const previous = siblings[index - 1];
+  const parent = pages.find((item) => item.id === page.parentId);
   return (
     <DropdownMenuGroup>
+      <DropdownMenuItem onClick={() => editor.startAdd(page)}>
+        <Plus /> Add subpage
+      </DropdownMenuItem>
       <DropdownMenuItem onClick={() => editor.startRename(page)}>
         <Pencil aria-hidden="true" />
         Rename page
@@ -172,16 +222,38 @@ export function PageActionItems({ editor, page }: { editor: PageEditor; page: Pa
         {page.hidden ? <Eye aria-hidden="true" /> : <EyeOff aria-hidden="true" />}
         {page.hidden ? 'Publish page' : 'Hide page'}
       </DropdownMenuItem>
-      <DropdownMenuItem disabled={pages[0]?.id === page.id} onClick={() => editor.move(page, -1)}>
+      <DropdownMenuItem
+        disabled={siblings[0]?.id === page.id}
+        onClick={() => editor.move(page, page.parentId, index - 1)}
+      >
         <ArrowUp aria-hidden="true" />
         Move up
       </DropdownMenuItem>
       <DropdownMenuItem
-        disabled={pages.at(-1)?.id === page.id}
-        onClick={() => editor.move(page, 1)}
+        disabled={siblings.at(-1)?.id === page.id}
+        onClick={() => editor.move(page, page.parentId, index + 1)}
       >
         <ArrowDown aria-hidden="true" />
         Move down
+      </DropdownMenuItem>
+      <DropdownMenuItem
+        disabled={!previous}
+        onClick={() => previous && editor.move(page, previous.id)}
+      >
+        <IndentIncrease /> Nest under previous page
+      </DropdownMenuItem>
+      <DropdownMenuItem
+        disabled={!parent}
+        onClick={() => {
+          if (parent)
+            editor.move(
+              page,
+              parent.parentId,
+              pages.filter((item) => item.parentId === parent.parentId).indexOf(parent) + 1,
+            );
+        }}
+      >
+        <IndentDecrease /> Move out one level
       </DropdownMenuItem>
       <DropdownMenuItem
         variant="destructive"
@@ -229,8 +301,8 @@ export function PageEditorDialog({ editor }: { editor: PageEditor }) {
           </DialogTitle>
           <DialogDescription>
             {dialog?.kind === 'remove'
-              ? 'The page and all its widgets will be deleted. This cannot be undone.'
-              : 'Draft pages are visible only to editors.'}
+              ? 'The page and its widgets will be deleted. Subpages move up one level. This cannot be undone.'
+              : 'Draft pages are visible only to editors. Each subpage has its own visibility.'}
           </DialogDescription>
         </DialogHeader>
         {editor.error ? (

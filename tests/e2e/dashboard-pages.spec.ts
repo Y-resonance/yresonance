@@ -197,3 +197,96 @@ test('builder filters and date selections survive page switches and a save finis
   );
   if (isMobile) await expect(page.getByRole('dialog')).toHaveCount(0);
 });
+
+test('nested pages expand independently and share links follow the active branch', async ({
+  page,
+  isMobile,
+}) => {
+  const state = await mockYresonanceApi(page);
+  await page.goto('/dashboards/dash_demo');
+  await showPages(page, isMobile);
+  for (const [parent, name] of [
+    ['Overview', 'July'],
+    ['July', 'Awareness'],
+  ] as const) {
+    await page.getByRole('button', { name: `Page actions for ${parent}` }).click();
+    await page.getByRole('menuitem', { name: 'Add subpage' }).click();
+    await page.getByLabel('Page name').fill(name);
+    // A colleague adds a sibling after the dialog opens, before our next refresh.
+    if (name === 'July')
+      state.dashboard.pages.push({
+        id: 'june',
+        name: 'June',
+        parentId: state.dashboard.pages[0].id,
+        hidden: false,
+        canvasRows: 10,
+        widgets: [],
+      });
+    await page.getByLabel('Page name').press('Enter');
+    await expect(pageLink(page, name)).toHaveAttribute('data-active', '');
+  }
+  await expect(page.getByLabel('Page name')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Collapse Overview' }).click();
+  await expect(pageLink(page, 'Awareness')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Expand Overview' }).click();
+  await expect(pageLink(page, 'Awareness')).toBeVisible();
+  await page.getByRole('button', { name: 'Page actions for Awareness' }).click();
+  await page.getByRole('menuitem', { name: 'Move out one level' }).click();
+  await expect(page.getByRole('button', { name: 'Collapse July' })).toHaveCount(0);
+  await page
+    .getByRole('button', { name: 'Move Awareness', exact: true })
+    .dragTo(pageLink(page, 'July'));
+  await expect(page.getByRole('button', { name: 'Collapse July' })).toBeVisible();
+  await page.goto('/share/demo?page=page_3');
+  await expect(page.getByRole('tab', { name: 'Awareness' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await page.getByRole('tab', { name: 'Overview' }).click();
+  await expect(page.getByRole('tab', { name: 'Awareness' })).toHaveCount(0);
+  await page.getByRole('tab', { name: 'July' }).click();
+  await expect(page.getByRole('tab', { name: 'Awareness' })).toBeVisible();
+});
+
+test('dragging a branch reorders its children together and preserves the open canvas', async ({
+  page,
+  isMobile,
+}) => {
+  const state = await mockYresonanceApi(page);
+  const blank = { widgets: [], hidden: false, canvasRows: 10 };
+  state.dashboard.pages.push(
+    { ...blank, id: 'month', name: 'July' },
+    { ...blank, id: 'detail', name: 'Detail', parentId: 'month' },
+  );
+  await page.goto('/dashboards/dash_demo');
+  await showPages(page, isMobile);
+  const handle = page.getByRole('button', { name: 'Move July', exact: true });
+  const top = pageLink(page, 'Overview');
+  if (isMobile) {
+    const session = await page.context().newCDPSession(page);
+    // Raw touch coordinates bypass Playwright's wait for the sidebar to finish sliding in.
+    await handle.tap({ trial: true });
+    const from = (await handle.boundingBox())!;
+    const to = (await top.boundingBox())!;
+    await session.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: from.x + 10, y: from.y + 14 }],
+    });
+    await session.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ x: to.x + 40, y: to.y + 4 }],
+    });
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  } else {
+    await handle.dragTo(top, { targetPosition: { x: 40, y: 4 } });
+  }
+  await expect
+    .poll(() => state.dashboard.pages.map((item) => item.name))
+    .toEqual(['July', 'Detail', 'Overview']);
+  await expect(top).toHaveAttribute('data-active', '');
+  await page.reload();
+  await showPages(page, isMobile);
+  await expect(top).toHaveAttribute('data-active', '');
+  await page.getByRole('button', { name: 'Collapse July' }).click();
+  await expect(pageLink(page, 'Detail')).toHaveCount(0);
+});

@@ -1,3 +1,4 @@
+import { placePage, publishedPages } from '#/domain/dashboard-pages';
 import { apiRequestSchema } from '#/api/contracts';
 import { datasourceProviders } from '#/data/providers/catalog';
 import { restack } from '#/domain/layout';
@@ -211,29 +212,41 @@ export async function mockYresonanceApi(page: Page, options: MockOptions = {}) {
       ) ?? state.dashboard.pages[0]!;
     switch (request.action) {
       case 'addPage': {
-        state.dashboard.pages.push({
-          id: `page_${state.dashboard.pages.length}`,
-          name: request.name!,
-          hidden: request.hidden ?? false,
-          canvasRows: 10,
-          widgets: [],
-        });
+        const result = placePage(
+          state.dashboard.pages,
+          {
+            id: `page_${state.dashboard.pages.length}`,
+            name: request.name!,
+            hidden: request.hidden ?? false,
+            canvasRows: 10,
+            widgets: [],
+          },
+          request.parentId,
+        );
+        if (!result.pages) throw new Error(result.error);
+        state.dashboard.pages = result.pages;
         return ok(route, state.dashboard);
       }
       case 'updatePage': {
-        const index = state.dashboard.pages.indexOf(targetPage);
-        const updated = {
-          ...targetPage,
-          filterIds: request.filterIds ?? targetPage.filterIds,
-          name: request.name ?? targetPage.name,
-          hidden: request.hidden ?? targetPage.hidden,
-        };
-        state.dashboard.pages.splice(index, 1);
-        state.dashboard.pages.splice(request.position ?? index, 0, updated);
+        const parentId =
+          request.parentId === undefined ? targetPage.parentId : (request.parentId ?? undefined);
+        if (parentId !== targetPage.parentId || request.position !== undefined) {
+          const result = placePage(state.dashboard.pages, targetPage, parentId, request.position);
+          if (!result.pages) throw new Error(result.error);
+          state.dashboard.pages = result.pages;
+        }
+        const updated = state.dashboard.pages.find((item) => item.id === targetPage.id)!;
+        updated.filterIds = request.filterIds ?? targetPage.filterIds;
+        updated.name = request.name ?? targetPage.name;
+        updated.hidden = request.hidden ?? targetPage.hidden;
         return ok(route, state.dashboard);
       }
       case 'removePage': {
-        state.dashboard.pages = state.dashboard.pages.filter((page) => page.id !== request.pageId);
+        state.dashboard.pages = state.dashboard.pages
+          .filter((page) => page.id !== request.pageId)
+          .map((page) =>
+            page.parentId === request.pageId ? { ...page, parentId: targetPage.parentId } : page,
+          );
         return ok(route, state.dashboard);
       }
       case 'moveWidget': {
@@ -295,7 +308,7 @@ export async function mockYresonanceApi(page: Page, options: MockOptions = {}) {
         return ok(route, {
           dashboard:
             options.role === 'viewer' || request.action === 'getSharedDashboard'
-              ? { ...state.dashboard, pages: state.dashboard.pages.filter((page) => !page.hidden) }
+              ? { ...state.dashboard, pages: publishedPages(state.dashboard.pages) }
               : state.dashboard,
           role: options.role ?? 'editor',
           dataSources: [

@@ -26,6 +26,11 @@ Conditions take `fieldId`, `operator`, optional `exclude` and `value` (an array 
 `in`). Use `literalContains` for ordinary text and `typed: true` for day and numeric comparisons.
 Search field values with `suggestFilterValues`. Saving alone changes no attachments.
 
+Use `addPage.parentId` to create a subpage. On `updatePage`, set `parentId` to move the page
+and its descendants, or pass `null` to move them to the top level. Positions are zero-based
+among siblings. A moved page defaults to the end of its new siblings. Removing a page promotes
+its children one level. Draft status and filters apply to each page independently.
+
 For page filters, send the page’s current `filterIds` from `getDashboard` as `baseFilterIds`
 (use `[]` if absent) and the desired full list as `filterIds` in `updatePage`. On `filter_conflict`,
 read the page again and reapply only the intended change to its latest list.

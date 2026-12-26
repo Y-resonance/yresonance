@@ -221,3 +221,13 @@ describe('lock and burst rules', () => {
     expect(continuesFrom(earlier, documentChanges(theirs, later))).toBe(false);
   });
 });
+
+it('undo restores the parent and refuses to orphan a newly added subpage', () => {
+  const overview = dashboard([]);
+  const july = { ...overview.pages[0], id: 'july', name: 'July', parentId: 'p1' };
+  const nested = dashboard([], [july]);
+  const promoted = dashboard([], [{ ...july, parentId: undefined }]);
+  expect(undo(nested, promoted)).toMatchObject({ ok: true, document: nested });
+  const withChild = dashboard([], [july, { ...july, id: 'child', parentId: 'july' }]);
+  expect(undo(overview, nested, withChild).ok).toBe(false);
+});

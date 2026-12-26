@@ -3,7 +3,7 @@ import { DashboardRefreshButton } from '#/components/dashboard-query-refresh';
 import { useTrackPageView } from '#/hooks/use-track-page-view';
 import { Tabs, TabsList, TabsTrigger } from '#/components/ui/tabs';
 import { DataAvailability } from '#/components/data-availability';
-import { activeDashboardPage } from '#/domain/dashboard-pages';
+import { activeDashboardPage, pagePath } from '#/domain/dashboard-pages';
 import { createFileRoute } from '@tanstack/react-router';
 import { z } from 'zod';
 import { useApiQuery } from '#/api/query';
@@ -49,6 +49,8 @@ function SharedDashboard() {
   });
   const dashboard = data?.dashboard;
   const activePage = dashboard && activeDashboardPage(dashboard, search.page);
+  const openPage = (page: string) => void navigate({ search: (current) => ({ ...current, page }) });
+  const path = pagePath(dashboard?.pages ?? [], activePage?.id);
   useTrackPageView(dashboard?.id, activePage?.id, token);
   const error = data ? undefined : queryError?.message;
   usePageTitle(dashboard?.name ?? 'Shared dashboard');
@@ -88,23 +90,39 @@ function SharedDashboard() {
           <LoadingState />
         ) : (
           <div className="flex flex-col gap-4">
-            {dashboard.pages.length > 1 && (
-              <Tabs
-                value={activePage?.id}
-                onValueChange={(page) =>
-                  void navigate({ search: (current) => ({ ...current, page: String(page) }) })
-                }
-                className="min-w-0 max-w-full overflow-x-auto"
-              >
-                <TabsList variant="line" aria-label="Dashboard pages">
-                  {dashboard.pages.map((item) => (
-                    <TabsTrigger key={item.id} value={item.id}>
-                      {item.name}
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-              </Tabs>
-            )}
+            {dashboard.pages.length > 1 &&
+              [undefined, ...path].map((parent, level) => {
+                const siblings = dashboard.pages.filter((page) => page.parentId === parent?.id);
+                if (!siblings.length) return null;
+                return (
+                  <Tabs
+                    key={parent?.id ?? ''}
+                    value={path[level]?.id ?? null}
+                    onValueChange={(page) => openPage(String(page))}
+                    className="min-w-0 max-w-full overflow-x-auto"
+                  >
+                    <TabsList
+                      variant="line"
+                      aria-label={parent ? `Subpages of ${parent.name}` : 'Dashboard pages'}
+                    >
+                      {siblings.map((item) => (
+                        <TabsTrigger
+                          key={item.id}
+                          value={item.id}
+                          // An ancestor is already selected in its row, so clicking it fires no value change.
+                          onClick={
+                            item.id === path[level]?.id && item.id !== activePage?.id
+                              ? () => openPage(item.id)
+                              : undefined
+                          }
+                        >
+                          {item.name}
+                        </TabsTrigger>
+                      ))}
+                    </TabsList>
+                  </Tabs>
+                );
+              })}
             {!activePage && <p className="text-sm text-muted-foreground">No published pages.</p>}
             <DashboardView
               pageId={activePage?.id}
