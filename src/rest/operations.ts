@@ -1,5 +1,5 @@
 import type { ApiRequest } from '#/api/contracts';
-import { readActions } from '#/api/permissions';
+import { readActions } from '../api/permissions.ts';
 
 export const operations = [
   'updateDashboard',

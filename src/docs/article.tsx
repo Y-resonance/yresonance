@@ -1,4 +1,6 @@
 import { Link, lazyRouteComponent, notFound } from '@tanstack/react-router';
+import { Code } from './code';
+import { endpoints } from './endpoints';
 import Markdown from 'react-markdown';
 import { articles, sections as parseSections } from './articles';
 
@@ -25,8 +27,9 @@ function Article({
           </h3>
           <Markdown
             components={{
+              code: Code,
               pre: ({ children }) => (
-                <pre className="my-4 overflow-auto bg-muted p-3 text-sm">{children}</pre>
+                <pre className="my-4 overflow-auto rounded-md text-sm">{children}</pre>
               ),
             }}
           >
@@ -51,8 +54,17 @@ const guides = articles.map(({ file, ...meta }) => ({
   }),
 }));
 
+const reference = endpoints.map((endpoint) => ({
+  ...endpoint,
+  Content: lazyRouteComponent(async () => {
+    const { Reference } = await import('./reference');
+    return { default: () => <Reference endpoint={endpoint} /> };
+  }),
+}));
+
 export function guideFor(slug: string | undefined) {
-  const guide = guides.find((item) => item.slug === slug);
+  const guide =
+    guides.find((item) => item.slug === slug) ?? reference.find((item) => item.slug === slug);
   if (!guide) throw notFound();
   return guide;
 }

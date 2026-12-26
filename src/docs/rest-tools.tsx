@@ -10,7 +10,7 @@ import {
   SelectItem,
   SelectContent,
 } from '#/components/ui/select';
-import { routes, isRead } from '#/rest/operations';
+import { EndpointLinks } from './endpoint-links';
 import type { manageTokens } from '#/rest/tokens.server';
 
 type Tokens = Extract<Awaited<ReturnType<typeof manageTokens>>, { items: unknown }>;
@@ -149,65 +149,9 @@ function PersonalTokens({ session }: { session: string }) {
   );
 }
 
-function Reference() {
-  const [selected, setSelected] = useState('createDashboard');
-  const [method, path, operation] = routes.find((route) => route[2] === selected)!;
-  const { data, error } = useQuery({
-    queryKey: ['openapi'],
-    queryFn: async () => {
-      const response = await fetch('/docs/openapi.json');
-      if (!response.ok) throw new Error('Reference unavailable.');
-      return response.json() as Promise<{
-        paths: Record<string, Record<string, unknown>>;
-        components: { schemas: Record<string, unknown> };
-      }>;
-    },
-    staleTime: Infinity,
-  });
-  const schema =
-    data?.components.schemas[
-      ['createDashboard', 'replaceDashboard', 'validateDashboard'].includes(operation)
-        ? 'DashboardDefinition'
-        : operation
-    ];
-  return (
-    <div className="mt-4 space-y-3">
-      <Select value={selected} onValueChange={(value) => value && setSelected(value)}>
-        <SelectTrigger aria-label="Operation">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {routes.map(([, , name]) => (
-            <SelectItem key={name} value={name}>
-              {name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <code className="break-all text-sm">
-        {method} /v1{path} · {isRead(operation) ? 'Read' : 'Edit'}
-      </code>
-      {error && <p>{error.message}</p>}
-      {data && (
-        <pre className="max-h-96 overflow-auto bg-muted p-3 text-xs leading-5">
-          {JSON.stringify(data.paths[path][method.toLowerCase()], null, 2)}
-        </pre>
-      )}
-      {schema !== undefined && (
-        <details>
-          <summary className="cursor-pointer">Request schema</summary>
-          <pre className="max-h-96 overflow-auto bg-muted p-3 text-xs leading-5">
-            {JSON.stringify(schema, null, 2)}
-          </pre>
-        </details>
-      )}
-    </div>
-  );
-}
-
 export function RestTools({ id }: { id: string }) {
   const auth = useAuth();
-  if (id === 'reference') return <Reference />;
+  if (id === 'reference') return <EndpointLinks />;
   if (id !== 'personal-tokens') return null;
   const session = JSON.stringify([auth.sessionId, auth.userId, auth.orgId]);
   return auth.isSignedIn && auth.orgId ? (

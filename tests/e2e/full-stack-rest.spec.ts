@@ -23,11 +23,6 @@ test('issue a personal token, run the published example and revoke access', asyn
   await expect(revoke).toBeDisabled();
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(revoke).toBeEnabled();
-  const op = page.getByRole('combobox', { name: 'Operation' });
-  await op.scrollIntoViewIfNeeded();
-  await expect(
-    page.locator('pre').filter({ hasText: '"operationId": "createDashboard"' }),
-  ).toBeVisible();
   await runExample(page, secret);
   await page.goto('/docs/integrations/rest');
   await revoke.click();
@@ -62,3 +57,20 @@ async function runExample(page: Page, secret: string) {
   await page.goto(url);
   await expect(page.getByText('Total revenue').first()).toBeVisible();
 }
+
+test('browse the REST reference and reopen a nested request schema', async ({ page }) => {
+  await page.goto('/docs/integrations/rest');
+  await expect(page.locator('code.language-js .hljs-keyword').first()).toHaveText('const');
+  const nav = page.getByRole('list', { name: 'Articles' });
+  await nav.locator('summary').filter({ hasText: 'Dashboards' }).click();
+  await nav.getByRole('link', { name: 'Create a dashboard' }).click();
+  await expect(page).toHaveURL('/docs/integrations/rest/createDashboard');
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Create a dashboard' })).toBeVisible();
+  await expect(page.getByText('Idempotency-Key', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /pages/ }).click();
+  await expect(page.getByRole('button', { name: /widgets/ })).toBeVisible();
+  await nav.getByRole('link', { name: 'List dashboards' }).click();
+  await expect(page.getByRole('heading', { name: 'Query parameters' })).toBeVisible();
+  await expect(page.getByText('limit', { exact: true })).toBeVisible();
+});
