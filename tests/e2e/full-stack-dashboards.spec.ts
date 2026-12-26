@@ -161,11 +161,14 @@ test.describe('signed-in dashboard flow', () => {
       .filter({ has: page.getByRole('link', { name: renamed, exact: true }) });
     await row.getByRole('button', { name: 'Share', exact: true }).click();
     const sharing = page.getByRole('dialog', { name: 'Share dashboard' });
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
     await sharing.getByRole('button', { name: 'Create unlisted link' }).click();
     const shareLink = sharing.getByRole('link', { name: /\/share\// });
     await expect(shareLink).toBeVisible();
     const shareUrl = await shareLink.innerText();
-    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await expect(page.getByText('Unlisted link created and copied to clipboard.')).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(shareUrl);
+    await page.evaluate(() => navigator.clipboard.writeText(''));
     await sharing.getByRole('button', { name: 'Copy unlisted link' }).click();
     await expect(sharing.getByRole('button', { name: 'Copied unlisted link' })).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(shareUrl);
