@@ -172,3 +172,29 @@ test('incomplete filters show missing inputs on blur and save hover', async ({ p
   await dialog.getByLabel('Remove condition').last().click();
   await expect(save).toBeEnabled();
 });
+
+test('an empty inline list requires one value across all inputs', async ({ page }) => {
+  const state = await mockYresonanceApi(page, { role: 'editor' });
+  const spend = state.dashboard.pages[0].widgets.find((w) => w.id === 'w_spend')!;
+  if (spend.definition.type !== 'scorecard') throw new Error('Expected scorecard');
+  spend.definition.filter = {
+    connector: 'and',
+    conditions: [{ fieldId: 'f_campaign', operator: 'in', value: [] }],
+  };
+  await page.goto('/dashboards/dash_demo');
+  await page.getByRole('button', { name: 'Edit Media spend' }).click();
+  await page.getByRole('button', { name: 'Manage filters' }).click();
+  const dialog = page.getByRole('dialog', { name: /filter/i });
+  await dialog.getByText('Edit inline filter').click();
+  const values = dialog.getByLabel('Value', { exact: true });
+  await expect(values).toHaveCount(1);
+  await dialog.getByRole('button', { name: 'Add value' }).click();
+  const second = values.nth(1);
+  await second.fill('Summer');
+  await second.clear();
+  await page.keyboard.press('Tab');
+  await expect(second).toHaveAccessibleDescription('At least one value is required');
+  await values.first().fill('Winter');
+  await expect(dialog.getByText('At least one value is required')).toBeHidden();
+  await expect(dialog.getByText('Save filter')).toBeEnabled();
+});

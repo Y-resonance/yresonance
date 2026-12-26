@@ -462,11 +462,13 @@ export function FilterDialog({
 }
 
 function RequiredField({
+  list = false,
   label,
   missing,
   reveal,
   children,
 }: {
+  list?: boolean;
   label: string;
   missing: boolean;
   reveal: number;
@@ -480,8 +482,9 @@ function RequiredField({
   return (
     <div
       className="grid min-w-0 flex-1 gap-1"
-      onBlur={({ currentTarget, relatedTarget }) => {
-        if (currentTarget.contains(relatedTarget)) return;
+      onBlur={({ currentTarget, relatedTarget, target }) => {
+        if (currentTarget.contains(relatedTarget) && !(list && target instanceof HTMLInputElement))
+          return;
         // Focus can move into a picker rendered through a portal.
         const popup = currentTarget
           .querySelector('[aria-expanded="true"]')
@@ -646,47 +649,46 @@ function ConditionRow({
           : c.operator !== 'isEmpty' &&
             c.operator !== 'isNotEmpty' && (
               <>
-                {(list ? values : [c.value ?? '']).map((value, index) => (
-                  <div className="flex gap-1" key={index}>
-                    <RequiredField
-                      label="Value"
-                      missing={index === 0 && !filterConditionValues(c).length}
-                      reveal={reveal}
-                    >
-                      {(props) => (
-                        <div className="flex min-w-0 gap-1">
-                          <ValueInput
-                            {...props}
-                            dashboardId={dashboardId}
-                            source={source}
-                            fieldId={c.fieldId}
-                            date={type === 'date'}
-                            regex={c.operator.startsWith('regex')}
-                            value={String(value)}
-                            change={(next) =>
-                              change({
-                                ...c,
-                                value: list ? values.map((v, i) => (i === index ? next : v)) : next,
-                              })
+                <RequiredField
+                  list={list}
+                  label={list && values.length > 1 ? 'At least one value' : 'Value'}
+                  missing={!filterConditionValues(c).length}
+                  reveal={reveal}
+                >
+                  {(props) =>
+                    (list ? values : [c.value ?? '']).map((value, index) => (
+                      <div className="flex min-w-0 gap-1" key={index}>
+                        <ValueInput
+                          {...props}
+                          dashboardId={dashboardId}
+                          source={source}
+                          fieldId={c.fieldId}
+                          date={type === 'date'}
+                          regex={c.operator.startsWith('regex')}
+                          value={String(value)}
+                          change={(next) =>
+                            change({
+                              ...c,
+                              value: list ? values.map((v, i) => (i === index ? next : v)) : next,
+                            })
+                          }
+                        />
+                        {list && values.length > 1 && (
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label="Remove value"
+                            onClick={() =>
+                              change({ ...c, value: values.filter((_, i) => i !== index) })
                             }
-                          />
-                        </div>
-                      )}
-                    </RequiredField>
-                    {list && values.length > 1 && (
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label="Remove value"
-                        onClick={() =>
-                          change({ ...c, value: values.filter((_, i) => i !== index) })
-                        }
-                      >
-                        <X />
-                      </Button>
-                    )}
-                  </div>
-                ))}
+                          >
+                            <X />
+                          </Button>
+                        )}
+                      </div>
+                    ))
+                  }
+                </RequiredField>
                 {list && (
                   <Button
                     variant="ghost"
