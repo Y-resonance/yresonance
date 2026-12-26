@@ -37,7 +37,7 @@
       "automerge": true
     },
     {
-      "description": "cf carries patches/cf@1.1.0.patch (cloudflare/workers-sdk#16127). Review each update in its own PR: drop the patch once upstream fixes Preview containers, or re-create it.",
+      "description": "cf carries patches/cf@1.4.0.patch (cloudflare/workers-sdk#16127). Review each update in its own PR: drop the patch once upstream fixes Preview containers, or re-create it.",
       "matchPackageNames": ["cf"],
       "groupName": "cf",
       "automerge": false
