@@ -24,13 +24,17 @@ export function confirmAction(title: string) {
   toast.success(title);
 }
 
-export async function copyText(value: string, title: string) {
+export async function copyText(
+  value: string,
+  title: string,
+  failureTitle = "Couldn't copy to the clipboard.",
+) {
   try {
     await navigator.clipboard.writeText(value);
     confirmAction(title);
     return true;
   } catch (error) {
-    actionFailed("Couldn't copy to the clipboard.", error, () => void copyText(value, title));
+    actionFailed(failureTitle, error, () => void copyText(value, title, failureTitle));
     return false;
   }
 }

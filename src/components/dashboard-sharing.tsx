@@ -61,13 +61,26 @@ export function DashboardSharing({
   async function copyLink(token: string, url: string) {
     if (await copyText(url, 'Link copied.')) setCopiedToken(token);
   }
-  async function mutate(action: () => Promise<void>, success: string) {
+  async function createLink() {
+    const link = await callApi<SharingState['links'][number]>({
+      action: 'shareDashboard',
+      dashboardId,
+      operation: { kind: 'createLink' },
+    });
+    const copied = await copyText(
+      `${window.location.origin}${link.url}`,
+      'Unlisted link created and copied to clipboard.',
+      "Unlisted link created, but couldn't copy it to the clipboard.",
+    );
+    if (copied) setCopiedToken(link.token);
+  }
+  async function mutate(action: () => Promise<void>, success?: string) {
     if (pending) return false;
     setPending(true);
     setMessage(undefined);
     try {
       await action();
-      confirmAction(success);
+      if (success) confirmAction(success);
       await refresh().catch(() =>
         setMessage('Sharing changed. Reload the page to see current access.'),
       );
@@ -128,17 +141,7 @@ export function DashboardSharing({
           <Button
             disabled={loading || pending || Boolean(error)}
             className="self-start"
-            onClick={() =>
-              void mutate(
-                () =>
-                  callApi({
-                    action: 'shareDashboard',
-                    dashboardId,
-                    operation: { kind: 'createLink' },
-                  }),
-                'Created an unlisted link.',
-              )
-            }
+            onClick={() => void mutate(createLink)}
           >
             Create unlisted link
           </Button>
