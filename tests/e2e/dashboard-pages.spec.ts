@@ -264,6 +264,8 @@ test('dragging a branch reorders its children together and preserves the open ca
   const top = pageLink(page, 'Overview');
   if (isMobile) {
     const session = await page.context().newCDPSession(page);
+    // Raw touch coordinates bypass Playwright's wait for the sidebar to finish sliding in.
+    await handle.tap({ trial: true });
     const from = (await handle.boundingBox())!;
     const to = (await top.boundingBox())!;
     await session.send('Input.dispatchTouchEvent', {
