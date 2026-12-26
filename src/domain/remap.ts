@@ -11,6 +11,7 @@ interface FieldIdentity {
 }
 
 interface RemapMetadata {
+  libraryMetrics?: Array<FieldIdentity & { dataSourceId?: string | null }>;
   fields: FieldIdentity[];
   calculatedFields: FieldIdentity[];
 }
@@ -106,6 +107,15 @@ export function remapWidgetDefinition(
 ) {
   if (!('dataSourceId' in definition)) return definition;
   const { fieldId, fieldIdMap, expressionFields, missing } = fieldMapping(source, target);
+  function localId(id: string) {
+    const current = source.libraryMetrics?.find((m) => m.id === id);
+    if (!current?.dataSourceId) return id;
+    const match = target.libraryMetrics?.find(
+      (m) => m.dataSourceId === targetDataSourceId && m.canonicalName === current.canonicalName,
+    );
+    if (!match) missing.add(current.canonicalName);
+    return match?.id ?? id;
+  }
   const metric = (value: Metric): Metric => ({
     ...value,
     ...(value.pivotWidths && { pivotWidths: remapPivotWidths(value.pivotWidths, fieldIdMap) }),
@@ -119,7 +129,7 @@ export function remapWidgetDefinition(
                 expressionField(identifier, expressionFields, missing),
               ),
             }
-          : value.source,
+          : { ...value.source, libraryMetricId: localId(value.source.libraryMetricId) },
   });
   const dimension = (value: Dimension): Dimension => ({
     ...value,
@@ -151,7 +161,18 @@ export function remapWidgetDefinition(
   if (definition.type === 'control')
     return finish({ ...common, fieldId: fieldId(definition.fieldId) });
   if (definition.type === 'scorecard' || definition.type === 'gauge')
-    return finish({ ...common, metric: metric(definition.metric) });
+    return finish({
+      ...common,
+      metric: metric(definition.metric),
+      ...(definition.type === 'gauge' && definition.upperLimit?.kind === 'library'
+        ? {
+            upperLimit: {
+              kind: 'library',
+              libraryMetricId: localId(definition.upperLimit.libraryMetricId),
+            },
+          }
+        : {}),
+    });
   if (definition.type === 'line' || definition.type === 'combo')
     return finish({
       ...common,

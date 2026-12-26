@@ -1,3 +1,4 @@
+import { ApplyCatalogue } from '#/components/catalogue-application';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { ArrowLeftIcon, PlusIcon } from 'lucide-react';
 import { useCallback } from 'react';
@@ -111,6 +112,9 @@ function DatasourceContent() {
                       : `${description.location.kind === 'prefix' ? 'Prefix' : 'Object'} ${description.location.key} · ${description.location.format.toUpperCase()}`}
                 </p>
               </div>
+              {isAdmin && (
+                <ApplyCatalogue key={datasourceId} dataSourceId={datasourceId} onSaved={refresh} />
+              )}
               {isAdmin ? (
                 <Button onClick={() => fieldDialog.edit()}>
                   <PlusIcon />

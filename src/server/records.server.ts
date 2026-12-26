@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, or, isNull } from 'drizzle-orm';
 import { database } from '#/server/database.server';
 import { calculatedFields, dashboards, dataSources, fields, libraryMetrics } from '#/db/schema';
 import {
@@ -60,7 +60,15 @@ function metadataStatements(
       .select()
       .from(calculatedFields)
       .where(inArray(calculatedFields.dataSourceId, ownedSource)),
-    database.select().from(libraryMetrics).where(eq(libraryMetrics.workspaceId, workspaceId)),
+    database
+      .select()
+      .from(libraryMetrics)
+      .where(
+        and(
+          eq(libraryMetrics.workspaceId, workspaceId),
+          or(isNull(libraryMetrics.dataSourceId), eq(libraryMetrics.dataSourceId, dataSourceId)),
+        ),
+      ),
   ] as const;
 }
 

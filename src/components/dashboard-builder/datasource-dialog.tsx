@@ -1,3 +1,4 @@
+import { useApiQuery } from '#/api/query';
 import { type DatasourceFieldRow, type DatasourceDescription } from '#/domain/datasource-fields';
 import {
   Dialog,
@@ -30,6 +31,8 @@ export function DatasourceDialog({
   onRefresh: () => Promise<void>;
 }) {
   const fieldDialog = useFieldDialog();
+  const admin = useApiQuery<{ isAdmin: boolean }>({ action: 'bootstrap' }, { enabled: open }).data
+    ?.isAdmin;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-5xl">
@@ -41,6 +44,7 @@ export function DatasourceDialog({
         </DialogHeader>
         <DatasourceFieldTable
           datasource={source}
+          canEditMetrics={!!admin}
           onEdit={fieldDialog.edit}
           toolbarLabel="Field actions"
           toolbar={
