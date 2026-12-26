@@ -1,6 +1,6 @@
 import * as analytics from '#/analytics/server';
 import { afterEach, expect, test, vi } from 'vitest';
-import { exportJWK, SignJWT } from 'jose';
+import { errors, exportJWK, SignJWT } from 'jose';
 import { eq } from 'drizzle-orm';
 import { personalTokens, dashboardGrants } from '#/db/schema';
 import { platform } from '#/platform/index.server';
@@ -316,6 +316,16 @@ test('a date control keeps its range across full and targeted writes', async () 
     definition,
   });
   expect(await result.json()).toMatchObject({ data: { controlState: current.data.controlState } });
+});
+
+test('a signing key timeout is a temporary authentication outage', async () => {
+  configureRest();
+  platform.auth.verifyAccessToken = async () => {
+    throw new errors.JWKSTimeout();
+  };
+  const response = await request('token', '/dashboards');
+  expect(response.status).toBe(503);
+  expect(await response.json()).toMatchObject({ error: { code: 'auth_unavailable' } });
 });
 
 test('REST reports authentication outages without exposing provider credentials', async ({

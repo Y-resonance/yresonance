@@ -64,6 +64,7 @@ const definition = {
 const report = {
   version: 1,
   name: 'Weekly sales',
+  defaultDateRange: { startDate: { fixed: '2026-01-01' }, endDate: { fixed: '2026-01-02' } },
   pages: [
     {
       id: 'main',

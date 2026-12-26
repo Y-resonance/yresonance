@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_DATASOURCE_FILE_BYTES } from '#/domain/datasource-upload';
 import { apiRequestSchema } from '#/api/contracts';
 import { definitionSchema } from './definition';
 import { isRead, routes, type Operation } from './operations';
@@ -169,7 +170,7 @@ const responses = {
   }),
 } satisfies Record<Operation, unknown>;
 
-export function openApi() {
+export function openApi(imageLimitBytes: number) {
   const paths: Record<string, Record<string, unknown>> = {
     '/': {
       get: {
@@ -231,6 +232,18 @@ export function openApi() {
       required: true,
       schema: string,
     }));
+    if (upload)
+      parameters.push({
+        name: 'Content-Length',
+        in: 'header',
+        required: true,
+        description: 'Exact size of the upload in bytes.',
+        schema: {
+          type: 'integer',
+          minimum: 1,
+          maximum: operationId === 'uploadAsset' ? imageLimitBytes : MAX_DATASOURCE_FILE_BYTES,
+        },
+      });
     if (retry)
       parameters.push({
         name: 'Idempotency-Key',
@@ -293,6 +306,7 @@ export function openApi() {
         },
         default: {
           description:
+            (operationId === 'uploadAsset' ? '411 length required, ' : '') +
             '400 validation, 401 authentication, 403 permission, 404 missing, 409 conflict, 413 too large, 423 locked, 428 revision required',
           content: json(
             {

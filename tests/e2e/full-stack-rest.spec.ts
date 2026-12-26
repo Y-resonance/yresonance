@@ -56,12 +56,14 @@ async function runExample(page: Page, secret: string) {
   });
   const [, url] = output.split(' ');
   await page.goto(url);
-  await expect(page.getByText('Total revenue').first()).toBeVisible();
+  const scorecard = page.locator('[data-widget-id]').filter({ hasText: 'Total revenue' }).first();
+  await expect(scorecard.getByText('51', { exact: true })).toBeVisible();
 }
 
 test('browse the REST reference and reopen a nested request schema', async ({ page }) => {
   await page.goto('/docs/integrations/rest');
   await expect(page.locator('code.language-js .hljs-keyword').first()).toHaveText('const');
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
   const nav = page.getByRole('list', { name: 'Articles' });
   await nav.locator('summary').filter({ hasText: 'Dashboards' }).click();
   await nav.getByRole('link', { name: 'Create a dashboard' }).click();

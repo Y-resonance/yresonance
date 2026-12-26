@@ -10,7 +10,7 @@ import { mcpIdentity, requireSession } from '#/server/auth.server';
 import { getVersion } from '#/server/collaboration.server';
 import { inTransaction } from '#/server/database.server';
 import { ApiError } from '#/server/errors';
-import { uploadImageAsset, serveImageAsset } from '#/server/image-assets.server';
+import { uploadImageAsset, serveImageAsset, imageUploadLimit } from '#/server/image-assets.server';
 import { dashboardSaveActions, executeRequest } from '#/server/service.server';
 import { personalIdentity } from './tokens.server';
 import { buildDocument } from './definition.server';
@@ -161,7 +161,7 @@ function restException(error: unknown, code: string) {
 export async function handleRest(request: Request) {
   const { pathname } = new URL(request.url);
   if (pathname === '/docs/openapi.json')
-    return new Response((openApiJson ??= JSON.stringify(openApi())), {
+    return new Response((openApiJson ??= JSON.stringify(openApi(imageUploadLimit()))), {
       headers: { 'Content-Type': 'application/json' },
     });
   if (pathname !== '/v1' && !pathname.startsWith('/v1/')) return;
@@ -219,7 +219,10 @@ export async function handleRest(request: Request) {
             ? await auth.verifyAccessToken(token, resource, read, rest.clientIds)
             : null;
       } catch (error) {
-        if (!(error instanceof errors.JOSEError || error instanceof z.ZodError)) {
+        if (
+          error instanceof errors.JWKSTimeout ||
+          !(error instanceof errors.JOSEError || error instanceof z.ZodError)
+        ) {
           exception = restException(error, 'auth_unavailable');
           throw new ApiError(503, 'auth_unavailable', 'Authentication unavailable.');
         }
