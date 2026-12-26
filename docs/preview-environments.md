@@ -93,7 +93,7 @@ cross-branch isolation verification remain mandatory before production cutover.
 Configure Cloudflare Workers Builds with `bun run build:branch-preview` as the preview build
 command and `bun run deploy:branch-preview` as the deploy command. Preparation requires
 `WORKERS_CI_BRANCH` from Cloudflare and rejects `main` or detached `HEAD`; a branch Preview build
-without that preparation fails instead of binding shared storage. The build machine needs Node 22.18
+without that preparation fails instead of binding shared storage. The build machine needs Node 22.19
 or newer and Docker for the container image. Both commands skip
 `renovate/*` branches, which would otherwise fill the Postgres preview slots; GitHub Actions
 still checks dependency updates.
@@ -251,9 +251,9 @@ different name fails the deploy with `DURABLE_OBJECT_ALREADY_HAS_APPLICATION`. E
 own application, `yresonance_<slug>_QueryEngineContainer`, which the preparation step records and
 cleanup deletes by that prefix.
 
-`cf` 1.1.0 attaches a Preview's container to the production Durable Object namespace
+`cf` 1.4.0 attaches a Preview's container to the production Durable Object namespace
 ([cloudflare/workers-sdk#16127](https://github.com/cloudflare/workers-sdk/issues/16127)), which
-fails every branch Preview with `DURABLE_OBJECT_ALREADY_HAS_APPLICATION`. `patches/cf@1.1.0.patch`
+fails every branch Preview with `DURABLE_OBJECT_ALREADY_HAS_APPLICATION`. `patches/cf@1.4.0.patch`
 passes the Preview's id and Worker name into that lookup. Renovate leaves `cf` updates for review:
 remove the patch once a release fixes the issue.
 
