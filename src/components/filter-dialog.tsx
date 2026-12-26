@@ -565,7 +565,11 @@ function ConditionRow({
   if (!options.includes(c.operator)) options.push(c.operator);
   const list = c.operator === 'in' || c.operator === 'notIn';
   const range = c.operator === 'between';
-  const values: unknown[] = Array.isArray(c.value) ? c.value : [c.value ?? ''];
+  const values: unknown[] = Array.isArray(c.value)
+    ? c.value.length
+      ? c.value
+      : ['']
+    : [c.value ?? ''];
   return (
     <div className="grid min-w-0 items-start gap-2 sm:pt-7 sm:grid-cols-[auto_minmax(0,1fr)_auto_minmax(0,1fr)_2rem]">
       <SelectField
