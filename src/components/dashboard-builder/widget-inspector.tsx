@@ -1104,7 +1104,7 @@ function TypeSettings({
                   return;
                 }
                 if (kind === 'library') {
-                  const libraryMetricId = source?.libraryMetrics[0]?.id;
+                  const libraryMetricId = source?.libraryMetrics.find((m) => m.dataSourceId)?.id;
                   if (!libraryMetricId) return;
                   void commit({ ...definition, upperLimit: { kind, libraryMetricId } });
                   return;
@@ -1114,8 +1114,9 @@ function TypeSettings({
               items={[
                 { value: 'none', label: 'Automatic' },
                 { value: 'manual', label: 'Manual' },
-                ...(source?.libraryMetrics.length || definition.upperLimit?.kind === 'library'
-                  ? [{ value: 'library', label: 'Library metric' }]
+                ...(source?.libraryMetrics.some((m) => m.dataSourceId) ||
+                definition.upperLimit?.kind === 'library'
+                  ? [{ value: 'library', label: 'Datasource metric' }]
                   : []),
               ]}
             />
@@ -1149,10 +1150,17 @@ function TypeSettings({
                   })
                 }
                 items={
-                  source?.libraryMetrics.map((metric) => ({
-                    value: metric.id,
-                    label: metric.name,
-                  })) ?? []
+                  source?.libraryMetrics
+                    .filter(
+                      (m) =>
+                        m.dataSourceId ||
+                        (definition.upperLimit?.kind === 'library' &&
+                          m.id === definition.upperLimit.libraryMetricId),
+                    )
+                    .map((metric) => ({
+                      value: metric.id,
+                      label: metric.name,
+                    })) ?? []
                 }
               />
             </Field>

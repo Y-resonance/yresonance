@@ -118,6 +118,18 @@ export function WorkspaceNavigation() {
               </SidebarMenuItem>
             );
           })}
+          {counts?.isAdmin && (
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                tooltip="Organization Settings"
+                isActive={pathname === '/settings' || pathname === '/metrics'}
+                render={<Link to="/settings" onClick={closeMobile} />}
+              >
+                <Settings2Icon />
+                <span>Organization Settings</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          )}
           <SidebarMenuItem>
             <SidebarMenuButton tooltip="Docs" render={<Link to="/docs" onClick={closeMobile} />}>
               <BookOpenIcon />
@@ -139,7 +151,7 @@ export function WorkspaceNavigation() {
  */
 function useNavigationCounts(pathname: string) {
   const { orgId } = useAuth();
-  const { data } = useApiQuery<{ dashboards: unknown[]; dataSources: unknown[] }>(
+  const { data } = useApiQuery<{ dashboards: unknown[]; dataSources: unknown[]; isAdmin: boolean }>(
     { action: 'bootstrap' },
     { enabled: Boolean(orgId) && !pathname.startsWith('/dashboards/') },
   );

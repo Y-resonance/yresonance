@@ -37,6 +37,7 @@ const reads = new Set<ApiRequest['action']>([
   'listDatasourceProviders',
   'browseDatasource',
   'listDatasourceConnections',
+  'listMetricCatalogues',
   'listLibraryMetrics',
   'describeDatasource',
   'listR2Objects',

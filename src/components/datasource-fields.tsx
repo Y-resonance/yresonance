@@ -1,3 +1,5 @@
+import { MetricInputs } from './catalogue-editor';
+import type { Definitions } from '#/domain/metric-catalogue';
 import { actionFailed } from '#/components/action-feedback';
 import { createColumnHelper, useTable } from '@tanstack/react-table';
 import { useCallback, useMemo, useState, type FormEvent, type ReactNode } from 'react';
@@ -116,14 +118,22 @@ export function DatasourceFieldTable({
   onEdit,
   toolbar,
   toolbarLabel,
+  canEditMetrics = true,
 }: {
+  canEditMetrics?: boolean;
   datasource: DatasourceDescription;
   onEdit?: (row: DatasourceFieldRow) => void;
   toolbar?: ReactNode;
   toolbarLabel: string;
 }) {
   const [search, setSearch] = useState('');
-  const rows = useMemo(() => datasourceFieldRows(datasource), [datasource]);
+  const rows = useMemo(
+    () =>
+      datasourceFieldRows(datasource).map((row) =>
+        row.origin === 'library' && !canEditMetrics ? { ...row, editable: false } : row,
+      ),
+    [datasource, canEditMetrics],
+  );
   const columns = useMemo(() => fieldColumns(onEdit), [onEdit]);
   const table = useTable({
     features: dataTableFeatures,
@@ -229,6 +239,16 @@ export function DatasourceFieldDialog({
   dashboardId?: string;
   onSaved: () => Promise<void>;
 }) {
+  if (dialog.field?.origin === 'library')
+    return (
+      <LocalMetricDialog
+        key={dialog.session}
+        field={dialog.field}
+        dialog={dialog}
+        dataSourceId={datasource.id}
+        onSaved={onSaved}
+      />
+    );
   return dialog.field?.origin === 'raw' ? (
     <RawFieldDialog
       key={dialog.session}
@@ -422,5 +442,67 @@ function OptionSelect<Value extends string>({
         </SelectGroup>
       </SelectContent>
     </Select>
+  );
+}
+
+function LocalMetricDialog({
+  field,
+  dialog,
+  dataSourceId,
+  onSaved,
+}: {
+  field: DatasourceFieldRow;
+  dialog: ReturnType<typeof useFieldDialog>;
+  dataSourceId: string;
+  onSaved: () => Promise<void>;
+}) {
+  const api = useApi();
+  const [metric, setMetric] = useState<Definitions['metrics'][number]>({
+    name: field.label,
+    canonicalName: field.canonicalName,
+    description: field.description,
+    expression: field.expression,
+    formulaDialect: field.formulaDialect,
+    semanticType:
+      field.semanticType === 'currency' ||
+      field.semanticType === 'ratio' ||
+      field.semanticType === 'duration'
+        ? field.semanticType
+        : 'count',
+  });
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function save() {
+    setBusy(true);
+    try {
+      await api({
+        action: 'upsertLibraryMetric',
+        id: field.id,
+        dataSourceId,
+        ...metric,
+        canonicalName: field.canonicalName,
+      });
+      await onSaved();
+      dialog.onOpenChange(false);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Dialog open={dialog.open} onOpenChange={dialog.onOpenChange}>
+      <DialogContent className="sm:max-w-3xl">
+        <DialogTitle>Edit {field.label}</DialogTitle>
+        <DialogDescription>
+          Updates every widget that uses this datasource metric.
+        </DialogDescription>
+        <MetricInputs metric={metric} onChange={setMetric} />
+        {error && <p role="alert">{error}</p>}
+        <Button disabled={busy} onClick={() => void save()}>
+          Save metric
+        </Button>
+      </DialogContent>
+    </Dialog>
   );
 }

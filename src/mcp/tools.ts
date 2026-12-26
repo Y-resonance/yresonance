@@ -17,6 +17,7 @@ const readActions = new Set<ApiRequest['action']>([
   'listDashboards',
   'listDataSources',
   'listDatasourceProviders',
+  'listMetricCatalogues',
   'listLibraryMetrics',
   'listR2Objects',
   'listVersions',

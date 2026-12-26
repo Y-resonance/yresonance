@@ -1,3 +1,8 @@
+import {
+  listMetricCatalogues,
+  saveMetricCatalogues,
+  applyMetricCatalogue,
+} from './metric-catalogues.server';
 import { browseDatasource } from './datasource-catalog.server';
 import { type ApiRequest } from '#/api/contracts';
 import { ApiError } from './errors';
@@ -201,6 +206,12 @@ async function dispatchRequest(request: ApiRequest, signal?: AbortSignal): Promi
       return listAssets(request.dashboardId);
     case 'listDataSources':
       return listDataSources();
+    case 'listMetricCatalogues':
+      return listMetricCatalogues();
+    case 'saveMetricCatalogues':
+      return saveMetricCatalogues(request.settings);
+    case 'applyMetricCatalogue':
+      return applyMetricCatalogue(request);
     case 'listLibraryMetrics':
       return listLibraryMetrics();
     case 'describeDatasource':

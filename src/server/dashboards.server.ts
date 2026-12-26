@@ -758,11 +758,14 @@ export async function updateWidget(request: Extract<ApiRequest, { action: 'updat
     return { widget, compiledSql: sql };
   }
 
-  await validateLibraryMetricInput(
-    { ...request.libraryMetric, dashboardId: request.dashboardId },
-    access.session!,
+  if (!context)
+    throw new ApiError(400, 'datasource_required', 'Select a datasource for this metric.');
+  await validateLibraryMetricInput(request.libraryMetric, context);
+  const libraryMetric = newLibraryMetricValues(
+    request.libraryMetric,
+    access.document.workspaceId,
+    context.dataSource.id,
   );
-  const libraryMetric = newLibraryMetricValues(request.libraryMetric, access.document.workspaceId);
   await persistDashboard(access, updated, { libraryMetric });
   return { widget, libraryMetric, compiledSql: sql };
 }

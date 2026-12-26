@@ -1,3 +1,5 @@
+import { useCommandState } from 'cmdk';
+import type { ReactElement } from 'react';
 import { type Aggregation, type SemanticType, type WidgetDefinition } from '#/domain/schema';
 import {
   type LucideIcon,
@@ -89,6 +91,9 @@ export function fieldChoices(fields: SourceField[], group?: string) {
     label: field.label,
     group,
     prefix: fieldPrefix(field),
+    help: [field.description, 'expression' in field ? field.expression : undefined]
+      .filter(Boolean)
+      .join('\n'),
   }));
 }
 
@@ -151,7 +156,7 @@ export function axisLabel(
 export interface FieldPickerProps {
   label: string;
   value: string;
-  fields: Array<{ id: string; label: string; group?: string; prefix?: string }>;
+  fields: Array<{ id: string; label: string; group?: string; prefix?: string; help?: string }>;
   onChange: (value: string) => void;
   appearance?: 'default' | 'assignment' | 'embedded' | 'add';
   tone?: 'dimension' | 'metric';
@@ -183,68 +188,71 @@ export function FieldPicker({
     <Field className={cn(compact && 'min-w-0 gap-0', appearance === 'embedded' && 'flex-1')}>
       <FieldLabel className={cn(compact && 'sr-only')}>{label}</FieldLabel>
       <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger
-          render={
-            <Button
-              variant={appearance === 'default' || appearance === 'add' ? 'outline' : 'ghost'}
-              className={cn(
-                'w-full font-normal',
-                appearance === 'default' && 'justify-between',
-                appearance === 'assignment' && 'h-7 justify-start overflow-hidden rounded-full p-0',
-                appearance === 'assignment' &&
-                  tone === 'dimension' &&
-                  'border border-dimension/40 bg-dimension/10 hover:bg-dimension/15',
-                appearance === 'assignment' &&
-                  tone === 'metric' &&
-                  'border border-metric/40 bg-metric/10 hover:bg-metric/15',
-                appearance === 'embedded' &&
-                  'h-full min-w-0 justify-start rounded-none bg-transparent px-2',
-                appearance === 'embedded' &&
-                  (tone === 'dimension' ? 'hover:bg-dimension/10' : 'hover:bg-metric/10'),
-                appearance === 'add' &&
-                  'h-7 justify-start rounded-full border-dashed text-muted-foreground',
-              )}
-            />
-          }
-        >
-          {appearance === 'add' ? (
-            <>
-              <PlusIcon data-icon="inline-start" />
-              {label}
-            </>
-          ) : (
-            <>
-              {appearance === 'assignment' && prefix ? (
-                <span
-                  className={cn(
-                    'flex h-full shrink-0 items-center border-r px-2 font-mono text-xs font-semibold text-muted-foreground',
-                    tone === 'dimension' ? 'border-dimension/30' : 'border-metric/30',
-                  )}
-                >
-                  {prefix}
-                </span>
-              ) : null}
-              {customName ? (
-                <span
-                  className={cn(
-                    'flex min-w-0 items-center gap-1',
-                    appearance === 'assignment' && 'px-2',
-                  )}
-                >
-                  <span className="truncate italic">{customName.name}</span>
-                  <CustomNameMarker defaultName={customName.defaultName} />
-                </span>
-              ) : (
-                <span className={cn('truncate', appearance === 'assignment' && 'px-2')}>
-                  {selected?.label ?? `Select ${label.toLocaleLowerCase()}`}
-                </span>
-              )}
-              {appearance === 'default' ? (
-                <ChevronsUpDownIcon className="shrink-0 text-muted-foreground" />
-              ) : null}
-            </>
-          )}
-        </PopoverTrigger>
+        <FieldHelp help={appearance === 'embedded' ? undefined : selected?.help}>
+          <PopoverTrigger
+            render={
+              <Button
+                variant={appearance === 'default' || appearance === 'add' ? 'outline' : 'ghost'}
+                className={cn(
+                  'w-full font-normal',
+                  appearance === 'default' && 'justify-between',
+                  appearance === 'assignment' &&
+                    'h-7 justify-start overflow-hidden rounded-full p-0',
+                  appearance === 'assignment' &&
+                    tone === 'dimension' &&
+                    'border border-dimension/40 bg-dimension/10 hover:bg-dimension/15',
+                  appearance === 'assignment' &&
+                    tone === 'metric' &&
+                    'border border-metric/40 bg-metric/10 hover:bg-metric/15',
+                  appearance === 'embedded' &&
+                    'h-full min-w-0 justify-start rounded-none bg-transparent px-2',
+                  appearance === 'embedded' &&
+                    (tone === 'dimension' ? 'hover:bg-dimension/10' : 'hover:bg-metric/10'),
+                  appearance === 'add' &&
+                    'h-7 justify-start rounded-full border-dashed text-muted-foreground',
+                )}
+              />
+            }
+          >
+            {appearance === 'add' ? (
+              <>
+                <PlusIcon data-icon="inline-start" />
+                {label}
+              </>
+            ) : (
+              <>
+                {appearance === 'assignment' && prefix ? (
+                  <span
+                    className={cn(
+                      'flex h-full shrink-0 items-center border-r px-2 font-mono text-xs font-semibold text-muted-foreground',
+                      tone === 'dimension' ? 'border-dimension/30' : 'border-metric/30',
+                    )}
+                  >
+                    {prefix}
+                  </span>
+                ) : null}
+                {customName ? (
+                  <span
+                    className={cn(
+                      'flex min-w-0 items-center gap-1',
+                      appearance === 'assignment' && 'px-2',
+                    )}
+                  >
+                    <span className="truncate italic">{customName.name}</span>
+                    <CustomNameMarker defaultName={customName.defaultName} />
+                  </span>
+                ) : (
+                  <span className={cn('truncate', appearance === 'assignment' && 'px-2')}>
+                    {selected?.label ?? `Select ${label.toLocaleLowerCase()}`}
+                  </span>
+                )}
+                {appearance === 'default' ? (
+                  <ChevronsUpDownIcon className="shrink-0 text-muted-foreground" />
+                ) : null}
+              </>
+            )}
+          </PopoverTrigger>
+        </FieldHelp>
         <PopoverContent
           className="max-h-(--available-height) w-(--anchor-width) gap-0 p-0 data-[side=bottom]:flex-col-reverse"
           align="start"
@@ -259,29 +267,34 @@ export function FieldPicker({
                   {fields
                     .filter((field) => (field.group ?? '') === group)
                     .map((field) => (
-                      <CommandItem
+                      <OptionHelp
                         key={field.id || 'empty'}
                         value={`${field.label} ${field.id}`}
-                        className={cn(
-                          tone && 'my-1 h-7 rounded-full border py-0',
-                          tone === 'dimension' &&
-                            'border-dimension/30 bg-dimension/10 data-selected:bg-dimension/20',
-                          tone === 'metric' &&
-                            'border-metric/30 bg-metric/10 data-selected:bg-metric/20',
-                        )}
-                        data-checked={field.id === value}
-                        onSelect={() => {
-                          onChange(field.id);
-                          setOpen(false);
-                        }}
+                        help={field.help}
                       >
-                        {field.prefix ? (
-                          <span className="w-10 shrink-0 font-mono text-xs font-semibold text-muted-foreground">
-                            {field.prefix}
-                          </span>
-                        ) : null}
-                        <span className="truncate">{field.label}</span>
-                      </CommandItem>
+                        <CommandItem
+                          value={`${field.label} ${field.id}`}
+                          className={cn(
+                            tone && 'my-1 h-7 rounded-full border py-0',
+                            tone === 'dimension' &&
+                              'border-dimension/30 bg-dimension/10 data-selected:bg-dimension/20',
+                            tone === 'metric' &&
+                              'border-metric/30 bg-metric/10 data-selected:bg-metric/20',
+                          )}
+                          data-checked={field.id === value}
+                          onSelect={() => {
+                            onChange(field.id);
+                            setOpen(false);
+                          }}
+                        >
+                          {field.prefix ? (
+                            <span className="w-10 shrink-0 font-mono text-xs font-semibold text-muted-foreground">
+                              {field.prefix}
+                            </span>
+                          ) : null}
+                          <span className="truncate">{field.label}</span>
+                        </CommandItem>
+                      </OptionHelp>
                     ))}
                 </CommandGroup>
               ))}
@@ -305,5 +318,49 @@ export function FieldPicker({
         </PopoverContent>
       </Popover>
     </Field>
+  );
+}
+
+// cmdk keeps DOM focus on the search input while arrow keys move the active option.
+function OptionHelp({
+  value,
+  help,
+  children,
+}: {
+  value: string;
+  help?: string;
+  children: ReactElement;
+}) {
+  const active = useCommandState((state) => state.value === value);
+  return (
+    <FieldHelp help={help} active={active}>
+      {children}
+    </FieldHelp>
+  );
+}
+export function FieldHelp({
+  help,
+  children,
+  active,
+}: {
+  help?: string;
+  children: ReactElement;
+  active?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  if (!help?.trim()) return children;
+  return (
+    <Tooltip open={active ?? open} onOpenChange={setOpen}>
+      <TooltipTrigger
+        render={children}
+        onFocusCapture={(event) => {
+          if (event.target.matches(':focus-visible')) setOpen(true);
+        }}
+        onBlurCapture={() => setOpen(false)}
+      />
+      <TooltipContent side="left" className="pointer-events-none whitespace-pre-wrap break-words">
+        {help}
+      </TooltipContent>
+    </Tooltip>
   );
 }

@@ -15,8 +15,9 @@ explain. Update it when a decision changes, not when an implementation detail do
   same actions. Login is not a tool. File upload stays GUI-only because tools accept JSON only.
 - The whole app is usable on mobile. The stored grid describes the large-screen layout; nothing
   mobile-specific is stored.
-- Nothing domain-specific is hardcoded. Field semantics and the metric library are workspace data,
-  editable in the UI and through tools.
+- Nothing domain-specific is hardcoded. Admins manage organization metric catalogues. Applying one
+  copies compatible field metadata and aggregate formulas into a datasource. The default is
+  a suggestion during creation. Later edits to the catalogue leave those copies alone.
 
 ## Security model
 

@@ -1,3 +1,5 @@
+import { planCatalogue } from './metric-catalogues.server';
+import { libraryMetrics } from '#/db/schema';
 import { mcpIdentity } from './auth.server';
 import { platform } from '#/platform/index.server';
 import { settings } from '#/platform/settings';
@@ -319,6 +321,34 @@ export async function registerDatasource(
     const discovered = inspection.description.map((column) =>
       seedField(dataSource.id, column, inspection.samples),
     );
+    // Keep distinct columns addressable even when their normalized names collide.
+    const reserved = new Set(discovered.map((f) => f.canonicalName));
+    const seen = new Set<string>();
+    for (const field of discovered) {
+      const base = field.canonicalName;
+      let suffix = 2;
+      if (seen.has(base)) {
+        while (reserved.has(base + '_' + suffix)) suffix++;
+        field.canonicalName = base + '_' + suffix;
+        reserved.add(field.canonicalName);
+      }
+      seen.add(base);
+    }
+    const plan = await datasourceOperation(() =>
+      planCatalogue(
+        dataSource,
+        connector,
+        { fields: discovered, calculatedFields: [], libraryMetrics: [] },
+        request.definitions ?? { fields: [], metrics: [] },
+        true,
+      ),
+    );
+    if (request.previewOnly) {
+      if (imported) await imported.cleanup('failed');
+      if (managedUploadKey && claimId)
+        await restorePendingUpload(session, managedUploadKey, 'registering', claimId);
+      return { ...plan.preview, columns: discovered.map((f) => f.columnName) };
+    }
     const now = new Date().toISOString();
     const db = database();
     if (managedUploadKey && claimId)
@@ -348,7 +378,8 @@ export async function registerDatasource(
       if (discovered.length)
         await tx
           .insert(fields)
-          .values(discovered.map((field) => ({ ...field, workspaceId: session.workspace.id })));
+          .values(plan.updated.map((field) => ({ ...field, workspaceId: session.workspace.id })));
+      if (plan.metrics.length) await tx.insert(libraryMetrics).values(plan.metrics);
       if (managedUploadKey && claimId)
         await tx
           .delete(datasourceUploads)
@@ -374,7 +405,12 @@ export async function registerDatasource(
       provider: connector.type,
       group: registrationProvider(request).definition.group,
     });
-    return { ...dataSource, fields: discovered };
+    return {
+      ...dataSource,
+      fields: plan.updated,
+      changes: plan.preview.changes,
+      libraryMetrics: plan.metrics,
+    };
   } catch (error) {
     if (imported) await imported.cleanup('failed').catch(() => undefined);
     if (managedUploadKey && claimId)

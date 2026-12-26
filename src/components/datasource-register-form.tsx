@@ -1,3 +1,4 @@
+import { useCatalogueRegistration } from './catalogue-application';
 import { SuggestionInput } from './ui/suggestion-input';
 import { actionFailed } from '#/components/action-feedback';
 import { useMutation } from '@tanstack/react-query';
@@ -44,6 +45,7 @@ export function DatasourceRegisterForm({
   onRegistered: (dataSource: RegisteredDatasource) => void;
   provider: DatasourceProviderDefinition;
 }) {
+  const catalogue = useCatalogueRegistration();
   const callApi = useApi();
   const [connection, setConnection] = useState<Record<string, string>>(() =>
     Object.fromEntries(
@@ -103,7 +105,7 @@ export function DatasourceRegisterForm({
     if (useExistingData) {
       setPhase('registering');
       try {
-        const registered = await callApi<RegisteredDatasource>({
+        const registered = await catalogue.register({
           action: 'registerDatasource',
           cachePolicy,
           name,
@@ -114,7 +116,7 @@ export function DatasourceRegisterForm({
               ? dataSourceLocationSchema.parse({ ...provider.sourceDefaults, ...sourceFields })
               : { kind, key, format: inferredExistingFormat ?? format },
         });
-        onRegistered(registered);
+        if (registered) onRegistered(registered);
       } catch (caught) {
         actionFailed("Couldn't connect datasource.", caught);
         setFormError(caught instanceof Error ? caught.message : String(caught));
@@ -136,47 +138,52 @@ export function DatasourceRegisterForm({
 
     uploadStartedAt.current = Date.now();
     setProgress(0);
-    trackUpload(callApi, 'started', file, uploadFormat, 0);
-    setPhase('preparing');
-    let prepared: { key: string; uploadUrl: string; cleanupToken: string };
-    try {
-      prepared = await callApi<{ key: string; uploadUrl: string; cleanupToken: string }>({
-        action: 'prepareDatasourceUpload',
-        fileName: file.name,
-        fileSize: file.size,
-        format: uploadFormat,
-      });
-      setPhase('uploading');
-      await uploadMutation.mutateAsync({ file, uploadUrl: prepared.uploadUrl });
-      setUploadedKey(prepared.key);
-      setCleanupToken(prepared.cleanupToken);
+    let prepared: { key: string; cleanupToken: string };
+    if (uploadedKey && cleanupToken) {
+      prepared = { key: uploadedKey, cleanupToken };
       setPhase('inspecting');
-      trackUpload(callApi, 'completed', file, uploadFormat, Date.now() - uploadStartedAt.current);
-    } catch (caught) {
-      setPhase('idle');
-      setProgress(0);
-      uploadRequest.current = undefined;
-      const cancelled = caught instanceof UploadCancelledError;
-      if (!cancelled) actionFailed("Couldn't upload file.", caught);
-      trackUpload(
-        callApi,
-        cancelled ? 'cancelled' : 'failed',
-        file,
-        uploadFormat,
-        Date.now() - uploadStartedAt.current,
-      );
-      setFormError(
-        cancelled
-          ? 'Upload cancelled. Start again when you are ready.'
-          : caught instanceof Error
-            ? caught.message
-            : String(caught),
-      );
-      return;
+    } else {
+      trackUpload(callApi, 'started', file, uploadFormat, 0);
+      setPhase('preparing');
+      try {
+        const upload = await callApi<{ key: string; uploadUrl: string; cleanupToken: string }>({
+          action: 'prepareDatasourceUpload',
+          fileName: file.name,
+          fileSize: file.size,
+          format: uploadFormat,
+        });
+        prepared = upload;
+        setPhase('uploading');
+        await uploadMutation.mutateAsync({ file, uploadUrl: upload.uploadUrl });
+        setUploadedKey(prepared.key);
+        setCleanupToken(prepared.cleanupToken);
+        setPhase('inspecting');
+        trackUpload(callApi, 'completed', file, uploadFormat, Date.now() - uploadStartedAt.current);
+      } catch (caught) {
+        setPhase('idle');
+        setProgress(0);
+        uploadRequest.current = undefined;
+        const cancelled = caught instanceof UploadCancelledError;
+        if (!cancelled) actionFailed("Couldn't upload file.", caught);
+        trackUpload(
+          callApi,
+          cancelled ? 'cancelled' : 'failed',
+          file,
+          uploadFormat,
+          Date.now() - uploadStartedAt.current,
+        );
+        setFormError(
+          cancelled
+            ? 'Upload cancelled. Start again when you are ready.'
+            : caught instanceof Error
+              ? caught.message
+              : String(caught),
+        );
+        return;
+      }
     }
-
     try {
-      const registered = await callApi<RegisteredDatasource>({
+      const registered = await catalogue.register({
         action: 'registerDatasource',
         cachePolicy,
         name,
@@ -184,6 +191,10 @@ export function DatasourceRegisterForm({
         location: { kind: 'object', key: prepared.key, format: uploadFormat },
         cleanupToken: prepared.cleanupToken,
       });
+      if (!registered) {
+        setPhase('idle');
+        return;
+      }
       trackUpload(
         callApi,
         'datasource_registered',
@@ -414,6 +425,7 @@ export function DatasourceRegisterForm({
             ) : null}
           </>
         ) : null}
+        {catalogue.controls}
         <DatasourceCacheFields
           policy={cachePolicy}
           onChange={setCachePolicy}
@@ -438,8 +450,14 @@ export function DatasourceRegisterForm({
           </p>
         ) : null}
         <div className="flex gap-2">
-          <Button type="submit" disabled={busy || Boolean(uploadedKey)}>
-            {busy ? 'Connecting...' : useExistingData ? 'Connect datasource' : 'Upload and connect'}
+          <Button type="submit" disabled={busy || catalogue.loading}>
+            {busy
+              ? 'Connecting...'
+              : catalogue.selected
+                ? 'Preview catalogue'
+                : useExistingData
+                  ? 'Connect datasource'
+                  : 'Upload and connect'}
           </Button>
           {phase === 'uploading' ? (
             <Button type="button" variant="outline" onClick={() => uploadRequest.current?.abort()}>

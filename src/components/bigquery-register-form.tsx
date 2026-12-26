@@ -1,6 +1,7 @@
+import { useCatalogueRegistration } from './catalogue-application';
 import { actionFailed } from '#/components/action-feedback';
 import { useCallback, useState, type FormEvent } from 'react';
-import { useApi } from '#/api/query';
+
 import type { DatasourceProviderDefinition } from '#/data/providers/catalog';
 import { dataSourceLocationSchema, type DatasourceCachePolicy } from '#/domain/schema';
 import { BigQueryExplorer, type BigQuerySelection } from './bigquery-explorer';
@@ -22,7 +23,7 @@ export function BigQueryRegisterForm({
   provider: DatasourceProviderDefinition;
   onRegistered: (dataSource: { id: string; name: string }) => void;
 }) {
-  const callApi = useApi();
+  const catalogue = useCatalogueRegistration();
   const [authorizationId, setAuthorizationId] = useState('');
   const [selection, setSelection] = useState(emptySelection);
   const [name, setName] = useState('');
@@ -52,7 +53,7 @@ export function BigQueryRegisterForm({
     setError(undefined);
     setSubmitting(true);
     try {
-      const registered = await callApi<{ id: string; name: string }>({
+      const registered = await catalogue.register({
         action: 'registerDatasource',
         cachePolicy,
         name,
@@ -63,7 +64,7 @@ export function BigQueryRegisterForm({
           ...selection,
         }),
       });
-      onRegistered(registered);
+      if (registered) onRegistered(registered);
     } catch (caught) {
       actionFailed("Couldn't connect datasource.", caught);
       setError(caught instanceof Error ? caught.message : String(caught));
@@ -101,6 +102,7 @@ export function BigQueryRegisterForm({
           onChange={chooseTable}
           disabled={submitting}
         />
+        {catalogue.controls}
         <DatasourceCacheFields
           policy={cachePolicy}
           onChange={setCachePolicy}
@@ -116,9 +118,13 @@ export function BigQueryRegisterForm({
         <Button
           type="submit"
           className="w-fit"
-          disabled={submitting || !accountReady || !tableChosen || !name}
+          disabled={catalogue.loading || submitting || !accountReady || !tableChosen || !name}
         >
-          {submitting ? 'Connecting...' : 'Connect datasource'}
+          {submitting
+            ? 'Connecting...'
+            : catalogue.selected
+              ? 'Preview catalogue'
+              : 'Connect datasource'}
         </Button>
       </FieldGroup>
     </form>
