@@ -30,16 +30,17 @@ test.describe('signed-in dashboard flow', () => {
     });
     const path = `/dashboards/${id}?preview=viewer`;
     await page.goto(path);
-    const excel = page.getByRole('button', { name: 'Export to Excel' });
-    await expect(excel).toBeEnabled();
+    const options = page.getByRole('button', { name: 'More export options' });
+    await expect(options).toBeEnabled();
     await page.context().clearCookies();
     const login = page.waitForRequest(
       (request) => new URL(request.url()).pathname === '/auth/login',
     );
-    await excel.click();
+    await options.click();
+    await page.getByRole('menuitem', { name: 'Export to Excel' }).click();
     expect(new URL((await login).url()).searchParams.get('returnTo')).toBe(path);
     await expect(page).toHaveURL(path);
-    await expect(excel).toBeEnabled();
+    await expect(options).toBeEnabled();
   });
 
   test('an editor opens a seeded dashboard, edits it, filters it, and shares it', async ({
