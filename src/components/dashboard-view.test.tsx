@@ -623,6 +623,19 @@ describe('widget result rendering', () => {
     expect(formatDimensionLabel('Account 7', dimension)).toBe('Account 7');
   });
 
+  it('uses the same date preset for cells, axes and tooltips without shifting the day', () => {
+    const date: QueryResultColumn = { ...dimension, dataType: 'date', dateFormat: 'DD.MM.YYYY' };
+    const timestamp = '2026-03-07T23:30:00-08:00';
+    for (const format of [formatValue, formatAxisValue, formatDimensionLabel]) {
+      expect(format(timestamp, date)).toBe('07.03.2026');
+      expect(format(timestamp, { ...date, dateFormat: 'YYYY-MM-DD' })).toBe('2026-03-07');
+      const month = new Date(2026, 2, 7).toLocaleString(undefined, { month: 'short' });
+      expect(format(timestamp, { ...date, dateFormat: 'MMM YYYY' })).toBe(`${month} 2026`);
+    }
+    expect(formatValue(null, date)).toBe('');
+    expect(formatValue('unknown', date)).toBe('unknown');
+  });
+
   it('abbreviates thousands on chart axes with k', () => {
     expect(formatAxisValue(999, currency)).toBe('999');
     expect(formatAxisValue(35_000, currency)).toBe('35k');

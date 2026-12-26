@@ -554,13 +554,14 @@ export async function validateDefinition(
   if (
     definitionDimensions(definition).some(
       (dimension) =>
-        dimension.dateGranularity && metadataById.get(dimension.fieldId)?.semanticType !== 'date',
+        (dimension.dateGranularity || dimension.dateFormat) &&
+        metadataById.get(dimension.fieldId)?.semanticType !== 'date',
     )
   )
     throw new ApiError(
       400,
       'invalid_date_granularity',
-      'Date granularity can only be set on date dimensions.',
+      'Date grouping and formatting require a date dimension.',
     );
   // Clicked values filter by equality, which a date bucket cannot express. Only the level nobody
   // clicks, the last one, may be a date.

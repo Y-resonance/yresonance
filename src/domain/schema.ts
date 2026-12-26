@@ -303,10 +303,16 @@ const comboMetricSchema = metricSchema.extend({
   axis: z.enum(['left', 'right']),
 });
 
+const dateFormatSchema = z.enum(['DD.MM.YYYY', 'YYYY-MM-DD', 'MMM YYYY']);
+export type DateFormat = z.infer<typeof dateFormatSchema>;
+
 const dimensionSchema = z.object({
   fieldId: z.string().min(1),
   userDefinedName: z.string().trim().min(1).optional(),
   dateGranularity: dateGranularitySchema.optional(),
+  dateFormat: dateFormatSchema
+    .optional()
+    .describe('Display date labels without changing grouping. Omit for automatic formatting.'),
   styling: stylingSchema,
   // Table columns only.
   columnWidth,

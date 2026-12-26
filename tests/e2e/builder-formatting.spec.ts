@@ -1,3 +1,4 @@
+import { queryResultColumns } from '#/domain/query-result';
 import { test } from './support/ui-test';
 import { expect } from '@playwright/test';
 import { dataSourceId, mockYresonanceApi } from './support/yresonance-api';
@@ -522,4 +523,57 @@ test('resizing one pivot KPI follows its value after the groups reorder', async 
   expect(await width(fb)).toBe(original + 10);
   // The browser can round the automatic width differently after swapping positions.
   expect(Math.abs((await width(ig)) - other)).toBeLessThanOrEqual(1);
+});
+
+test('date format changes table labels independently of grouping', async ({ page }) => {
+  const state = await mockYresonanceApi(page, { role: 'editor' });
+  const table = () => {
+    const widget = state.dashboard.pages[0].widgets.find((item) => item.id === 'w_campaigns');
+    if (widget?.definition.type !== 'table') throw new Error('Missing demo table');
+    return widget.definition;
+  };
+  table().dimensions = [{ fieldId: 'f_date', dateGranularity: 'day' }];
+  await page.route('**/api/yresonance', async (route) => {
+    const request = route.request().postDataJSON();
+    if (request.action !== 'queryWidget' || request.widgetId !== 'w_campaigns')
+      return route.fallback();
+    await route.fulfill({
+      json: {
+        ok: true,
+        data: {
+          rows: [
+            { dimension_1: '2026-03-27', metric_1: 1234.5 },
+            { dimension_1: '2026-03-28', metric_1: 987.25 },
+          ],
+          columns: queryResultColumns(table(), {
+            fields: [
+              { id: 'f_date', label: 'Date start', semanticType: 'date' },
+              { id: 'f_spend', label: 'Media cost', semanticType: 'currency' },
+            ],
+            calculatedFields: [],
+            libraryMetrics: [],
+          }),
+          hasMore: false,
+        },
+      },
+    });
+  });
+  await page.goto('/dashboards/dash_demo');
+  await page.getByRole('button', { name: 'Edit Campaigns' }).click();
+  const settings = page.getByRole('complementary');
+  await settings.getByRole('button', { name: 'Customize dimension 1' }).click();
+  await expect(settings.getByLabel('Date granularity')).toContainText('Day');
+  await expect(page.getByText('2026-03-27', { exact: true }).first()).toBeVisible();
+  const format = settings.getByLabel('Date format');
+  await format.click();
+  await page.getByRole('option', { name: 'DD.MM.YYYY' }).click();
+  await expect(page.getByText('27.03.2026', { exact: true }).first()).toBeVisible();
+  await expect(settings.getByLabel('Date granularity')).toContainText('Day');
+  await page.reload();
+  await expect(page.getByText('27.03.2026', { exact: true }).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Edit Campaigns' }).click();
+  await settings.getByRole('button', { name: 'Customize dimension 1' }).click();
+  await format.click();
+  await page.getByRole('option', { name: 'Automatic' }).click();
+  await expect(page.getByText('2026-03-27', { exact: true }).first()).toBeVisible();
 });

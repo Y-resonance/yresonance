@@ -6,6 +6,7 @@ import {
   type DashboardWidget,
   type WidgetDefinition,
   type DateGranularity,
+  type DateFormat,
   type TextStyle,
   textStyleSchema,
   valueStyleSchema,
@@ -709,7 +710,11 @@ function DimensionRow({
               tone: 'dimension',
               open,
               onToggle,
-              customized: Boolean(dimension.userDefinedName || dateGranularity !== granularity),
+              customized: Boolean(
+                dimension.userDefinedName ||
+                dimension.dateFormat ||
+                dateGranularity !== granularity,
+              ),
             }
           : undefined
       }
@@ -726,10 +731,13 @@ function DimensionRow({
         />
       ) : null}
       {open && dateGranularity ? (
-        <DateGranularitySetting
-          value={dateGranularity}
-          onChange={(next) => onChange({ ...dimension, dateGranularity: next })}
-        />
+        <>
+          <DateGranularitySetting
+            value={dateGranularity}
+            onChange={(next) => onChange({ ...dimension, dateGranularity: next })}
+          />
+          <DateFormatSetting dimension={dimension} onChange={onChange} />
+        </>
       ) : null}
     </FieldRow>
   );
@@ -810,10 +818,12 @@ function dimensionForField(
   field: SourceField,
   dateDefault: DateGranularity,
 ): DimensionDefinition {
-  const { dateGranularity: _dateGranularity, ...rest } = dimension;
+  const { dateGranularity: _dateGranularity, dateFormat, ...rest } = dimension;
   const fieldId = field.id;
   const date = field.semanticType === 'date';
-  return date ? { ...rest, fieldId, dateGranularity: dateDefault } : { ...rest, fieldId };
+  return date
+    ? { ...rest, fieldId, dateFormat, dateGranularity: dateDefault }
+    : { ...rest, fieldId };
 }
 
 // Typing stays here until blur, because a style save finishing meanwhile replaces the definition.
@@ -1019,6 +1029,46 @@ function TextStyleSettings<Style extends TextStyle>({
         })}
       </div>
     </Field>
+  );
+}
+
+const dateFormats: Record<DateFormat | 'auto', string> = {
+  auto: 'Automatic',
+  'DD.MM.YYYY': 'DD.MM.YYYY',
+  'YYYY-MM-DD': 'YYYY-MM-DD',
+  'MMM YYYY': 'MMM YYYY',
+};
+
+function DateFormatSetting({
+  dimension,
+  onChange,
+}: {
+  dimension: DimensionDefinition;
+  onChange: (next: DimensionDefinition) => void;
+}) {
+  return (
+    <PanelSetting label="Format">
+      <Select<DateFormat | 'auto'>
+        items={dateFormats}
+        value={dimension.dateFormat ?? 'auto'}
+        onValueChange={(next) => {
+          if (next) onChange({ ...dimension, dateFormat: next === 'auto' ? undefined : next });
+        }}
+      >
+        <SelectTrigger size="sm" aria-label="Date format" className="flex-1">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectGroup>
+            {Object.entries(dateFormats).map(([item, label]) => (
+              <SelectItem key={item} value={item}>
+                {label}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        </SelectContent>
+      </Select>
+    </PanelSetting>
   );
 }
 
@@ -1355,7 +1405,7 @@ function OptionalDimensionSetting({
                   tone: 'dimension',
                   open,
                   onToggle: () => setOpen(!open),
-                  customized: Boolean(value.userDefinedName),
+                  customized: Boolean(value.userDefinedName || value.dateFormat),
                 }
               : undefined
           }
@@ -1371,6 +1421,11 @@ function OptionalDimensionSetting({
             role="dimension"
             onCommit={(userDefinedName) => void onChange({ ...value, userDefinedName })}
           />
+        ) : null}
+        {open &&
+        value &&
+        fields.some((field) => field.id === value.fieldId && field.semanticType === 'date') ? (
+          <DateFormatSetting dimension={value} onChange={onChange} />
         ) : null}
       </SubSettings>
     </div>

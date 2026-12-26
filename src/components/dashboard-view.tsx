@@ -1436,7 +1436,10 @@ export function Result({
           rowColumns.map((column) => column.key),
           pivotColumn.key,
           metricColumns.map((column) => column.key),
-        ).series
+        ).series.map((series) => ({
+          ...series,
+          label: customDateLabel(series.label, pivotColumn) ?? series.label,
+        }))
       : undefined;
     const tableRows = pivotColumn
       ? pivotTableRows(
@@ -1824,12 +1827,19 @@ export function Result({
     chartMetrics = breakdownSeries.map((series) => ({
       ...metricColumns[0]!,
       key: series.key,
-      label: series.label,
+      label: customDateLabel(series.label, dimensionColumns[1]!) ?? series.label,
     }));
   }
   if (definition.type === 'pie' && definition.breakdownDimension && dimensionColumns[1]) {
-    currentRows = pieBreakdownRows(currentRows);
-    dimension = { ...dimension, key: 'label' };
+    currentRows = pieBreakdownRows(
+      currentRows,
+      (value, index) => customDateLabel(value, dimensionColumns[index]!) ?? String(value),
+    );
+    dimension = {
+      ...dimension,
+      key: 'label',
+      dataType: dimensionColumns.some((column) => column.dateFormat) ? 'text' : dimension.dataType,
+    };
   }
   const comparison =
     definition.type !== 'pie' && previousRows.length
@@ -2282,6 +2292,8 @@ export function dashboardDateControlRange(dashboard: DashboardDocument) {
 // Missing metric values render as an explicit marker rather than blank or 0, so a gap in the data
 // (no rows, or a KPI that cannot be computed such as division by 0) is not misread as a real value.
 export function formatValue(value: unknown, column: QueryResultColumn): ReactNode {
+  const label = customDateLabel(value, column);
+  if (label) return label;
   const number = numericMetricValue(value, column);
   if (number === undefined) {
     if (value != null) return String(value);
@@ -2333,11 +2345,30 @@ function dimensionDate(value: unknown) {
   return Number.isNaN(date.valueOf()) ? undefined : date;
 }
 
+function customDateLabel(value: unknown, column: QueryResultColumn) {
+  if (!column.dateFormat || column.dataType !== 'date') return;
+  const date = dimensionDate(value);
+  if (!date) return;
+  const year = String(date.getFullYear()).padStart(4, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  switch (column.dateFormat) {
+    case 'DD.MM.YYYY':
+      return `${day}.${month}.${year}`;
+    case 'YYYY-MM-DD':
+      return `${year}-${month}-${day}`;
+    case 'MMM YYYY':
+      return `${date.toLocaleString(undefined, { month: 'short' })} ${year}`;
+  }
+}
+
 /**
  * Label for tooltips and other places with room for a full value. Dates get the visitor's locale
  * format instead of the stored timestamp; everything else falls back to the compact axis format.
  */
 export function formatDimensionLabel(value: unknown, column: QueryResultColumn) {
+  const label = customDateLabel(value, column);
+  if (label) return label;
   if (column.kind === 'dimension' && column.dataType === 'date') {
     const date = dimensionDate(value);
     if (date)
@@ -2351,6 +2382,8 @@ export function formatDimensionLabel(value: unknown, column: QueryResultColumn) 
 }
 
 export function formatAxisValue(value: unknown, column: QueryResultColumn) {
+  const label = customDateLabel(value, column);
+  if (label) return label;
   if (column.kind === 'dimension' && column.dataType === 'date') {
     const date = dimensionDate(value);
     if (date)
