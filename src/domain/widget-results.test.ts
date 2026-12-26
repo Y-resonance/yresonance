@@ -3,7 +3,6 @@ import {
   alignDateComparisonRows,
   colorScaleBounds,
   colorScalePosition,
-  pieBreakdownRows,
   pivotBreakdownRows,
   pivotTableRows,
   tableSummaryDefinition,
@@ -27,14 +26,6 @@ describe('widget result shaping', () => {
         { key: 'breakdown_0', label: 'Search', value: 'string:Search' },
         { key: 'breakdown_1', label: 'Social', value: 'string:Social' },
       ],
-    });
-  });
-
-  it('defines pie breakdowns as labelled slices', () => {
-    expect(pieBreakdownRows(breakdown)[0]).toEqual({
-      label: 'Jan · Search',
-      month: 'Jan',
-      spend: 10,
     });
   });
 

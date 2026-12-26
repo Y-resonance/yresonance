@@ -106,7 +106,6 @@ import {
 import {
   colorScaleBounds,
   colorScalePosition,
-  pieBreakdownRows,
   pivotBreakdownRows,
   pivotWidthKey,
   pivotTableRows,
@@ -1815,8 +1814,7 @@ export function Result({
     !metricColumns.length
   )
     return <p className="text-sm text-muted-foreground">No rows for this date range.</p>;
-  let dimension = dimensionColumns[0]!;
-  const drillColumn = dimension;
+  const dimension = dimensionColumns[0]!;
   let currentRows = normalizeMetricValues(rows, metricColumns);
   let previousRows = normalizeMetricValues(comparisonRows ?? [], metricColumns);
   let chartMetrics = metricColumns;
@@ -1830,17 +1828,8 @@ export function Result({
       label: customDateLabel(series.label, dimensionColumns[1]!) ?? series.label,
     }));
   }
-  if (definition.type === 'pie' && definition.breakdownDimension && dimensionColumns[1]) {
-    currentRows = pieBreakdownRows(
-      currentRows,
-      (value, index) => customDateLabel(value, dimensionColumns[index]!) ?? String(value),
-    );
-    dimension = {
-      ...dimension,
-      key: 'label',
-      dataType: dimensionColumns.some((column) => column.dateFormat) ? 'text' : dimension.dataType,
-    };
-  }
+  const categories =
+    definition.type === 'pie' && definition.breakdownDimension ? dimensionColumns : [dimension];
   const comparison =
     definition.type !== 'pie' && previousRows.length
       ? withComparisonSeries(
@@ -1910,7 +1899,7 @@ export function Result({
       chartRows.map((row, index) => [
         `chart_slice_${index}`,
         {
-          label: formatAxisValue(row[dimension.key], dimension),
+          label: chartCategory(row, categories),
           color: paletteColor(index),
         },
       ]),
@@ -1946,9 +1935,9 @@ export function Result({
   // drilled into, because an equality filter never matches them.
   const drill = onDrill
     ? (row: Record<string, unknown> | undefined) => {
-        const value = drillPathSchema.element.safeParse(row?.[drillColumn.key]);
+        const value = drillPathSchema.element.safeParse(row?.[dimension.key]);
         if (value.success)
-          onDrill({ value: value.data, label: formatDimensionLabel(value.data, drillColumn) });
+          onDrill({ value: value.data, label: formatDimensionLabel(value.data, dimension) });
       }
     : undefined;
   const drillClass = drill ? 'cursor-pointer' : undefined;
@@ -1966,7 +1955,7 @@ export function Result({
           return (
             <ChartDataLabel
               box={viewBox}
-              category={formatAxisValue(row[dimension.key], dimension)}
+              category={chartCategory(row, categories)}
               offset={definition.type === 'combo' && item.mark === 'line' ? 24 : 7}
               value={formatValue(value, item.column)}
               color={definition.type === 'pie' ? String(row.fill) : undefined}
@@ -1983,7 +1972,7 @@ export function Result({
           // timestamp. Read it back off the row so it can be rendered in the visitor's locale.
           labelFormatter={(_, items) => {
             const row = items?.[0]?.payload as Record<string, unknown> | undefined;
-            return formatDimensionLabel(row?.[dimension.key], dimension);
+            return row ? chartCategory(row, categories, formatDimensionLabel) : '';
           }}
           valueFormatter={(value, name) =>
             formatValue(
@@ -2343,6 +2332,15 @@ function dimensionDate(value: unknown) {
   if (!parts) return undefined;
   const date = new Date(`${parts[1]}T${parts[2] ?? '00:00'}`);
   return Number.isNaN(date.valueOf()) ? undefined : date;
+}
+
+// Format each slice component separately. Keep the underlying row intact for drill-down.
+export function chartCategory(
+  row: Record<string, unknown>,
+  columns: QueryResultColumn[],
+  format = formatAxisValue,
+) {
+  return columns.map((column) => format(row[column.key], column)).join(' · ');
 }
 
 function customDateLabel(value: unknown, column: QueryResultColumn) {

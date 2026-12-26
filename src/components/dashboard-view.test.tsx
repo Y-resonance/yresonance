@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { QueryResultColumn } from '#/domain/query-result';
 import type { DashboardWidget } from '#/domain/schema';
 import {
+  chartCategory,
   comboChartAxes,
   contentSizedRows,
   formatAxisValue,
@@ -621,6 +622,21 @@ describe('widget result rendering', () => {
     );
     expect(formatDimensionLabel('not a date', date)).toBe('not a date');
     expect(formatDimensionLabel('Account 7', dimension)).toBe('Account 7');
+  });
+
+  it('formats each part of a pie breakdown independently', () => {
+    const row = { day: '2026-03-07T00:00:00', cohort: '2026-02-01' };
+    const columns: QueryResultColumn[] = [
+      { ...dimension, key: 'day', dataType: 'date' },
+      { ...dimension, key: 'cohort', dataType: 'date', dateFormat: 'DD.MM.YYYY' },
+    ];
+    const day = new Date(2026, 2, 7);
+    expect(chartCategory(row, columns)).toBe(
+      `${day.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} · 01.02.2026`,
+    );
+    expect(chartCategory(row, columns, formatDimensionLabel)).toBe(
+      `${day.toLocaleDateString(undefined, { dateStyle: 'medium' })} · 01.02.2026`,
+    );
   });
 
   it('uses the same date preset for cells, axes and tooltips without shifting the day', () => {

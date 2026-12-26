@@ -559,7 +559,12 @@ function DimensionSettings({
           />
         </Field>
         {isDate(dimension.fieldId) || definition.type === 'combo' ? null : (
-          <DrillDownSettings definition={definition} picker={picker} commit={commit} />
+          <DrillDownSettings
+            isDate={isDate}
+            definition={definition}
+            picker={picker}
+            commit={commit}
+          />
         )}
       </>
     );
@@ -750,11 +755,13 @@ type DimensionDefinition = Extract<WidgetDefinition, { type: 'line' }>['dimensio
  * because a clicked date bucket cannot be filtered by equality; the server enforces the same rule.
  */
 function DrillDownSettings({
+  isDate,
   definition,
   picker,
   commit,
 }: Pick<QuerySettingsProps, 'commit'> & {
   picker: DimensionPicker;
+  isDate: (fieldId: string) => boolean;
   definition: Extract<WidgetDefinition, { type: 'bar' | 'pie' | 'line' }>;
 }) {
   const levels = definition.drillDimensions ?? [];
@@ -768,33 +775,34 @@ function DrillDownSettings({
       <FieldLabel>Drill-down</FieldLabel>
       <div className="flex flex-col gap-1.5">
         {levels.map((level, index) => {
-          const selection = picker((field) =>
-            setLevels(
-              levels.map((item, itemIndex) =>
-                itemIndex === index ? dimensionForField(item, field, 'auto') : item,
-              ),
-            ),
-          );
+          const replace = (next: DimensionDefinition) =>
+            setLevels(levels.map((item, itemIndex) => (itemIndex === index ? next : item)));
+          const selection = picker((field) => replace(dimensionForField(level, field, 'auto')));
           return (
-            <div key={`${level.fieldId}-${index}`} className="flex items-center gap-1">
-              <FieldPicker
-                appearance="assignment"
-                label={`Drill level ${index + 1}`}
-                prefix={
-                  selection.fields.find((field) => field.id === level.fieldId)?.prefix ?? 'ABC'
-                }
-                tone="dimension"
-                value={level.fieldId}
-                {...selection}
-              />
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={`Remove drill level ${index + 1}`}
-                onClick={() => setLevels(levels.filter((_, itemIndex) => itemIndex !== index))}
-              >
-                <Trash2Icon />
-              </Button>
+            <div key={`${level.fieldId}-${index}`} className="flex flex-col gap-1">
+              <div className="flex items-center gap-1">
+                <FieldPicker
+                  appearance="assignment"
+                  label={`Drill level ${index + 1}`}
+                  prefix={
+                    selection.fields.find((field) => field.id === level.fieldId)?.prefix ?? 'ABC'
+                  }
+                  tone="dimension"
+                  value={level.fieldId}
+                  {...selection}
+                />
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={`Remove drill level ${index + 1}`}
+                  onClick={() => setLevels(levels.filter((_, itemIndex) => itemIndex !== index))}
+                >
+                  <Trash2Icon />
+                </Button>
+              </div>
+              {isDate(level.fieldId) ? (
+                <DateFormatSetting dimension={level} onChange={replace} />
+              ) : null}
             </div>
           );
         })}
