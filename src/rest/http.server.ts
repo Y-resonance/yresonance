@@ -166,7 +166,7 @@ export async function handleRest(request: Request) {
     });
   if (pathname !== '/v1' && !pathname.startsWith('/v1/')) return;
   const { rest, auth, mcp } = platform;
-  if (!rest) return new Response(null, { status: 404 });
+  if (!rest?.enabled) return new Response(null, { status: 404 });
   const start = Date.now();
   let actor: McpIdentity | null = null;
   let action = 'discovery';
@@ -175,7 +175,7 @@ export async function handleRest(request: Request) {
   let exception: Error | undefined;
   const headers = new Headers({ 'Cache-Control': 'no-store' });
   try {
-    const resource = rest.resourceUrl();
+    const resource = rest.resourceUrl;
     const read = mcp?.scopes?.read ?? 'yresonance:read';
     const write = mcp?.scopes?.write ?? 'yresonance:write';
     const required = [read, ...(auth.requiredScopes ?? [])];

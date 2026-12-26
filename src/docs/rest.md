@@ -120,7 +120,8 @@ REST defaults off. Hosted operators set GitHub Actions repository variables REST
 
 ```ts
 rest: {
-  resourceUrl: () => 'https://reports.example.org/v1',
+  enabled: true,
+  resourceUrl: 'https://reports.example.org/v1',
   clientIds: ['reporting']
 }
 ```

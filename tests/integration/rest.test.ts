@@ -27,8 +27,8 @@ afterEach(() => {
   delete platform.rest;
   delete platform.mcp;
 });
-function enable() {
-  platform.rest = { resourceUrl: () => resource, clientIds: ['reports'] };
+function configureRest(enabled = true) {
+  platform.rest = { enabled, resourceUrl: resource, clientIds: ['reports'] };
   platform.mcp = {
     resourceUrl: () => 'https://app.test/mcp',
     scopes: { read: 'read', write: 'edit' },
@@ -76,11 +76,20 @@ async function issue(workspaceId: string, edit = true) {
   if (!token.secret) throw new Error('Expected secret');
   return token.secret;
 }
+test('disabling REST blocks existing tokens and new issuance', async () => {
+  const workspace = await signInToNewWorkspace();
+  configureRest();
+  const token = await issue(workspace.workspaceId);
+  configureRest(false);
+  expect((await request(token, '/dashboards')).status).toBe(404);
+  await expect(issue(workspace.workspaceId)).rejects.toMatchObject({ status: 404 });
+});
+
 test('personal access follows current workspace membership and token lifetime', async () => {
   const workspace = await signInToNewWorkspace();
   expect((await request('none', '/dashboards')).status).toBe(404);
   await expect(issue(workspace.workspaceId)).rejects.toMatchObject({ status: 404 });
-  enable();
+  configureRest();
   const read = await issue(workspace.workspaceId, false);
   signInAsColleague(workspace);
   const other = await createDashboard();
@@ -96,7 +105,7 @@ test('personal access follows current workspace membership and token lifetime', 
   expect((await request(read, path)).status).toBe(403);
   platform.auth.personalTokenRole = async () => null;
   expect((await request(read, path)).status).toBe(401);
-  enable();
+  configureRest();
   const list = await manageTokens({ action: 'list' });
   if (!list.items) throw new Error('Expected items');
   expect(list.items[0].lastUsedAt).toBeTruthy();
@@ -114,7 +123,7 @@ test('personal access follows current workspace membership and token lifetime', 
 });
 
 test('full creation, retry, human edits, locks, incremental edits and replacement', async () => {
-  enable();
+  configureRest();
   const workspace = await signInToNewWorkspace();
   const token = await issue(workspace.workspaceId);
   const source = await seedDataSource(workspace);
@@ -192,7 +201,7 @@ test('full creation, retry, human edits, locks, incremental edits and replacemen
 });
 
 test('OIDC requires the REST audience, approved party and configured scopes', async () => {
-  enable();
+  configureRest();
   const { privateKey, publicKey } = await issuerKeys();
   const key = await exportJWK(publicKey);
   vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
@@ -237,7 +246,7 @@ test('OIDC requires the REST audience, approved party and configured scopes', as
 });
 
 test('a viewer can conditionally star a report with only hidden pages', async () => {
-  enable();
+  configureRest();
   const workspace = await signInToNewWorkspace();
   const dashboard = await createDashboard();
   await callService({
@@ -281,7 +290,7 @@ test('a viewer can conditionally star a report with only hidden pages', async ()
 });
 
 test('a date control keeps its range across full and targeted writes', async () => {
-  enable();
+  configureRest();
   const token = await issue((await signInToNewWorkspace()).workspaceId);
   const definition = { type: 'dateControl' };
   const widget = { id: 'dates', layout: { x: 0, y: 0, width: 4, height: 2 }, definition };
@@ -312,7 +321,7 @@ test('a date control keeps its range across full and targeted writes', async () 
 test('REST reports authentication outages without exposing provider credentials', async ({
   onTestFinished,
 }) => {
-  enable();
+  configureRest();
   const track = vi.spyOn(analytics, 'trackApiRequest');
   onTestFinished(() => track.mockRestore());
   platform.auth.verifyAccessToken = async () => {

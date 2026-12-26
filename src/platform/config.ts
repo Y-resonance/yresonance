@@ -78,7 +78,8 @@ export interface PlatformConfig {
   /** Defaults to a bounded set of worker threads on Node and Bun. */
   excelExporter?: import('../excel/types').ExcelExporter;
   rest?: {
-    resourceUrl(): string;
+    enabled: boolean;
+    resourceUrl: string;
     clientIds: readonly string[];
   };
   mcp?: { resourceUrl(): string; scopes?: { read?: string; write?: string } };

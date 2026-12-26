@@ -9,7 +9,8 @@ export default defineConfig({
   ...hosted,
   auth: oidc(async (userId) => (userId === 'e2e-user' ? { isAdmin: true } : null)),
   rest: {
-    resourceUrl: () => 'http://localhost:' + (process.env.YRESONANCE_PORT ?? '3140') + '/v1',
+    enabled: true,
+    resourceUrl: 'http://localhost:' + (process.env.YRESONANCE_PORT ?? '3140') + '/v1',
     clientIds: ['reports'],
   },
 });

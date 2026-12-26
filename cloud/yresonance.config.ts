@@ -36,16 +36,14 @@ export default defineConfig({
   images: cloudflareImages(),
   productAnalytics: analyticsEngine(),
   auth: clerk(),
-  rest:
-    process.env.REST_ENABLED === 'true'
-      ? {
-          resourceUrl: () => process.env.REST_RESOURCE_URL!,
-          clientIds: (process.env.REST_CLIENT_IDS ?? '')
-            .split(',')
-            .map((id) => id.trim())
-            .filter(Boolean),
-        }
-      : undefined,
+  rest: {
+    enabled: process.env.REST_ENABLED === 'true',
+    resourceUrl: process.env.REST_RESOURCE_URL ?? '',
+    clientIds: (process.env.REST_CLIENT_IDS ?? '')
+      .split(',')
+      .map((id) => id.trim())
+      .filter(Boolean),
+  },
   mcp:
     process.env.APP_ENV === 'preview' && resourceUrl
       ? { resourceUrl: () => resourceUrl }

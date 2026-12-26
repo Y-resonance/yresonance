@@ -21,7 +21,8 @@ export const tokenCommand = z.discriminatedUnion('action', [
 
 export async function manageTokens(command: z.infer<typeof tokenCommand>) {
   const role = platform.auth.personalTokenRole;
-  if (!platform.rest || !role) throw new ApiError(404, 'disabled', 'Personal tokens are disabled.');
+  if (!platform.rest?.enabled || !role)
+    throw new ApiError(404, 'disabled', 'Personal tokens are disabled.');
   const { workspace, userId, orgId } = await requireSession();
   const owned = and(eq(tokens.workspaceId, workspace.id), eq(tokens.userId, userId));
   const db = database();
