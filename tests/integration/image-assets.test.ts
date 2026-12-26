@@ -152,7 +152,8 @@ describe('dashboard image upload', () => {
     const [logo, darkLogo, widgetLight, widgetDark] = await Promise.all(
       Array.from({ length: 4 }, upload201),
     );
-    // Uploaded but not shown yet, so not served.
+    // Only the editor picker can preview an upload before it is used.
+    expect((await fetchAsset(dashboard.id, darkLogo.id, '?thumbnail=1')).status).toBe(200);
     expect((await fetchAsset(dashboard.id, darkLogo.id)).status).toBe(404);
 
     await callService({
@@ -180,6 +181,7 @@ describe('dashboard image upload', () => {
 
     await signInToNewWorkspace();
     const other = await createDashboard();
+    expect((await fetchAsset(other.id, darkLogo.id, '?thumbnail=1')).status).toBe(404);
     const ownLogo = (await (await upload(other.id, png)).json()) as ImageAsset;
     // Each image is checked: a foreign one fails even next to one of the workspace's own.
     for (const logo of [
@@ -287,7 +289,11 @@ describe('dashboard image serving', () => {
 
     signInAsUser(workspace, viewerId);
     expect((await fetchAsset(dashboard.id, asset.id)).status).toBe(200);
+    expect((await fetchAsset(dashboard.id, asset.id, '?thumbnail=1')).status).toBe(403);
     signOut();
+    expect(
+      (await fetchAsset(dashboard.id, asset.id, `?thumbnail=1&share=${link.token}`)).status,
+    ).toBe(403);
     expect((await fetchAsset(dashboard.id, asset.id, `?share=${link.token}`)).status).toBe(200);
     expect((await fetchAsset(dashboard.id, asset.id)).status).toBe(401);
 

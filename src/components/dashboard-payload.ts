@@ -1,3 +1,4 @@
+import type { SqlDialect } from '#/query/dialect';
 import { useAuth } from '#/platform/index.ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { apiQueryOptions, useApiScope, useApiQuery } from '#/api/query';
@@ -9,7 +10,7 @@ import type { DashboardDocument } from '#/domain/schema';
 export interface DashboardPayload {
   dashboard: DashboardDocument;
   role: 'admin' | 'editor' | 'viewer';
-  dataSources: BuilderDataSource[];
+  dataSources: Array<BuilderDataSource & { dialect: SqlDialect }>;
   assets?: ImageAsset[];
   sharing?: SharingState;
 }

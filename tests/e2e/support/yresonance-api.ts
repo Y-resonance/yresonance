@@ -176,6 +176,7 @@ export async function mockYresonanceApi(page: Page, options: MockOptions = {}) {
   const state = {
     dashboard: buildDashboard(),
     source: description(),
+    additionalSources: [] as { id: string; name: string; dialect: string }[],
     sharing: { links: [] as { token: string; url: string }[], grants: [] },
     nextWidget: 0,
     duplicateRequests: [] as unknown[],
@@ -301,7 +302,10 @@ export async function mockYresonanceApi(page: Page, options: MockOptions = {}) {
               ? { ...state.dashboard, pages: publishedPages(state.dashboard.pages) }
               : state.dashboard,
           role: options.role ?? 'editor',
-          dataSources: [{ id: dataSourceId, name: state.source.name }],
+          dataSources: [
+            { id: dataSourceId, name: state.source.name, dialect: 'duckdb' },
+            ...state.additionalSources,
+          ],
           // Matches the server, which only lists the images the dashboard shows.
           assets: state.assets.filter(
             (asset) =>

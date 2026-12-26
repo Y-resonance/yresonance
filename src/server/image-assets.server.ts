@@ -6,6 +6,7 @@ import { dashboardWidgets, type DashboardDocument } from '#/domain/schema';
 import {
   avifDimensions,
   detectImageFormat,
+  IMAGE_WIDTHS,
   imageAssetKey,
   imageContentTypes,
   imageFormatFromContentType,
@@ -201,15 +202,17 @@ function trackUpload(event: {
 export async function referencedAsset(document: DashboardDocument, assetId: string) {
   const notFound = new ApiError(404, 'asset_not_found', 'Image not found.');
   if (!referencedAssetIds(document).has(assetId)) throw notFound;
+  return workspaceAsset(document.workspaceId, assetId);
+}
+
+async function workspaceAsset(workspaceId: string, assetId: string) {
   const [asset] = await database()
     .select({ ...assetColumns, prefix: workspaces.r2Prefix })
     .from(dashboardAssets)
     .innerJoin(workspaces, eq(workspaces.id, dashboardAssets.workspaceId))
-    .where(
-      and(eq(dashboardAssets.id, assetId), eq(dashboardAssets.workspaceId, document.workspaceId)),
-    )
+    .where(and(eq(dashboardAssets.id, assetId), eq(dashboardAssets.workspaceId, workspaceId)))
     .limit(1);
-  if (!asset) throw notFound;
+  if (!asset) throw new ApiError(404, 'asset_not_found', 'Image not found.');
 
   return asset;
 }
@@ -221,14 +224,18 @@ export async function referencedAsset(document: DashboardDocument, assetId: stri
  */
 export async function serveImageAsset(request: Request, dashboardId: string, assetId: string) {
   const url = new URL(request.url);
+  const thumbnail = url.searchParams.get('thumbnail') === '1';
   const access = await authorizeDashboard(
     dashboardId,
-    'viewer',
+    thumbnail ? 'editor' : 'viewer',
     url.searchParams.get('share') ?? undefined,
   );
-  const asset = await referencedAsset(access.document, assetId);
+  // The picker previews workspace uploads before they appear on the dashboard.
+  const asset = thumbnail
+    ? await workspaceAsset(access.document.workspaceId, assetId)
+    : await referencedAsset(access.document, assetId);
   const notFound = new ApiError(404, 'asset_not_found', 'Image not found.');
-  const requestedWidth = Number(url.searchParams.get('w') ?? 0);
+  const requestedWidth = thumbnail ? IMAGE_WIDTHS[0] : Number(url.searchParams.get('w') ?? 0);
   const log = (served: {
     variant: 'stored' | 'created' | 'original';
     bytes: number;

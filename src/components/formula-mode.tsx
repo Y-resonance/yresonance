@@ -2,9 +2,7 @@ import { SquareFunctionIcon } from 'lucide-react';
 import { cn } from '#/lib/utils';
 import { ToggleGroup, ToggleGroupItem } from '#/components/ui/toggle-group';
 import { Field, FieldTitle } from '#/components/ui/field';
-import type { SqlDialect } from '#/query/dialect';
-
-const dialectNames = { bigquery: 'BigQuery', clickhouse: 'ClickHouse', duckdb: 'DuckDB' };
+import { dialectNames, type SqlDialect } from '#/query/dialect';
 
 export function FormulaModeToggle({
   dialect,

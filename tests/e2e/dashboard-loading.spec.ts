@@ -34,7 +34,7 @@ test('a shared report queries a distant table as it approaches the viewport', as
   const table = page.locator('[data-widget-id="w_campaigns"]');
   await expect(table).not.toBeInViewport();
   expect(queries).not.toContain('w_campaigns');
-  await expect(page.getByRole('button', { name: 'Fetch fresh data' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Refresh data from DuckDB' })).toBeEnabled();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export PDF' }).click();
   expect((await download).suggestedFilename()).toMatch(/\.pdf$/);
@@ -82,5 +82,5 @@ test('returning to a report page keeps the last rows visible during revalidation
   } finally {
     response.resolve();
   }
-  await expect(page.getByRole('button', { name: 'Fetch fresh data' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Refresh data from DuckDB' })).toBeEnabled();
 });

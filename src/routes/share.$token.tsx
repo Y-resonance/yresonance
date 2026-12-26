@@ -14,9 +14,8 @@ import {
   parseDateRangeSearch,
   sameDateRange,
 } from '#/domain/date-range-search';
-import type { DashboardDocument } from '#/domain/schema';
+import type { DashboardPayload } from '#/components/dashboard-payload';
 import { parseSortSearch, sortSearchValue } from '#/domain/table-sort';
-import type { ImageAsset } from '#/domain/image-assets';
 import { pageTitle, usePageTitle } from '#/lib/page-title';
 import { useWebMcpTools } from '#/webmcp/use-webmcp-tools';
 import { appName } from '#/lib/app-name';
@@ -44,10 +43,7 @@ function SharedDashboard() {
   const { token } = Route.useParams();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
-  const { data, error: queryError } = useApiQuery<{
-    dashboard: DashboardDocument;
-    assets?: ImageAsset[];
-  }>({
+  const { data, error: queryError } = useApiQuery<DashboardPayload>({
     action: 'getSharedDashboard',
     shareToken: token,
   });
@@ -83,7 +79,7 @@ function SharedDashboard() {
                 pageId={activePage?.id}
                 shareToken={token}
               />
-              <DashboardRefreshButton />
+              <DashboardRefreshButton page={activePage} dataSources={data.dataSources} />
               <ExportButton />
             </div>
           ) : null}

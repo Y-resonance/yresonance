@@ -1,4 +1,5 @@
 import { placePage } from '#/domain/dashboard-pages';
+import { datasourceDialect } from '#/query/dialect';
 import { widgetMetrics } from '#/domain/query-result';
 import { isIncompleteFilterCondition } from '#/domain/widget-editing';
 import { groups, filterUses, filterError, scopedDefinition } from '#/domain/filters';
@@ -189,15 +190,20 @@ export async function getDashboard(id: string, shareToken?: string, includeShari
       ),
     ),
   ];
+  const sourceColumns = {
+    id: dataSources.id,
+    name: dataSources.name,
+    connectorType: dataSources.connectorType,
+  };
   const [sources, assets, sharing] = await Promise.all([
     access.role === 'admin' || access.role === 'editor'
       ? database()
-          .select({ id: dataSources.id, name: dataSources.name })
+          .select(sourceColumns)
           .from(dataSources)
           .where(eq(dataSources.workspaceId, access.document.workspaceId))
       : referencedSourceIds.length
         ? database()
-            .select({ id: dataSources.id, name: dataSources.name })
+            .select(sourceColumns)
             .from(dataSources)
             .where(inArray(dataSources.id, referencedSourceIds))
         : [],
@@ -209,7 +215,11 @@ export async function getDashboard(id: string, shareToken?: string, includeShari
   return {
     dashboard: access.document,
     role: access.role,
-    dataSources: sources,
+    dataSources: sources.map(({ id, name, connectorType }) => ({
+      id,
+      name,
+      dialect: datasourceDialect({ connectorType }),
+    })),
     assets,
     controlState: defaultControlState(access.document),
     ...(sharing && { sharing }),
