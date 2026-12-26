@@ -1131,9 +1131,7 @@ function TypeSettings({
   commit,
 }: QuerySettingsProps & { source?: SourceDescription }) {
   const id = useId();
-  const dimensions = fields.filter(
-    (field) => field.role === 'dimension' && field.semanticType !== 'date',
-  );
+  const dimensions = fields.filter((field) => field.role === 'dimension');
   switch (definition.type) {
     case 'scorecard':
     case 'line':
@@ -1375,7 +1373,10 @@ function OptionalDimensionSetting({
 }) {
   const [open, setOpen] = useState(false);
   const row = useRef<HTMLDivElement>(null);
-  const defaultName = fields.find((field) => field.id === value?.fieldId)?.label ?? '';
+  const selected = fields.find((field) => field.id === value?.fieldId);
+  const defaultName = selected?.label ?? '';
+  // WebMCP can supply a date even though the picker excludes new date assignments.
+  const choices = fields.filter((field) => field.semanticType !== 'date' || field === selected);
   return (
     <div className="flex flex-col gap-1.5">
       <div ref={row} className="flex items-end gap-0.5">
@@ -1384,7 +1385,7 @@ function OptionalDimensionSetting({
             label={label}
             anchor={row}
             value={value?.fieldId ?? ''}
-            fields={[{ id: '', label: 'None' }, ...fields]}
+            fields={[{ id: '', label: 'None' }, ...choices]}
             customName={
               value?.userDefinedName && value.userDefinedName !== defaultName
                 ? { name: value.userDefinedName, defaultName }
@@ -1430,9 +1431,7 @@ function OptionalDimensionSetting({
             onCommit={(userDefinedName) => void onChange({ ...value, userDefinedName })}
           />
         ) : null}
-        {open &&
-        value &&
-        fields.some((field) => field.id === value.fieldId && field.semanticType === 'date') ? (
+        {open && value && selected?.semanticType === 'date' ? (
           <DateFormatSetting dimension={value} onChange={onChange} />
         ) : null}
       </SubSettings>

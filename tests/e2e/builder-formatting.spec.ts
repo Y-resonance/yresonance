@@ -1,6 +1,6 @@
 import { queryResultColumns } from '#/domain/query-result';
 import { test } from './support/ui-test';
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { dataSourceId, mockYresonanceApi } from './support/yresonance-api';
 
 test.use({ viewport: { width: 1280, height: 900 }, isMobile: false, hasTouch: false });
@@ -525,14 +525,13 @@ test('resizing one pivot KPI follows its value after the groups reorder', async 
   expect(Math.abs((await width(ig)) - other)).toBeLessThanOrEqual(1);
 });
 
-test('date format changes table labels independently of grouping', async ({ page }) => {
+async function mockDateTable(page: Page) {
   const state = await mockYresonanceApi(page, { role: 'editor' });
   const table = () => {
     const widget = state.dashboard.pages[0].widgets.find((item) => item.id === 'w_campaigns');
     if (widget?.definition.type !== 'table') throw new Error('Missing demo table');
     return widget.definition;
   };
-  table().dimensions = [{ fieldId: 'f_date', dateGranularity: 'day' }];
   await page.route('**/api/yresonance', async (route) => {
     const request = route.request().postDataJSON();
     if (request.action !== 'queryWidget' || request.widgetId !== 'w_campaigns')
@@ -541,12 +540,15 @@ test('date format changes table labels independently of grouping', async ({ page
       json: {
         ok: true,
         data: {
-          rows: [
-            { dimension_1: '2026-03-27', metric_1: 1234.5 },
-            { dimension_1: '2026-03-28', metric_1: 987.25 },
-          ],
+          rows: table().pivotDimension
+            ? [{ dimension_1: 'Spring', dimension_2: '2026-03-01', metric_1: 100 }]
+            : [
+                { dimension_1: '2026-03-27', metric_1: 1234.5 },
+                { dimension_1: '2026-03-28', metric_1: 987.25 },
+              ],
           columns: queryResultColumns(table(), {
             fields: [
+              { id: 'f_campaign', label: 'Campaign', semanticType: 'text' },
               { id: 'f_date', label: 'Date start', semanticType: 'date' },
               { id: 'f_spend', label: 'Media cost', semanticType: 'currency' },
             ],
@@ -558,6 +560,12 @@ test('date format changes table labels independently of grouping', async ({ page
       },
     });
   });
+  return table;
+}
+
+test('date format changes table labels independently of grouping', async ({ page }) => {
+  const table = await mockDateTable(page);
+  table().dimensions = [{ fieldId: 'f_date', dateGranularity: 'day' }];
   await page.goto('/dashboards/dash_demo');
   await page.getByRole('button', { name: 'Edit Campaigns' }).click();
   const settings = page.getByRole('complementary');
@@ -576,4 +584,19 @@ test('date format changes table labels independently of grouping', async ({ page
   await format.click();
   await page.getByRole('option', { name: 'Automatic' }).click();
   await expect(page.getByText('2026-03-27', { exact: true }).first()).toBeVisible();
+});
+
+test('editors can reset a date format on an existing pivot', async ({ page }) => {
+  const table = await mockDateTable(page);
+  table().pivotDimension = { fieldId: 'f_date', dateFormat: 'MMM YYYY' };
+  await page.goto('/dashboards/dash_demo');
+  await page.getByRole('button', { name: 'Edit Campaigns' }).click();
+  const settings = page.getByRole('complementary');
+  await settings.getByRole('button', { name: 'Customize pivot columns' }).click();
+  const format = settings.getByLabel('Date format');
+  await expect(format).toContainText('MMM YYYY');
+  await format.click();
+  await page.getByRole('option', { name: 'Automatic' }).click();
+  await expect.poll(() => table().pivotDimension).toEqual({ fieldId: 'f_date' });
+  await expect(page.getByRole('columnheader', { name: '2026-03-01' }).first()).toBeVisible();
 });
