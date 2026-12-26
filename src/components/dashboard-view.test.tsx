@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { QueryResultColumn } from '#/domain/query-result';
 import type { DashboardWidget } from '#/domain/schema';
 import {
+  chartCategory,
   comboChartAxes,
   contentSizedRows,
   formatAxisValue,
@@ -621,6 +622,34 @@ describe('widget result rendering', () => {
     );
     expect(formatDimensionLabel('not a date', date)).toBe('not a date');
     expect(formatDimensionLabel('Account 7', dimension)).toBe('Account 7');
+  });
+
+  it('formats each part of a pie breakdown independently', () => {
+    const row = { day: '2026-03-07T00:00:00', cohort: '2026-02-01' };
+    const columns: QueryResultColumn[] = [
+      { ...dimension, key: 'day', dataType: 'date' },
+      { ...dimension, key: 'cohort', dataType: 'date', dateFormat: 'DD.MM.YYYY' },
+    ];
+    const day = new Date(2026, 2, 7);
+    expect(chartCategory(row, columns)).toBe(
+      `${day.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} · 01.02.2026`,
+    );
+    expect(chartCategory(row, columns, formatDimensionLabel)).toBe(
+      `${day.toLocaleDateString(undefined, { dateStyle: 'medium' })} · 01.02.2026`,
+    );
+  });
+
+  it('uses the same date preset for cells, axes and tooltips without shifting the day', () => {
+    const date: QueryResultColumn = { ...dimension, dataType: 'date', dateFormat: 'DD.MM.YYYY' };
+    const timestamp = '2026-03-07T23:30:00-08:00';
+    for (const format of [formatValue, formatAxisValue, formatDimensionLabel]) {
+      expect(format(timestamp, date)).toBe('07.03.2026');
+      expect(format(timestamp, { ...date, dateFormat: 'YYYY-MM-DD' })).toBe('2026-03-07');
+      const month = new Date(2026, 2, 7).toLocaleString(undefined, { month: 'short' });
+      expect(format(timestamp, { ...date, dateFormat: 'MMM YYYY' })).toBe(`${month} 2026`);
+    }
+    expect(formatValue(null, date)).toBe('');
+    expect(formatValue('unknown', date)).toBe('unknown');
   });
 
   it('abbreviates thousands on chart axes with k', () => {

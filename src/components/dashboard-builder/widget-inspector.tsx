@@ -6,6 +6,7 @@ import {
   type DashboardWidget,
   type WidgetDefinition,
   type DateGranularity,
+  type DateFormat,
   type TextStyle,
   textStyleSchema,
   valueStyleSchema,
@@ -558,7 +559,12 @@ function DimensionSettings({
           />
         </Field>
         {isDate(dimension.fieldId) || definition.type === 'combo' ? null : (
-          <DrillDownSettings definition={definition} picker={picker} commit={commit} />
+          <DrillDownSettings
+            isDate={isDate}
+            definition={definition}
+            picker={picker}
+            commit={commit}
+          />
         )}
       </>
     );
@@ -709,7 +715,11 @@ function DimensionRow({
               tone: 'dimension',
               open,
               onToggle,
-              customized: Boolean(dimension.userDefinedName || dateGranularity !== granularity),
+              customized: Boolean(
+                dimension.userDefinedName ||
+                dimension.dateFormat ||
+                dateGranularity !== granularity,
+              ),
             }
           : undefined
       }
@@ -726,10 +736,13 @@ function DimensionRow({
         />
       ) : null}
       {open && dateGranularity ? (
-        <DateGranularitySetting
-          value={dateGranularity}
-          onChange={(next) => onChange({ ...dimension, dateGranularity: next })}
-        />
+        <>
+          <DateGranularitySetting
+            value={dateGranularity}
+            onChange={(next) => onChange({ ...dimension, dateGranularity: next })}
+          />
+          <DateFormatSetting dimension={dimension} onChange={onChange} />
+        </>
       ) : null}
     </FieldRow>
   );
@@ -742,11 +755,13 @@ type DimensionDefinition = Extract<WidgetDefinition, { type: 'line' }>['dimensio
  * because a clicked date bucket cannot be filtered by equality; the server enforces the same rule.
  */
 function DrillDownSettings({
+  isDate,
   definition,
   picker,
   commit,
 }: Pick<QuerySettingsProps, 'commit'> & {
   picker: DimensionPicker;
+  isDate: (fieldId: string) => boolean;
   definition: Extract<WidgetDefinition, { type: 'bar' | 'pie' | 'line' }>;
 }) {
   const levels = definition.drillDimensions ?? [];
@@ -760,33 +775,34 @@ function DrillDownSettings({
       <FieldLabel>Drill-down</FieldLabel>
       <div className="flex flex-col gap-1.5">
         {levels.map((level, index) => {
-          const selection = picker((field) =>
-            setLevels(
-              levels.map((item, itemIndex) =>
-                itemIndex === index ? dimensionForField(item, field, 'auto') : item,
-              ),
-            ),
-          );
+          const replace = (next: DimensionDefinition) =>
+            setLevels(levels.map((item, itemIndex) => (itemIndex === index ? next : item)));
+          const selection = picker((field) => replace(dimensionForField(level, field, 'auto')));
           return (
-            <div key={`${level.fieldId}-${index}`} className="flex items-center gap-1">
-              <FieldPicker
-                appearance="assignment"
-                label={`Drill level ${index + 1}`}
-                prefix={
-                  selection.fields.find((field) => field.id === level.fieldId)?.prefix ?? 'ABC'
-                }
-                tone="dimension"
-                value={level.fieldId}
-                {...selection}
-              />
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={`Remove drill level ${index + 1}`}
-                onClick={() => setLevels(levels.filter((_, itemIndex) => itemIndex !== index))}
-              >
-                <Trash2Icon />
-              </Button>
+            <div key={`${level.fieldId}-${index}`} className="flex flex-col gap-1">
+              <div className="flex items-center gap-1">
+                <FieldPicker
+                  appearance="assignment"
+                  label={`Drill level ${index + 1}`}
+                  prefix={
+                    selection.fields.find((field) => field.id === level.fieldId)?.prefix ?? 'ABC'
+                  }
+                  tone="dimension"
+                  value={level.fieldId}
+                  {...selection}
+                />
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={`Remove drill level ${index + 1}`}
+                  onClick={() => setLevels(levels.filter((_, itemIndex) => itemIndex !== index))}
+                >
+                  <Trash2Icon />
+                </Button>
+              </div>
+              {isDate(level.fieldId) ? (
+                <DateFormatSetting dimension={level} onChange={replace} />
+              ) : null}
             </div>
           );
         })}
@@ -810,10 +826,12 @@ function dimensionForField(
   field: SourceField,
   dateDefault: DateGranularity,
 ): DimensionDefinition {
-  const { dateGranularity: _dateGranularity, ...rest } = dimension;
+  const { dateGranularity: _dateGranularity, dateFormat, ...rest } = dimension;
   const fieldId = field.id;
   const date = field.semanticType === 'date';
-  return date ? { ...rest, fieldId, dateGranularity: dateDefault } : { ...rest, fieldId };
+  return date
+    ? { ...rest, fieldId, dateFormat, dateGranularity: dateDefault }
+    : { ...rest, fieldId };
 }
 
 // Typing stays here until blur, because a style save finishing meanwhile replaces the definition.
@@ -1022,6 +1040,46 @@ function TextStyleSettings<Style extends TextStyle>({
   );
 }
 
+const dateFormats: Record<DateFormat | 'auto', string> = {
+  auto: 'Automatic',
+  'DD.MM.YYYY': 'DD.MM.YYYY',
+  'YYYY-MM-DD': 'YYYY-MM-DD',
+  'MMM YYYY': 'MMM YYYY',
+};
+
+function DateFormatSetting({
+  dimension,
+  onChange,
+}: {
+  dimension: DimensionDefinition;
+  onChange: (next: DimensionDefinition) => void;
+}) {
+  return (
+    <PanelSetting label="Format">
+      <Select<DateFormat | 'auto'>
+        items={dateFormats}
+        value={dimension.dateFormat ?? 'auto'}
+        onValueChange={(next) => {
+          if (next) onChange({ ...dimension, dateFormat: next === 'auto' ? undefined : next });
+        }}
+      >
+        <SelectTrigger size="sm" aria-label="Date format" className="flex-1">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectGroup>
+            {Object.entries(dateFormats).map(([item, label]) => (
+              <SelectItem key={item} value={item}>
+                {label}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        </SelectContent>
+      </Select>
+    </PanelSetting>
+  );
+}
+
 const dateGranularityLabels: Record<DateGranularity, string> = {
   auto: 'Automatic',
   raw: 'Raw values',
@@ -1073,9 +1131,7 @@ function TypeSettings({
   commit,
 }: QuerySettingsProps & { source?: SourceDescription }) {
   const id = useId();
-  const dimensions = fields.filter(
-    (field) => field.role === 'dimension' && field.semanticType !== 'date',
-  );
+  const dimensions = fields.filter((field) => field.role === 'dimension');
   switch (definition.type) {
     case 'scorecard':
     case 'line':
@@ -1317,7 +1373,10 @@ function OptionalDimensionSetting({
 }) {
   const [open, setOpen] = useState(false);
   const row = useRef<HTMLDivElement>(null);
-  const defaultName = fields.find((field) => field.id === value?.fieldId)?.label ?? '';
+  const selected = fields.find((field) => field.id === value?.fieldId);
+  const defaultName = selected?.label ?? '';
+  // WebMCP can supply a date even though the picker excludes new date assignments.
+  const choices = fields.filter((field) => field.semanticType !== 'date' || field === selected);
   return (
     <div className="flex flex-col gap-1.5">
       <div ref={row} className="flex items-end gap-0.5">
@@ -1326,7 +1385,7 @@ function OptionalDimensionSetting({
             label={label}
             anchor={row}
             value={value?.fieldId ?? ''}
-            fields={[{ id: '', label: 'None' }, ...fields]}
+            fields={[{ id: '', label: 'None' }, ...choices]}
             customName={
               value?.userDefinedName && value.userDefinedName !== defaultName
                 ? { name: value.userDefinedName, defaultName }
@@ -1355,7 +1414,7 @@ function OptionalDimensionSetting({
                   tone: 'dimension',
                   open,
                   onToggle: () => setOpen(!open),
-                  customized: Boolean(value.userDefinedName),
+                  customized: Boolean(value.userDefinedName || value.dateFormat),
                 }
               : undefined
           }
@@ -1371,6 +1430,9 @@ function OptionalDimensionSetting({
             role="dimension"
             onCommit={(userDefinedName) => void onChange({ ...value, userDefinedName })}
           />
+        ) : null}
+        {open && value && selected?.semanticType === 'date' ? (
+          <DateFormatSetting dimension={value} onChange={onChange} />
         ) : null}
       </SubSettings>
     </div>

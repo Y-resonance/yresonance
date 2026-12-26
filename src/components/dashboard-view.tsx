@@ -106,7 +106,6 @@ import {
 import {
   colorScaleBounds,
   colorScalePosition,
-  pieBreakdownRows,
   pivotBreakdownRows,
   pivotWidthKey,
   pivotTableRows,
@@ -1436,7 +1435,10 @@ export function Result({
           rowColumns.map((column) => column.key),
           pivotColumn.key,
           metricColumns.map((column) => column.key),
-        ).series
+        ).series.map((series) => ({
+          ...series,
+          label: customDateLabel(series.label, pivotColumn) ?? series.label,
+        }))
       : undefined;
     const tableRows = pivotColumn
       ? pivotTableRows(
@@ -1812,8 +1814,7 @@ export function Result({
     !metricColumns.length
   )
     return <p className="text-sm text-muted-foreground">No rows for this date range.</p>;
-  let dimension = dimensionColumns[0]!;
-  const drillColumn = dimension;
+  const dimension = dimensionColumns[0]!;
   let currentRows = normalizeMetricValues(rows, metricColumns);
   let previousRows = normalizeMetricValues(comparisonRows ?? [], metricColumns);
   let chartMetrics = metricColumns;
@@ -1824,13 +1825,11 @@ export function Result({
     chartMetrics = breakdownSeries.map((series) => ({
       ...metricColumns[0]!,
       key: series.key,
-      label: series.label,
+      label: customDateLabel(series.label, dimensionColumns[1]!) ?? series.label,
     }));
   }
-  if (definition.type === 'pie' && definition.breakdownDimension && dimensionColumns[1]) {
-    currentRows = pieBreakdownRows(currentRows);
-    dimension = { ...dimension, key: 'label' };
-  }
+  const categories =
+    definition.type === 'pie' && definition.breakdownDimension ? dimensionColumns : [dimension];
   const comparison =
     definition.type !== 'pie' && previousRows.length
       ? withComparisonSeries(
@@ -1900,7 +1899,7 @@ export function Result({
       chartRows.map((row, index) => [
         `chart_slice_${index}`,
         {
-          label: formatAxisValue(row[dimension.key], dimension),
+          label: chartCategory(row, categories),
           color: paletteColor(index),
         },
       ]),
@@ -1936,9 +1935,9 @@ export function Result({
   // drilled into, because an equality filter never matches them.
   const drill = onDrill
     ? (row: Record<string, unknown> | undefined) => {
-        const value = drillPathSchema.element.safeParse(row?.[drillColumn.key]);
+        const value = drillPathSchema.element.safeParse(row?.[dimension.key]);
         if (value.success)
-          onDrill({ value: value.data, label: formatDimensionLabel(value.data, drillColumn) });
+          onDrill({ value: value.data, label: formatDimensionLabel(value.data, dimension) });
       }
     : undefined;
   const drillClass = drill ? 'cursor-pointer' : undefined;
@@ -1956,7 +1955,7 @@ export function Result({
           return (
             <ChartDataLabel
               box={viewBox}
-              category={formatAxisValue(row[dimension.key], dimension)}
+              category={chartCategory(row, categories)}
               offset={definition.type === 'combo' && item.mark === 'line' ? 24 : 7}
               value={formatValue(value, item.column)}
               color={definition.type === 'pie' ? String(row.fill) : undefined}
@@ -1973,7 +1972,7 @@ export function Result({
           // timestamp. Read it back off the row so it can be rendered in the visitor's locale.
           labelFormatter={(_, items) => {
             const row = items?.[0]?.payload as Record<string, unknown> | undefined;
-            return formatDimensionLabel(row?.[dimension.key], dimension);
+            return row ? chartCategory(row, categories, formatDimensionLabel) : '';
           }}
           valueFormatter={(value, name) =>
             formatValue(
@@ -2282,6 +2281,8 @@ export function dashboardDateControlRange(dashboard: DashboardDocument) {
 // Missing metric values render as an explicit marker rather than blank or 0, so a gap in the data
 // (no rows, or a KPI that cannot be computed such as division by 0) is not misread as a real value.
 export function formatValue(value: unknown, column: QueryResultColumn): ReactNode {
+  const label = customDateLabel(value, column);
+  if (label) return label;
   const number = numericMetricValue(value, column);
   if (number === undefined) {
     if (value != null) return String(value);
@@ -2333,11 +2334,39 @@ function dimensionDate(value: unknown) {
   return Number.isNaN(date.valueOf()) ? undefined : date;
 }
 
+// Format each slice component separately. Keep the underlying row intact for drill-down.
+export function chartCategory(
+  row: Record<string, unknown>,
+  columns: QueryResultColumn[],
+  format = formatAxisValue,
+) {
+  return columns.map((column) => format(row[column.key], column)).join(' · ');
+}
+
+function customDateLabel(value: unknown, column: QueryResultColumn) {
+  if (!column.dateFormat || column.dataType !== 'date') return;
+  const date = dimensionDate(value);
+  if (!date) return;
+  const year = String(date.getFullYear()).padStart(4, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  switch (column.dateFormat) {
+    case 'DD.MM.YYYY':
+      return `${day}.${month}.${year}`;
+    case 'YYYY-MM-DD':
+      return `${year}-${month}-${day}`;
+    case 'MMM YYYY':
+      return `${date.toLocaleString(undefined, { month: 'short' })} ${year}`;
+  }
+}
+
 /**
  * Label for tooltips and other places with room for a full value. Dates get the visitor's locale
  * format instead of the stored timestamp; everything else falls back to the compact axis format.
  */
 export function formatDimensionLabel(value: unknown, column: QueryResultColumn) {
+  const label = customDateLabel(value, column);
+  if (label) return label;
   if (column.kind === 'dimension' && column.dataType === 'date') {
     const date = dimensionDate(value);
     if (date)
@@ -2351,6 +2380,8 @@ export function formatDimensionLabel(value: unknown, column: QueryResultColumn) 
 }
 
 export function formatAxisValue(value: unknown, column: QueryResultColumn) {
+  const label = customDateLabel(value, column);
+  if (label) return label;
   if (column.kind === 'dimension' && column.dataType === 'date') {
     const date = dimensionDate(value);
     if (date)
