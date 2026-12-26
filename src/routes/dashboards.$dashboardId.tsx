@@ -83,6 +83,8 @@ function DashboardPage() {
   );
 }
 
+const viewerModeDescription = 'Preview this dashboard with view-only access.';
+
 function DashboardContent() {
   const callApi = useApi();
   const { dashboardId } = Route.useParams();
@@ -289,23 +291,26 @@ function DashboardContent() {
             {!canEdit && <ExportButton />}
             {canEdit ? (
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 max-sm:w-full sm:gap-x-5">
-                <Label className="text-muted-foreground" htmlFor="viewer-mode">
-                  <span>
-                    Viewer<span className="max-sm:sr-only"> mode</span>
-                  </span>
-                  <Switch
-                    id="viewer-mode"
-                    checked={previewingAsViewer}
-                    onCheckedChange={(checked) =>
-                      void navigate({
-                        search: (current) => ({
-                          ...current,
-                          preview: checked ? ('viewer' as const) : undefined,
-                        }),
-                      })
-                    }
-                  />
-                </Label>
+                <DashboardActionTooltip label={viewerModeDescription}>
+                  <Label className="text-muted-foreground" htmlFor="viewer-mode">
+                    <span>
+                      Viewer<span className="max-sm:sr-only"> mode</span>
+                    </span>
+                    <Switch
+                      id="viewer-mode"
+                      aria-description={viewerModeDescription}
+                      checked={previewingAsViewer}
+                      onCheckedChange={(checked) =>
+                        void navigate({
+                          search: (current) => ({
+                            ...current,
+                            preview: checked ? ('viewer' as const) : undefined,
+                          }),
+                        })
+                      }
+                    />
+                  </Label>
+                </DashboardActionTooltip>
                 <div className="ml-auto flex items-center text-muted-foreground sm:gap-1">
                   <DuplicateDashboard
                     dashboard={{
