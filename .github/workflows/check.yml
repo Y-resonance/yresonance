@@ -61,7 +61,7 @@ jobs:
     runs-on: blacksmith-4vcpu-ubuntu-2404
     services:
       postgres:
-        image: postgres:18
+        image: postgres:19
         env:
           POSTGRES_USER: yresonance
           POSTGRES_PASSWORD: yresonance
@@ -132,7 +132,7 @@ jobs:
     if: needs.check.outputs.docs != 'true' && github.event.pull_request.user.login != 'renovate[bot]'
     services:
       postgres:
-        image: postgres:18
+        image: postgres:19
         env:
           POSTGRES_USER: yresonance
           POSTGRES_PASSWORD: yresonance
@@ -180,7 +180,7 @@ jobs:
       github.event.pull_request.user.login != 'renovate[bot]'))
     services:
       postgres:
-        image: postgres:18
+        image: postgres:19
         env:
           POSTGRES_USER: yresonance
           POSTGRES_PASSWORD: yresonance
