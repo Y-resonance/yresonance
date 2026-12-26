@@ -92,13 +92,13 @@ export function filterError(filter: WidgetFilter, fields: { id: string; semantic
       if (c.operator === 'isEmpty' || c.operator === 'isNotEmpty') continue;
       const values = filterConditionValues(c);
       const list = c.operator === 'in' || c.operator === 'notIn';
+      if (!values.length || (c.operator === 'between' && values.length < 2)) return missingValue;
       if (
-        !values.length ||
-        (c.operator === 'between' && values.length !== 2) ||
+        (c.operator === 'between' && values.length > 2) ||
         (!list && c.operator !== 'between' && Array.isArray(c.value)) ||
         values.some((v) => !['string', 'number', 'boolean'].includes(typeof v))
       )
-        return missingValue;
+        return 'Check the values for this operator.';
       const type = formulaTypeForSemanticType(field.semanticType);
       if (type === 'number' && values.some((v) => !validNumber(v))) return 'Enter a number.';
       if (type === 'date') {

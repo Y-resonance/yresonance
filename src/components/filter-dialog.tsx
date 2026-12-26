@@ -67,6 +67,14 @@ export function WidgetFilters(props: Target & { widget: NonNullable<Target['widg
   );
 }
 
+function draftCell(condition: Condition = { fieldId: '', operator: 'equals' }) {
+  return { key: crypto.randomUUID(), condition };
+}
+
+function draftRow(conditions?: Condition[]) {
+  return { key: crypto.randomUUID(), cells: conditions?.map(draftCell) ?? [draftCell()] };
+}
+
 type Mode = 'new' | 'edit' | 'inline' | 'promote';
 export function FilterDialog({
   dashboard,
@@ -94,9 +102,9 @@ export function FilterDialog({
   const [draftId, setDraftId] = useState('');
   const [savedDraft, setSavedDraft] = useState<{ snapshot: string; revision?: string }>();
   const [editing, setEditing] = useState<NamedFilter>();
-  const [rows, setRows] = useState<Condition[][]>([]);
+  const [rows, setRows] = useState<ReturnType<typeof draftRow>[]>([]);
   const [error, setError] = useState('');
-  const [reveal, setReveal] = useState(false);
+  const [reveal, setReveal] = useState(0);
   const [busy, setBusy] = useState(false);
   const ids = (definition ? definition.filterIds : page.filterIds) ?? [];
   const library = dashboard.filterLibrary ?? [];
@@ -106,11 +114,9 @@ export function FilterDialog({
     { enabled: !!source && !!mode },
   );
   const fields = [...(metadata.data?.fields ?? []), ...(metadata.data?.calculatedFields ?? [])];
-  const blank: Condition = { fieldId: '', operator: 'equals' };
   function start(next: Mode, saved?: NamedFilter) {
     setDraftId(saved?.id ?? crypto.randomUUID());
     setSavedDraft(undefined);
-    setReveal(false);
     setMode(next);
     setEditing(saved);
     setName(saved?.name ?? '');
@@ -120,9 +126,11 @@ export function FilterDialog({
     setRows(
       filter
         ? groups(filter).flatMap((group) =>
-            group.connector === 'and' ? group.conditions.map((c) => [c]) : [group.conditions],
+            group.connector === 'and'
+              ? group.conditions.map((c) => draftRow([c]))
+              : [draftRow(group.conditions)],
           )
-        : [[blank]],
+        : [draftRow()],
     );
   }
   async function run(operation: () => Promise<unknown>) {
@@ -150,11 +158,14 @@ export function FilterDialog({
     if (!(await widget.save({ ...widget.definition, filterIds })))
       throw new Error('Could not update widget filters.');
   }
-  const group = (conditions: Condition[]) => ({ connector: 'or' as const, conditions });
+  const group = (row: ReturnType<typeof draftRow> | undefined) => ({
+    connector: 'or' as const,
+    conditions: row?.cells.map((cell) => cell.condition) ?? [],
+  });
   const draft: WidgetFilter =
     mode === 'promote' && definition?.filter
       ? definition.filter
-      : { ...group(rows[0] ?? []), and: rows.slice(1).map(group) };
+      : { ...group(rows[0]), and: rows.slice(1).map(group) };
   const invalid = filterError(draft, fields);
   const disabled = !!invalid || (mode !== 'inline' && !name.trim());
   const inlineError = mode !== 'promote' && (invalid === missingField || invalid === missingValue);
@@ -322,7 +333,7 @@ export function FilterDialog({
                   }))}
                   onChange={(id) => {
                     setSource(id);
-                    setRows([[blank]]);
+                    setRows([draftRow()]);
                   }}
                 />
               )}
@@ -332,51 +343,56 @@ export function FilterDialog({
                 </p>
               )}
               {mode !== 'promote' &&
-                rows.map((row, i) => (
-                  <div key={i} className="grid gap-2">
-                    {i > 0 && <strong className="text-xs">AND</strong>}
-                    {row.map((condition, j) => (
-                      <div key={j} className="grid gap-2">
-                        {j > 0 && <span className="text-xs text-muted-foreground">OR</span>}
-                        <ConditionRow
-                          {...{ dashboardId, source, fields, condition, reveal }}
-                          change={(c) =>
-                            setRows(
-                              rows.map((r, k) =>
-                                k === i ? r.map((cell, n) => (n === j ? c : cell)) : r,
-                              ),
-                            )
-                          }
-                          remove={
-                            rows.length + row.length > 2
-                              ? () =>
-                                  setRows(
-                                    rows
-                                      .map((r, k) => (k === i ? r.filter((_, n) => n !== j) : r))
-                                      .filter((r) => r.length),
-                                  )
-                              : undefined
-                          }
-                        />
-                      </div>
-                    ))}
-                    <Button
-                      className="justify-self-start"
-                      variant="ghost"
-                      size="xs"
-                      onClick={() => setRows(rows.map((r, k) => (k === i ? [...r, blank] : r)))}
-                    >
-                      <Plus />
-                      OR
-                    </Button>
-                  </div>
-                ))}
+                rows.map((row, i) => {
+                  function update(cells: typeof row.cells) {
+                    setRows(
+                      rows
+                        .map((r) => (r === row ? { ...row, cells } : r))
+                        .filter((r) => r.cells.length),
+                    );
+                  }
+                  return (
+                    <div key={row.key} className="grid gap-2">
+                      {i > 0 && <strong className="text-xs">AND</strong>}
+                      {row.cells.map(({ key, condition }, j) => (
+                        <div key={key} className="grid gap-2">
+                          {j > 0 && <span className="text-xs text-muted-foreground">OR</span>}
+                          <ConditionRow
+                            {...{ dashboardId, source, fields, condition, reveal }}
+                            fieldsLoaded={!!metadata.data}
+                            change={(next) =>
+                              update(
+                                row.cells.map((cell) =>
+                                  cell.key === key ? { ...cell, condition: next } : cell,
+                                ),
+                              )
+                            }
+                            remove={
+                              rows.length + row.cells.length > 2
+                                ? () => update(row.cells.filter((cell) => cell.key !== key))
+                                : undefined
+                            }
+                          />
+                        </div>
+                      ))}
+                      <Button
+                        className="justify-self-start"
+                        variant="ghost"
+                        size="xs"
+                        onClick={() => update([...row.cells, draftCell()])}
+                      >
+                        <Plus />
+                        OR
+                      </Button>
+                    </div>
+                  );
+                })}
               {mode !== 'promote' && (
                 <Button
                   variant="outline"
                   className="justify-self-start"
                   size="sm"
-                  onClick={() => setRows([...rows, [blank]])}
+                  onClick={() => setRows([...rows, draftRow()])}
                 >
                   <Plus />
                   AND group
@@ -415,7 +431,7 @@ export function FilterDialog({
                 <div
                   className="flex flex-col-reverse gap-2 sm:flex-row"
                   onPointerEnter={() => {
-                    if (disabled) setReveal(true);
+                    if (disabled) setReveal((count) => count + 1);
                   }}
                 >
                   {mode === 'new' && (
@@ -453,14 +469,27 @@ function RequiredField({
 }: {
   label: string;
   missing: boolean;
-  reveal: boolean;
+  reveal: number;
   children: (props: { 'aria-invalid': boolean; 'aria-describedby'?: string }) => ReactNode;
 }) {
   const id = useId();
   const [touched, setTouched] = useState(false);
-  const show = missing && (touched || reveal);
+  // A save hover only reveals fields that already existed at the time.
+  const [initialReveal] = useState(reveal);
+  const show = missing && (touched || reveal !== initialReveal);
   return (
-    <div className="grid min-w-0 flex-1 gap-1" onBlur={() => setTouched(true)}>
+    <div
+      className="grid min-w-0 flex-1 gap-1"
+      onBlur={({ currentTarget, relatedTarget }) => {
+        if (currentTarget.contains(relatedTarget)) return;
+        // Focus can move into a picker rendered through a portal.
+        const popup = currentTarget
+          .querySelector('[aria-expanded="true"]')
+          ?.getAttribute('aria-controls');
+        if (popup && document.getElementById(popup)?.contains(relatedTarget)) return;
+        setTouched(true);
+      }}
+    >
       {children({ 'aria-invalid': show, 'aria-describedby': show ? id : undefined })}
       {show && (
         <span id={id} className="text-xs text-destructive">
@@ -516,6 +545,7 @@ function ConditionRow({
   dashboardId,
   source,
   fields,
+  fieldsLoaded,
   condition: c,
   reveal,
   change,
@@ -524,8 +554,9 @@ function ConditionRow({
   dashboardId: string;
   source: string;
   fields: SourceField[];
+  fieldsLoaded: boolean;
   condition: Condition;
-  reveal: boolean;
+  reveal: number;
   change: (c: Condition) => void;
   remove?: () => void;
 }) {
@@ -549,7 +580,7 @@ function ConditionRow({
       <div className="sm:-mt-7">
         <RequiredField
           label="Field"
-          missing={!fields.some((f) => f.id === c.fieldId)}
+          missing={!c.fieldId || (fieldsLoaded && !fields.some((f) => f.id === c.fieldId))}
           reveal={reveal}
         >
           {(props) => (
@@ -579,7 +610,7 @@ function ConditionRow({
                 : operators[op],
         }))}
       />
-      <div className="grid gap-1">
+      <div key={JSON.stringify([c.fieldId, c.operator])} className="grid gap-1">
         {range
           ? ['From', 'To'].map((label, i) => {
               const value = String(values[i] ?? '');

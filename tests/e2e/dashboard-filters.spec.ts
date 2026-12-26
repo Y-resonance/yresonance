@@ -148,11 +148,14 @@ test('incomplete filters show missing inputs on blur and save hover', async ({ p
   await expect(value).toHaveAccessibleDescription('Value is required');
   await dialog.getByLabel('Filter name').fill('Campaigns');
   await dialog.getByText('Select field').click();
+  await expect(page.getByPlaceholder('Search field...')).toBeFocused();
+  await expect(dialog.getByText('Field is required')).toBeHidden();
   await page
     .getByRole('option', { name: /Campaign/ })
     .first()
     .click();
   await value.fill('Summer');
+  await expect(dialog.getByText('Value is required')).toBeHidden();
   const save = dialog.getByText('Save and attach');
   await expect(save).toBeEnabled();
   await dialog.getByText('AND group').click();
@@ -160,6 +163,12 @@ test('incomplete filters show missing inputs on blur and save hover', async ({ p
   await save.hover({ force: true });
   await expect(dialog.getByText('Field is required')).toBeVisible();
   await expect(dialog.getByText('Value is required')).toHaveCount(1);
+  await dialog.getByRole('button', { name: 'OR', exact: true }).last().click();
+  await expect(dialog.getByText('Value is required')).toHaveCount(1);
+  await dialog.getByLabel('Remove condition').nth(1).click();
+  await expect(dialog.getByText('Value is required')).toBeHidden();
+  await dialog.getByText('Save to library only').hover({ force: true });
+  await expect(dialog.getByText('Value is required')).toBeVisible();
   await dialog.getByLabel('Remove condition').last().click();
   await expect(save).toBeEnabled();
 });
