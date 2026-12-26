@@ -275,7 +275,7 @@ export function MetricSettings({
                     />
                   ) : (
                     <FormulaLead
-                      label={metric.source.kind === 'expression' ? 'Formula' : 'Library'}
+                      label={metric.source.kind === 'expression' ? 'Formula' : 'Aggregate'}
                       edit={
                         metric.source.kind === 'expression'
                           ? {

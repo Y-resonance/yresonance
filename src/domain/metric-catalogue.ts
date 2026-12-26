@@ -61,6 +61,13 @@ export const catalogueSettingsSchema = z
   );
 export type CatalogueSettings = z.infer<typeof catalogueSettingsSchema>;
 export type Definitions = z.infer<typeof definitionsSchema>;
+// Assign a key once when a new draft is submitted. Display names can change independently.
+export function withMetricKeys<T extends Definitions>(draft: T) {
+  return {
+    ...draft,
+    metrics: draft.metrics.map((m) => ({ ...m, canonicalName: m.canonicalName || slug(m.name) })),
+  };
+}
 export type Catalogue = CatalogueSettings['catalogues'][number];
 export type CataloguePreview = { changes: string[]; definitions: Definitions };
 export function definitionsFromSource(source: DatasourceDescription): Definitions {

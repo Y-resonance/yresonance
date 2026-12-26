@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import { useApi, useApiQuery } from '#/api/query';
 import { AppShell } from '#/components/app-shell';
 import { Button } from '#/components/ui/button';
@@ -9,6 +9,7 @@ import { ErrorState, LoadingState } from '#/components/request-state';
 import { CatalogueEditor } from '#/components/catalogue-editor';
 import {
   catalogueSettingsSchema,
+  withMetricKeys,
   definitionsFromSource,
   type CatalogueSettings,
   type Catalogue,
@@ -38,12 +39,14 @@ function Metrics() {
   const [source, setSource] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const { refetch } = query;
+  const refresh = useCallback(async () => {
+    await refetch();
+  }, [refetch]);
   useWebMcpTools({
     isAdmin,
     canManageDataSources: isAdmin,
-    onMutation: async () => {
-      await query.refetch();
-    },
+    onMutation: refresh,
   });
   const settings = query.data;
   async function run(action: () => Promise<void>) {
@@ -59,7 +62,10 @@ function Metrics() {
   }
   function save(next: CatalogueSettings) {
     void run(async () => {
-      const parsed = catalogueSettingsSchema.safeParse(next);
+      const parsed = catalogueSettingsSchema.safeParse({
+        ...next,
+        catalogues: next.catalogues.map(withMetricKeys),
+      });
       if (!parsed.success)
         throw new Error(
           parsed.error.issues.map((i) => i.path.slice(2).join(' ') + ' ' + i.message).join(', '),

@@ -96,6 +96,8 @@ export function WorkspaceNavigation() {
   const pathname = useLocation({ select: (location) => location.pathname });
   const closeMobile = useCloseMobile();
   const counts = useNavigationCounts(pathname);
+  const dashboardId = /^\/dashboards\/([^/]+)/.exec(pathname)?.[1];
+  const dashboard = useDashboardPayload(dashboardId ?? '', { enabled: false });
   return (
     <>
       <SidebarGroup>
@@ -118,7 +120,7 @@ export function WorkspaceNavigation() {
               </SidebarMenuItem>
             );
           })}
-          {counts?.isAdmin && (
+          {(counts?.isAdmin ?? dashboard.data?.role === 'admin') && (
             <SidebarMenuItem>
               <SidebarMenuButton
                 tooltip="Organization Settings"

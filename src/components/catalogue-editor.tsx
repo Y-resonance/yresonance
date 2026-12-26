@@ -1,5 +1,5 @@
 import { aggregationSchema, semanticTypeSchema } from '#/domain/schema';
-import { slug, type Definitions } from '#/domain/metric-catalogue';
+import type { Definitions } from '#/domain/metric-catalogue';
 import { semanticTypeLabel } from '#/domain/datasource-fields';
 import { Input } from './ui/input';
 import { Button } from './ui/button';
@@ -30,10 +30,6 @@ export function MetricInputs({
           onChange({
             ...metric,
             name: e.target.value,
-            canonicalName:
-              slug(metric.name) === metric.canonicalName
-                ? slug(e.target.value)
-                : metric.canonicalName,
           })
         }
       />
@@ -69,7 +65,7 @@ export function MetricInputs({
         aria-label="Metric description"
         placeholder="Description"
         value={metric.description ?? ''}
-        onChange={(e) => onChange({ ...metric, description: e.target.value })}
+        onChange={(e) => onChange({ ...metric, description: e.target.value || undefined })}
       />
     </div>
   );
@@ -128,7 +124,7 @@ export function CatalogueEditor({
               aria-label={`Description for ${f.canonicalName}`}
               placeholder="Description"
               value={f.description ?? ''}
-              onChange={(e) => patch({ description: e.target.value })}
+              onChange={(e) => patch({ description: e.target.value || undefined })}
             />
             <SelectField
               aria-label="Field type"

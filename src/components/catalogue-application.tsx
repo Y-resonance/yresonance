@@ -3,6 +3,7 @@ import { useApi, useApiQuery } from '#/api/query';
 import type { ApiRequest } from '#/api/contracts';
 import {
   definitionsSchema,
+  withMetricKeys,
   type Definitions,
   type CatalogueSettings,
   type CataloguePreview,
@@ -94,30 +95,30 @@ function RegistrationPreview({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   // Changes to formulas or field types can invalidate an otherwise compatible metric.
+  const checked = preview.definitions;
   const recheck =
+    value.fields.length !== checked.fields.length ||
     value.metrics.some(
       (metric, i) =>
-        metric.expression !== preview.definitions.metrics[i]?.expression ||
-        metric.formulaDialect !== preview.definitions.metrics[i]?.formulaDialect ||
-        metric.semanticType !== preview.definitions.metrics[i]?.semanticType,
+        metric.expression !== checked.metrics[i]?.expression ||
+        metric.formulaDialect !== checked.metrics[i]?.formulaDialect ||
+        metric.semanticType !== checked.metrics[i]?.semanticType,
     ) ||
-    value.fields.some(
-      (field, i) => field.semanticType !== preview.definitions.fields[i]?.semanticType,
-    );
+    value.fields.some((field, i) => field.semanticType !== checked.fields[i]?.semanticType);
   async function check(next: Definitions) {
     setBusy(true);
     setError('');
     try {
       const result = await inspect(next);
-      setValue(result.definitions);
-      setPreview(result);
+      // The response omits skipped metrics. Keep the checked draft available for corrections.
+      setPreview({ ...result, definitions: value });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
   }
-  const parsed = definitionsSchema.safeParse(value);
+  const parsed = definitionsSchema.safeParse(withMetricKeys(value));
   return (
     <Dialog
       open

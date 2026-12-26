@@ -9,7 +9,10 @@ test('a default catalogue previews before registration and accepts a local overr
   const catalogue = {
     id: 'social',
     name: 'Paid Social',
-    fields: [{ canonicalName: 'campaign_name', description: 'Campaign' }],
+    fields: [
+      { canonicalName: 'campaign_name', description: 'Campaign' },
+      { canonicalName: 'clicks', semanticType: 'count' as const },
+    ],
     metrics: [
       {
         name: 'CTR',
@@ -32,6 +35,21 @@ test('a default catalogue previews before registration and accepts a local overr
       return route.fulfill({ json: { ok: true, data: settings } });
     if (request.action !== 'registerDatasource') return route.fallback();
     if (!request.previewOnly) registrations.push(request.definitions);
+    if (
+      request.previewOnly &&
+      request.definitions.fields.length === 1 &&
+      request.definitions.metrics[0].expression.startsWith('sum')
+    )
+      return route.fulfill({
+        json: {
+          ok: true,
+          data: {
+            columns: ['CampaignName', 'clicks', 'impressions'],
+            changes: ['Skipped Local CTR · sum expects number values'],
+            definitions: { fields: request.definitions.fields, metrics: [] },
+          },
+        },
+      });
     await route.fulfill({
       json: {
         ok: true,
@@ -44,7 +62,7 @@ test('a default catalogue previews before registration and accepts a local overr
                 'Skipped spend · missing field',
                 'Skipped CPM · Unknown formula field spend.',
               ],
-              definitions: catalogue,
+              definitions: request.definitions,
             }
           : { id: dataSourceId },
       },
@@ -65,10 +83,22 @@ test('a default catalogue previews before registration and accepts a local overr
   expect(registrations).toHaveLength(0);
   await page.getByLabel('Description for campaign_name').fill('Local campaign name');
 
+  await page.getByLabel('Metric name', { exact: true }).fill('Local CTR');
+  await page.getByRole('button', { name: 'Remove clicks' }).click();
+  await page.getByRole('button', { name: 'Check changes' }).click();
+  await expect(page.getByText(/Skipped Local CTR/)).toBeVisible();
+  await expect(page.getByLabel('Aggregate formula')).toHaveValue('sum(clicks) / sum(impressions)');
+  await page.getByLabel('Aggregate formula').fill('count(clicks) / sum(impressions)');
+  await page.getByRole('button', { name: 'Check changes' }).click();
   await page.getByRole('button', { name: 'Create datasource' }).click();
   await expect(page).toHaveURL(/datasources\/src_reporting$/);
   expect(registrations).toMatchObject([
-    { fields: [{ description: 'Local campaign name' }], metrics: [{ name: 'CTR' }] },
+    {
+      fields: [{ description: 'Local campaign name' }],
+      metrics: [
+        { name: 'Local CTR', canonicalName: 'ctr', expression: 'count(clicks) / sum(impressions)' },
+      ],
+    },
   ]);
 });
 

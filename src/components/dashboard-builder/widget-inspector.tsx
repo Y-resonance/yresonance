@@ -1334,7 +1334,7 @@ function OptionalDimensionSetting({
             label={label}
             anchor={row}
             value={value?.fieldId ?? ''}
-            fields={[{ id: '', label: 'None' }, ...fields]}
+            fields={[{ id: '', label: 'None' }, ...fieldChoices(fields)]}
             customName={
               value?.userDefinedName && value.userDefinedName !== defaultName
                 ? { name: value.userDefinedName, defaultName }

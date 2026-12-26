@@ -83,7 +83,50 @@ test('catalogues copy compatible entries once, preserve overrides and overwrite 
   expect(replaced.libraryMetrics).toMatchObject([
     { id: original.libraryMetrics[0]!.id, expression: 'avg(revenue)' },
   ]);
+  await callService({
+    ...apply,
+    overwrite: true,
+    definitions: {
+      fields: [{ canonicalName: 'region', description: '' }],
+      metrics: [{ ...metric, description: ' ' }],
+    },
+  });
+  const preserved = await describe();
+  expect(preserved.fields.find((f) => f.columnName === 'region')?.description).toBe('Market');
+  expect(preserved.libraryMetrics).toMatchObject([{ description: 'Average' }]);
   signInAsColleague(workspace);
   for (const request of [save, apply])
     await expectApiError(callService(request), { status: 403, code: 'catalogue_admin_required' });
+});
+
+test('hidden inputs to calculated fields do not suppress unrelated aggregate metrics', async () => {
+  const workspace = await signInToNewWorkspace();
+  const { id: dataSourceId } = await seedDataSource(workspace);
+  await callService({
+    action: 'upsertCalculatedField',
+    dataSourceId,
+    name: 'Sales tax',
+    expression: 'revenue * 0.19',
+    role: 'metric',
+    semanticType: 'currency',
+  });
+  await callService({
+    action: 'updateFieldMetadata',
+    dataSourceId,
+    columnName: 'revenue',
+    patch: { hidden: true },
+  });
+  const regions = {
+    name: 'Regions',
+    canonicalName: 'regions',
+    expression: 'count(region)',
+    semanticType: 'count',
+  };
+  const preview = await callService({
+    action: 'applyMetricCatalogue',
+    dataSourceId,
+    previewOnly: true,
+    definitions: { fields: [], metrics: [regions] },
+  });
+  expect(preview).toMatchObject({ definitions: { metrics: [regions] } });
 });

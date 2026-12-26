@@ -1,3 +1,4 @@
+import { formulaIdentifiers } from '#/query/formula';
 import { and, eq, sql } from 'drizzle-orm';
 import { fields, libraryMetrics, metricCatalogues } from '#/db/schema';
 import type { ApiRequest } from '#/api/contracts';
@@ -96,7 +97,7 @@ export async function planCatalogue(
       'defaultAggregation',
     ] as const) {
       const value = entry[property];
-      if (value === undefined) continue;
+      if (value === undefined || !value.trim()) continue;
       if (!overwrite && field[property] != null && field[property] !== '') preserved.push(property);
       else Object.assign(patch, { [property]: value });
     }
@@ -112,9 +113,6 @@ export async function planCatalogue(
     }
     if (preserved.length) changes.push(`Preserved ${field.columnName} · ${preserved.join(', ')}`);
   }
-  const validationFields = updated.filter(
-    (f) => !f.hidden && !ambiguous.has(slug(f.canonicalName)),
-  );
   const metrics = [];
   for (const entry of input.metrics) {
     const canonicalName = slug(entry.canonicalName);
@@ -123,7 +121,7 @@ export async function planCatalogue(
     );
     if (current && !overwrite) {
       changes.push(`Preserved ${current.name} · formula and format`);
-      if (current.description || !entry.description) continue;
+      if (current.description || !entry.description?.trim()) continue;
     }
     const metric =
       current && !overwrite
@@ -142,13 +140,31 @@ export async function planCatalogue(
       continue;
     }
     try {
+      // Calculated fields need their full dependency graph. Restrict only direct references.
+      const blocked = formulaIdentifiers(metric.expression, metric.formulaDialect).find((name) => {
+        const key = slug(name);
+        return ambiguous.has(key) || byName.get(key)?.hidden;
+      });
+      if (blocked) {
+        changes.push(
+          `Skipped ${entry.name} · ${ambiguous.has(slug(blocked)) ? 'ambiguous' : 'hidden'} field ${blocked}`,
+        );
+        continue;
+      }
+    } catch (error) {
+      changes.push(
+        `Skipped ${entry.name} · ${error instanceof Error ? error.message : 'Invalid formula'}`,
+      );
+      continue;
+    }
+    try {
       await connector.validateExpression(source, {
         kind: 'libraryMetric',
         expression: metric.expression,
         semanticType: metric.semanticType,
         formulaDialect: metric.formulaDialect,
         metadata: {
-          fields: validationFields,
+          fields: updated,
           calculatedFields: metadata.calculatedFields,
         },
       });
@@ -170,7 +186,7 @@ export async function planCatalogue(
       expression: metric.expression,
       formulaDialect: metric.formulaDialect ?? null,
       semanticType: metric.semanticType,
-      description: metric.description ?? null,
+      description: metric.description?.trim() || current?.description || null,
       updatedAt: new Date().toISOString(),
     });
   }
