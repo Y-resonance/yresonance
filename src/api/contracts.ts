@@ -85,12 +85,14 @@ export const apiRequestSchema = z.discriminatedUnion('action', [
   }),
   z.object({
     action: z.literal('addPage'),
+    parentId: z.string().min(1).optional(),
     hidden: z.boolean().default(false),
     dashboardId: z.string().min(1),
     name: z.string().trim().min(1),
   }),
   z.object({
     action: z.literal('updatePage'),
+    parentId: z.string().min(1).nullable().optional(),
     baseFilterIds: filterIdsSchema,
     filterIds: filterIdsSchema,
     hidden: z.boolean().optional(),

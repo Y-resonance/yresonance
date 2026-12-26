@@ -122,21 +122,21 @@ export function pageTools(options: WebMcpOptions) {
           {
             action: 'addPage',
             description:
-              'Add a named page, optionally hidden as a draft. Returns the stored dashboard.',
+              'Add a named page, optionally under parentId or hidden as a draft. Returns the stored dashboard.',
             readOnly: false,
             fixed,
           },
           {
             action: 'updatePage',
             description:
-              'Send current filterIds as baseFilterIds ([] if absent) and the full new filterIds ([] detaches all). On filter_conflict reread and reapply the change. Rename, hide, publish, or reorder a page using its zero-based position. Returns the stored dashboard.',
+              'Send current filterIds as baseFilterIds ([] if absent) and the full new filterIds ([] detaches all). On filter_conflict reread and reapply the change. Rename, hide, publish, or reorder a page using its zero-based sibling position. Set parentId to move the subtree, null for top level. Returns the stored dashboard.',
             readOnly: false,
             fixed,
           },
           {
             action: 'removePage',
             description:
-              'Permanently delete a page and its widgets. Populated pages require confirm: true. The last page cannot be removed. Returns the stored dashboard.',
+              'Delete a page and its widgets. Subpages move up one level. Populated pages require confirm: true. The last page cannot be removed. Returns the stored dashboard.',
             readOnly: false,
             fixed,
           },

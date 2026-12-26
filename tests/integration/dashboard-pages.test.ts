@@ -621,3 +621,73 @@ test('copying a table from a read-only dashboard leaves historical pivot names b
     expect(widget?.definition).not.toHaveProperty('metrics.0.pivotWidths');
   }
 });
+
+test('moving a branch preserves its children, rejects cycles and promotes children of removed or draft pages', async () => {
+  await signInToNewWorkspace();
+  const {
+    id: dashboardId,
+    pages: [root],
+  } = await createDashboard();
+  const other = await addPage(dashboardId, 'Other');
+  const nested = (await callService({
+    action: 'addPage',
+    dashboardId,
+    parentId: root.id,
+    name: 'July',
+  })) as DashboardDocument;
+  const july = nested.pages[1]!;
+  expect(july.name).toBe('July');
+  const added = (await callService({
+    action: 'addPage',
+    dashboardId,
+    parentId: july.id,
+    name: 'Awareness',
+  })) as DashboardDocument;
+  const child = added.pages[2]!;
+  await expectApiError(
+    callService({ action: 'updatePage', dashboardId, pageId: root.id, parentId: child.id }),
+    { status: 400, code: 'invalid_page_parent' },
+  );
+  const moved = (await callService({
+    action: 'updatePage',
+    dashboardId,
+    pageId: july.id,
+    parentId: other.id,
+    hidden: true,
+  })) as DashboardDocument;
+  expect(moved.pages.map((page) => page.id)).toEqual([root.id, other.id, july.id, child.id]);
+  const copy = (await callService({
+    action: 'duplicateDashboard',
+    dashboardId,
+    name: 'Copy',
+  })) as DashboardDocument;
+  expect(copy.pages[3]!.parentId).toBe(copy.pages[2]!.id);
+  const link = (await callService({
+    action: 'shareDashboard',
+    dashboardId,
+    operation: { kind: 'createLink' },
+  })) as { token: string };
+  const shared = (await callService({ action: 'getSharedDashboard', shareToken: link.token })) as {
+    dashboard: DashboardDocument;
+  };
+  expect(shared.dashboard.pages.map((page) => [page.id, page.parentId])).toEqual([
+    [root.id, undefined],
+    [other.id, undefined],
+    [child.id, other.id],
+  ]);
+  const removed = (await callService({
+    action: 'removePage',
+    dashboardId,
+    pageId: july.id,
+  })) as DashboardDocument;
+  expect(removed.pages[2]).toMatchObject({ id: child.id, parentId: other.id });
+  const promoted = (await callService({
+    action: 'updatePage',
+    dashboardId,
+    pageId: child.id,
+    parentId: null,
+    position: 0,
+  })) as DashboardDocument;
+  expect(promoted.pages[0].id).toBe(child.id);
+  expect(promoted.pages[0].parentId).toBeUndefined();
+});
