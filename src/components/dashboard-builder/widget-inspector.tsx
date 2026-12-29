@@ -406,7 +406,6 @@ export function WidgetSettings({
               field={'field' in fieldEditor ? fieldEditor.field : undefined}
               dimensionOnly={'select' in fieldEditor || fieldEditor.field?.role === 'dimension'}
               onSaved={async (saved) => {
-                await sourceQuery.refetch();
                 if ('select' in fieldEditor) fieldEditor.select(saved);
               }}
             />
