@@ -9,8 +9,7 @@ import {
 } from '#/data/backend-query';
 import type { AnalyticsDataBackend } from '#/data/analytics-data-backend';
 import { importManagedFile } from '#/data/file-ingestion.server';
-import { collectObjectPages, matchingSourceObjects } from '#/data/listing';
-import { headSourceObject, listSourceObjects } from '#/data/source.server';
+import { loadSourceObjects, resolveSourceObjects } from '#/data/source.server';
 import { dataSourceLocationReferencesKey } from '#/domain/datasource-upload';
 import { hashJson } from '#/domain/hash';
 import { describeDataSource, QueryEngineError, runPreparedQuery } from '#/query/duckdb.server';
@@ -35,18 +34,7 @@ export const duckdbFileConnector: AnalyticsDataBackend = {
       const { location } = dataSource;
       if (location.kind !== 'object' && location.kind !== 'prefix')
         throw new DatasourceError('invalid_query', 'DuckDB requires a file source.');
-      const objects =
-        location.kind === 'object'
-          ? [await headSourceObject(location.key)].filter((object) => object !== null)
-          : matchingSourceObjects(
-              await collectObjectPages((cursor) => listSourceObjects(location.key, cursor)),
-              location.format,
-            );
-      if (!objects.length)
-        throw new DatasourceError(
-          'datasource_source_not_found',
-          'No matching datasource files were found.',
-        );
+      const objects = await loadSourceObjects(location);
       const maximumObjectBytes = options?.maximumObjectBytes;
       if (
         maximumObjectBytes !== undefined &&
@@ -57,7 +45,10 @@ export const duckdbFileConnector: AnalyticsDataBackend = {
           'The uploaded file is larger than 100 MB.',
         );
       const version = await hashJson(objects.map((object) => [object.key, object.etag]));
-      return { version, ...(await describeDataSource({ ...dataSource, version })) };
+      const description = await describeDataSource({ ...dataSource, version }, (source, queryId) =>
+        resolveSourceObjects(source, queryId, objects),
+      );
+      return { version, ...description };
     } catch (error) {
       if (error instanceof DatasourceError) throw error;
       throw new DatasourceError(

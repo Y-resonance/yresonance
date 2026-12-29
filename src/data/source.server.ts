@@ -95,27 +95,23 @@ export async function resolveDataSource(dataSource: DataSourceRecord, queryId: s
   const location = dataSource.location;
   if (location.kind !== 'object' && location.kind !== 'prefix')
     throw new Error('File source required.');
-  if (!usesR2()) {
-    const keys =
-      location.kind === 'object'
-        ? [location.key]
-        : matchingSourceObjects(
-            await collectObjectPages((cursor) => listSourceObjects(location.key, cursor)),
-            location.format,
-          ).map((object) => object.key);
-    if (!keys.length)
-      throw new DatasourceError(
-        'datasource_source_not_found',
-        'No matching datasource files were found.',
-      );
-    return {
-      sql: compileSourceSqlFromBaseUrl(dataSource, settings().QUERY_DATA_SOURCE_BASE_URL, keys),
-      sourceBytes: 0,
-      objectKeys: keys,
-      queryBudgetId: undefined,
-    };
-  }
+  if (!usesR2() && location.kind === 'object')
+    return resolveLocalSource(dataSource, [location.key]);
+  return resolveSourceObjects(dataSource, queryId, await loadSourceObjects(location));
+}
 
+function resolveLocalSource(dataSource: DataSourceRecord, keys: string[]) {
+  return {
+    sql: compileSourceSqlFromBaseUrl(dataSource, settings().QUERY_DATA_SOURCE_BASE_URL, keys),
+    sourceBytes: 0,
+    objectKeys: keys,
+    queryBudgetId: undefined,
+  };
+}
+
+export async function loadSourceObjects(
+  location: Extract<DataSourceRecord['location'], { kind: 'object' | 'prefix' }>,
+) {
   const objects =
     location.kind === 'object'
       ? [await headSourceObject(location.key)].filter((item) => item !== null)
@@ -128,6 +124,17 @@ export async function resolveDataSource(dataSource: DataSourceRecord, queryId: s
       'datasource_source_not_found',
       'No matching datasource files were found.',
     );
+  return objects;
+}
+
+export async function resolveSourceObjects(
+  dataSource: DataSourceRecord,
+  queryId: string,
+  objects: SourceObject[],
+) {
+  const objectKeys = objects.map((object) => object.key);
+  if (!usesR2()) return resolveLocalSource(dataSource, objectKeys);
+
   const sourceBytes = objects.reduce((total, object) => total + object.size, 0);
   if (sourceBytes > MAX_QUERY_SOURCE_BYTES)
     throw new DatasourceError(
@@ -149,7 +156,7 @@ export async function resolveDataSource(dataSource: DataSourceRecord, queryId: s
   return {
     sql: compileSourceSqlFromUrls(dataSource, urls),
     sourceBytes,
-    objectKeys: objects.map((object) => object.key),
+    objectKeys,
     queryBudgetId: queryId,
   };
 }

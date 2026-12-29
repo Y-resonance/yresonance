@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SourceListing, SourceObject } from '#/data/source.server';
 import { defaultDateRange, type DashboardDocument } from '#/domain/schema';
 import type { DataSourceRecord, FieldRecord } from '#/query/types';
 import {
@@ -9,30 +10,11 @@ import {
 } from './contract';
 
 const mocks = vi.hoisted(() => ({
-  describeDataSource: vi.fn<
-    (dataSource: DataSourceRecord) => Promise<{
-      description: Array<{ column_name: string; column_type: string }>;
-      samples: Record<string, unknown>[];
-    }>
-  >(),
-  headSourceObject: vi.fn<
-    (key: string) => Promise<{
-      key: string;
-      size: number;
-      etag: string;
-      uploaded: Date;
-    } | null>
-  >(),
-  listSourceObjects: vi.fn<
-    (
-      prefix?: string,
-      cursor?: string,
-    ) => Promise<{
-      objects: Array<{ key: string; size: number; etag: string; uploaded: Date }>;
-      truncated: boolean;
-      cursor?: string;
-    }>
-  >(),
+  head: vi.fn<(key: string) => Promise<SourceObject | null>>(),
+  list: vi.fn<(options: { cursor?: string }) => Promise<SourceListing>>(),
+  fetch: vi.fn<(_workspaceId: string, request: Request) => Promise<Response>>(),
+  createBudget: vi.fn<(queryId: string, workspaceId: string) => Promise<void>>(),
+  finishBudget: vi.fn<(queryId: string) => Promise<number>>().mockResolvedValue(0),
   runPreparedQuery:
     vi.fn<
       (
@@ -42,14 +24,26 @@ const mocks = vi.hoisted(() => ({
     >(),
 }));
 
-vi.mock('#/platform/settings', () => ({ settings: () => ({ R2_BUCKET_NAME: 'test-bucket' }) }));
-vi.mock('#/data/source.server', () => ({
-  headSourceObject: mocks.headSourceObject,
-  listSourceObjects: mocks.listSourceObjects,
+vi.mock('#/platform/settings', () => ({
+  settings: () => ({
+    R2_BUCKET_NAME: 'test-bucket',
+    DATA_SOURCE_BASE_URL: 'r2://test-bucket',
+    INTERNAL_R2_SIGNING_SECRET: 'test-secret',
+  }),
 }));
-vi.mock('#/query/duckdb.server', () => ({
-  describeDataSource: mocks.describeDataSource,
-  QueryEngineError: class QueryEngineError extends Error {},
+vi.mock('#/platform/index.server', () => ({
+  platform: {
+    storage: { head: mocks.head, list: mocks.list },
+    queryEngine: { url: () => 'http://engine.test', fetch: mocks.fetch },
+  },
+}));
+vi.mock(import('#/data/internal-r2'), async (original) => ({
+  ...(await original()),
+  createQueryReadBudget: mocks.createBudget,
+  finishQueryReadBudget: mocks.finishBudget,
+}));
+vi.mock('#/query/duckdb.server', async (original) => ({
+  ...(await original<typeof import('#/query/duckdb.server')>()),
   runPreparedQuery: mocks.runPreparedQuery,
 }));
 
@@ -120,6 +114,13 @@ const widgetQuery: WidgetDatasourceQuery = {
 describe('duckdb-file datasource connector', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.fetch.mockImplementation(async () =>
+      Response.json({
+        ok: true,
+        data: { description: [{ column_name: 'MediaCost', column_type: 'DOUBLE' }], samples: [] },
+        metrics: { queryDurationMs: 1, resultBytes: 100 },
+      }),
+    );
   });
 
   it('executes the existing file datasource from a domain widget definition', async () => {
@@ -162,15 +163,11 @@ describe('duckdb-file datasource connector', () => {
   });
 
   it('inspects a file and returns a stable source version', async () => {
-    mocks.headSourceObject.mockResolvedValue({
+    mocks.head.mockResolvedValue({
       key: 'ws/workspace/report.csv',
       size: 128,
       etag: 'etag-1',
       uploaded: new Date('2026-08-31T00:00:00.000Z'),
-    });
-    mocks.describeDataSource.mockResolvedValue({
-      description: [{ column_name: 'MediaCost', column_type: 'DOUBLE' }],
-      samples: [{ MediaCost: 42 }],
     });
     const pending = {
       id: dataSource.id,
@@ -185,10 +182,34 @@ describe('duckdb-file datasource connector', () => {
 
     expect(first.version).toBe(second.version);
     expect(first.description).toEqual([{ column_name: 'MediaCost', column_type: 'DOUBLE' }]);
-    expect(mocks.describeDataSource).toHaveBeenCalledWith({
-      ...pending,
-      version: first.version,
+    expect(mocks.head).toHaveBeenCalledTimes(2);
+  });
+
+  it('lists each prefix page once when describing the matching files', async () => {
+    const file = { size: 128, uploaded: new Date(), etag: 'etag' };
+    mocks.list.mockImplementation(async ({ cursor }) =>
+      cursor
+        ? { objects: [{ ...file, key: 'reports/b.csv' }], truncated: false }
+        : {
+            objects: [
+              { ...file, key: 'reports/a.csv' },
+              { ...file, key: 'reports/c.txt' },
+            ],
+            truncated: true,
+            cursor: 'next',
+          },
+    );
+    await duckdbFileConnector.inspect({
+      ...dataSource,
+      location: { kind: 'prefix', key: 'reports/', format: 'csv' },
     });
+    expect(mocks.list).toHaveBeenCalledTimes(2);
+    expect(mocks.head).not.toHaveBeenCalled();
+    const request = mocks.fetch.mock.calls[0]![1];
+    const queryId = request.headers.get('x-yresonance-query-id');
+    expect(mocks.createBudget).toHaveBeenCalledWith(queryId, dataSource.workspaceId);
+    expect(mocks.finishBudget).toHaveBeenCalledWith(queryId);
+    expect((await request.text()).match(/\/capability\//gu)).toHaveLength(2);
   });
 
   it('rejects an unsupported persisted connector type', () => {
@@ -200,5 +221,3 @@ describe('duckdb-file datasource connector', () => {
     );
   });
 });
-
-vi.mock('#/platform/index.server', () => ({ platform: {} }));
