@@ -413,3 +413,17 @@ test('undo skips a filter creation another tab linked and reaches the earlier st
   });
   expect(await storedWidgets(dashboardId)).toHaveLength(1);
 });
+
+test('an expired session still belongs to its original editor', async () => {
+  const { dashboard, asOwner, asColleague } = await sharedDashboard();
+  const sync = (leave = false) =>
+    inTab(ownerTab, { action: 'syncPresence', dashboardId: dashboard.id, claims: [], leave });
+  await sync();
+  later();
+  asColleague();
+  for (const leave of [false, true])
+    await expect(sync(leave)).rejects.toMatchObject({ status: 403, code: 'session_mismatch' });
+  asOwner();
+  expect(await sync()).toMatchObject({ joined: true });
+  expect(await sync()).toMatchObject({ joined: false });
+});
