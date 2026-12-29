@@ -1,5 +1,5 @@
 import { useDebouncedValue } from '#/lib/use-debounced-value';
-import { useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { SuggestionInput } from './ui/suggestion-input';
 import { Calendar } from './ui/calendar';
 import { Popover, PopoverTrigger, PopoverContent } from './ui/popover';
@@ -12,11 +12,13 @@ import {
   filterUses,
   groups,
   linkedFilters,
+  missingField,
+  missingValue,
   operators,
   type Condition,
 } from '#/domain/filters';
 import type { DashboardDocument, DashboardPage, NamedFilter } from '#/domain/schema';
-import { type WidgetFilter } from '#/domain/widget-editing';
+import { filterConditionValues, type WidgetFilter } from '#/domain/widget-editing';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { SelectField } from '#/components/ui/select-field';
@@ -65,6 +67,14 @@ export function WidgetFilters(props: Target & { widget: NonNullable<Target['widg
   );
 }
 
+function draftCell(condition: Condition = { fieldId: '', operator: 'equals' }) {
+  return { key: crypto.randomUUID(), condition };
+}
+
+function draftRow(conditions?: Condition[]) {
+  return { key: crypto.randomUUID(), cells: conditions?.map(draftCell) ?? [draftCell()] };
+}
+
 type Mode = 'new' | 'edit' | 'inline' | 'promote';
 export function FilterDialog({
   dashboard,
@@ -92,8 +102,9 @@ export function FilterDialog({
   const [draftId, setDraftId] = useState('');
   const [savedDraft, setSavedDraft] = useState<{ snapshot: string; revision?: string }>();
   const [editing, setEditing] = useState<NamedFilter>();
-  const [rows, setRows] = useState<Condition[][]>([]);
+  const [rows, setRows] = useState<ReturnType<typeof draftRow>[]>([]);
   const [error, setError] = useState('');
+  const [reveal, setReveal] = useState(0);
   const [busy, setBusy] = useState(false);
   const ids = (definition ? definition.filterIds : page.filterIds) ?? [];
   const library = dashboard.filterLibrary ?? [];
@@ -103,7 +114,6 @@ export function FilterDialog({
     { enabled: !!source && !!mode },
   );
   const fields = [...(metadata.data?.fields ?? []), ...(metadata.data?.calculatedFields ?? [])];
-  const blank: Condition = { fieldId: '', operator: 'equals' };
   function start(next: Mode, saved?: NamedFilter) {
     setDraftId(saved?.id ?? crypto.randomUUID());
     setSavedDraft(undefined);
@@ -116,9 +126,11 @@ export function FilterDialog({
     setRows(
       filter
         ? groups(filter).flatMap((group) =>
-            group.connector === 'and' ? group.conditions.map((c) => [c]) : [group.conditions],
+            group.connector === 'and'
+              ? group.conditions.map((c) => draftRow([c]))
+              : [draftRow(group.conditions)],
           )
-        : [[blank]],
+        : [draftRow()],
     );
   }
   async function run(operation: () => Promise<unknown>) {
@@ -146,12 +158,17 @@ export function FilterDialog({
     if (!(await widget.save({ ...widget.definition, filterIds })))
       throw new Error('Could not update widget filters.');
   }
-  const group = (conditions: Condition[]) => ({ connector: 'or' as const, conditions });
+  const group = (row: ReturnType<typeof draftRow> | undefined) => ({
+    connector: 'or' as const,
+    conditions: row?.cells.map((cell) => cell.condition) ?? [],
+  });
   const draft: WidgetFilter =
     mode === 'promote' && definition?.filter
       ? definition.filter
-      : { ...group(rows[0] ?? []), and: rows.slice(1).map(group) };
+      : { ...group(rows[0]), and: rows.slice(1).map(group) };
   const invalid = filterError(draft, fields);
+  const disabled = !!invalid || (mode !== 'inline' && !name.trim());
+  const inlineError = mode !== 'promote' && (invalid === missingField || invalid === missingValue);
   async function save(libraryOnly = false) {
     if (mode === 'inline' && widget) {
       if (!(await widget.save({ ...widget.definition, filter: draft })))
@@ -292,10 +309,19 @@ export function FilterDialog({
           ) : (
             <>
               {mode !== 'inline' && (
-                <label className="grid gap-1">
-                  Filter name
-                  <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} />
-                </label>
+                <RequiredField label="Filter name" missing={!name.trim()} reveal={reveal}>
+                  {(props) => (
+                    <label className="grid gap-1">
+                      Filter name
+                      <Input
+                        {...props}
+                        autoFocus
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                      />
+                    </label>
+                  )}
+                </RequiredField>
               )}
               {mode === 'new' && !savedDraft && !busy && sourceIds.length > 1 && (
                 <FieldPicker
@@ -307,7 +333,7 @@ export function FilterDialog({
                   }))}
                   onChange={(id) => {
                     setSource(id);
-                    setRows([[blank]]);
+                    setRows([draftRow()]);
                   }}
                 />
               )}
@@ -317,51 +343,56 @@ export function FilterDialog({
                 </p>
               )}
               {mode !== 'promote' &&
-                rows.map((row, i) => (
-                  <div key={i} className="grid gap-2">
-                    {i > 0 && <strong className="text-xs">AND</strong>}
-                    {row.map((condition, j) => (
-                      <div key={j} className="grid gap-2">
-                        {j > 0 && <span className="text-xs text-muted-foreground">OR</span>}
-                        <ConditionRow
-                          {...{ dashboardId, source, fields, condition }}
-                          change={(c) =>
-                            setRows(
-                              rows.map((r, k) =>
-                                k === i ? r.map((cell, n) => (n === j ? c : cell)) : r,
-                              ),
-                            )
-                          }
-                          remove={
-                            rows.length + row.length > 2
-                              ? () =>
-                                  setRows(
-                                    rows
-                                      .map((r, k) => (k === i ? r.filter((_, n) => n !== j) : r))
-                                      .filter((r) => r.length),
-                                  )
-                              : undefined
-                          }
-                        />
-                      </div>
-                    ))}
-                    <Button
-                      className="justify-self-start"
-                      variant="ghost"
-                      size="xs"
-                      onClick={() => setRows(rows.map((r, k) => (k === i ? [...r, blank] : r)))}
-                    >
-                      <Plus />
-                      OR
-                    </Button>
-                  </div>
-                ))}
+                rows.map((row, i) => {
+                  function update(cells: typeof row.cells) {
+                    setRows(
+                      rows
+                        .map((r) => (r === row ? { ...row, cells } : r))
+                        .filter((r) => r.cells.length),
+                    );
+                  }
+                  return (
+                    <div key={row.key} className="grid gap-2">
+                      {i > 0 && <strong className="text-xs">AND</strong>}
+                      {row.cells.map(({ key, condition }, j) => (
+                        <div key={key} className="grid gap-2">
+                          {j > 0 && <span className="text-xs text-muted-foreground">OR</span>}
+                          <ConditionRow
+                            {...{ dashboardId, source, fields, condition, reveal }}
+                            fieldsLoaded={!!metadata.data}
+                            change={(next) =>
+                              update(
+                                row.cells.map((cell) =>
+                                  cell.key === key ? { ...cell, condition: next } : cell,
+                                ),
+                              )
+                            }
+                            remove={
+                              rows.length + row.cells.length > 2
+                                ? () => update(row.cells.filter((cell) => cell.key !== key))
+                                : undefined
+                            }
+                          />
+                        </div>
+                      ))}
+                      <Button
+                        className="justify-self-start"
+                        variant="ghost"
+                        size="xs"
+                        onClick={() => update([...row.cells, draftCell()])}
+                      >
+                        <Plus />
+                        OR
+                      </Button>
+                    </div>
+                  );
+                })}
               {mode !== 'promote' && (
                 <Button
                   variant="outline"
                   className="justify-self-start"
                   size="sm"
-                  onClick={() => setRows([...rows, [blank]])}
+                  onClick={() => setRows([...rows, draftRow()])}
                 >
                   <Plus />
                   AND group
@@ -370,7 +401,9 @@ export function FilterDialog({
               {metadata.isError ? (
                 <p role="alert">Could not load fields.</p>
               ) : (
-                invalid && metadata.data && <p className="text-muted-foreground">{invalid}</p>
+                invalid &&
+                !inlineError &&
+                metadata.data && <p className="text-muted-foreground">{invalid}</p>
               )}
               <DialogFooter>
                 {editing && !uses.length && (
@@ -395,21 +428,25 @@ export function FilterDialog({
                 >
                   Back
                 </Button>
-                {mode === 'new' && (
-                  <Button
-                    variant="outline"
-                    disabled={!!invalid || !name.trim()}
-                    onClick={() => run(() => save(true))}
-                  >
-                    Save to library only
-                  </Button>
-                )}
-                <Button
-                  disabled={!!invalid || (mode !== 'inline' && !name.trim())}
-                  onClick={() => run(save)}
+                <div
+                  className="flex flex-col-reverse gap-2 sm:flex-row"
+                  onPointerEnter={() => {
+                    if (disabled) setReveal((count) => count + 1);
+                  }}
                 >
-                  {mode === 'new' ? 'Save and attach' : 'Save filter'}
-                </Button>
+                  {mode === 'new' && (
+                    <Button
+                      variant="outline"
+                      disabled={disabled}
+                      onClick={() => run(() => save(true))}
+                    >
+                      Save to library only
+                    </Button>
+                  )}
+                  <Button disabled={disabled} onClick={() => run(save)}>
+                    {mode === 'new' ? 'Save and attach' : 'Save filter'}
+                  </Button>
+                </div>
               </DialogFooter>
             </>
           )}
@@ -421,6 +458,48 @@ export function FilterDialog({
         </fieldset>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function RequiredField({
+  list = false,
+  label,
+  missing,
+  reveal,
+  children,
+}: {
+  list?: boolean;
+  label: string;
+  missing: boolean;
+  reveal: number;
+  children: (props: { 'aria-invalid': boolean; 'aria-describedby'?: string }) => ReactNode;
+}) {
+  const id = useId();
+  const [touched, setTouched] = useState(false);
+  // A save hover only reveals fields that already existed at the time.
+  const [initialReveal] = useState(reveal);
+  const show = missing && (touched || reveal !== initialReveal);
+  return (
+    <div
+      className="grid min-w-0 flex-1 gap-1"
+      onBlur={({ currentTarget, relatedTarget, target }) => {
+        if (currentTarget.contains(relatedTarget) && !(list && target instanceof HTMLInputElement))
+          return;
+        // Focus can move into a picker rendered through a portal.
+        const popup = currentTarget
+          .querySelector('[aria-expanded="true"]')
+          ?.getAttribute('aria-controls');
+        if (popup && document.getElementById(popup)?.contains(relatedTarget)) return;
+        setTouched(true);
+      }}
+    >
+      {children({ 'aria-invalid': show, 'aria-describedby': show ? id : undefined })}
+      {show && (
+        <span id={id} className="text-xs text-destructive">
+          {label} is required
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -469,14 +548,18 @@ function ConditionRow({
   dashboardId,
   source,
   fields,
+  fieldsLoaded,
   condition: c,
+  reveal,
   change,
   remove,
 }: {
   dashboardId: string;
   source: string;
   fields: SourceField[];
+  fieldsLoaded: boolean;
   condition: Condition;
+  reveal: number;
   change: (c: Condition) => void;
   remove?: () => void;
 }) {
@@ -485,9 +568,13 @@ function ConditionRow({
   if (!options.includes(c.operator)) options.push(c.operator);
   const list = c.operator === 'in' || c.operator === 'notIn';
   const range = c.operator === 'between';
-  const values: unknown[] = Array.isArray(c.value) ? c.value : [c.value ?? ''];
+  const values: unknown[] = Array.isArray(c.value)
+    ? c.value.length
+      ? c.value
+      : ['']
+    : [c.value ?? ''];
   return (
-    <div className="grid min-w-0 items-end gap-2 sm:grid-cols-[auto_minmax(0,1fr)_auto_minmax(0,1fr)_2rem]">
+    <div className="grid min-w-0 items-start gap-2 sm:pt-7 sm:grid-cols-[auto_minmax(0,1fr)_auto_minmax(0,1fr)_2rem]">
       <SelectField
         aria-label="Include or exclude"
         value={c.exclude ? 'exclude' : 'include'}
@@ -497,14 +584,25 @@ function ConditionRow({
           { value: 'exclude', label: 'Exclude' },
         ]}
       />
-      <FieldPicker
-        label="Field"
-        value={c.fieldId}
-        fields={fieldChoices(fields)}
-        onChange={(fieldId) =>
-          change({ fieldId, typed: true, exclude: c.exclude, operator: 'equals' })
-        }
-      />
+      <div className="sm:-mt-7">
+        <RequiredField
+          label="Field"
+          missing={!c.fieldId || (fieldsLoaded && !fields.some((f) => f.id === c.fieldId))}
+          reveal={reveal}
+        >
+          {(props) => (
+            <FieldPicker
+              {...props}
+              label="Field"
+              value={c.fieldId}
+              fields={fieldChoices(fields)}
+              onChange={(fieldId) =>
+                change({ fieldId, typed: true, exclude: c.exclude, operator: 'equals' })
+              }
+            />
+          )}
+        </RequiredField>
+      </div>
       <SelectField
         aria-label="Operator"
         value={c.operator}
@@ -519,7 +617,7 @@ function ConditionRow({
                 : operators[op],
         }))}
       />
-      <div className="grid gap-1">
+      <div key={JSON.stringify([c.fieldId, c.operator])} className="grid gap-1">
         {range
           ? ['From', 'To'].map((label, i) => {
               const value = String(values[i] ?? '');
@@ -529,51 +627,68 @@ function ConditionRow({
                 change({ ...c, value: updated });
               }
               return (
-                <div key={label} className="flex items-center gap-1">
-                  <span className="w-9 shrink-0 text-xs text-muted-foreground">{label}</span>
-                  <Input
-                    aria-label={label}
-                    type={type === 'date' ? 'text' : 'number'}
-                    value={value}
-                    onChange={(e) => update(e.target.value)}
-                  />
-                  {type === 'date' && <DateButton label={label} value={value} change={update} />}
-                </div>
+                <RequiredField key={label} label={label} missing={!value.trim()} reveal={reveal}>
+                  {(props) => (
+                    <div className="flex items-center gap-1">
+                      <span className="w-9 shrink-0 text-xs text-muted-foreground">{label}</span>
+                      <Input
+                        {...props}
+                        aria-label={label}
+                        type={type === 'date' ? 'text' : 'number'}
+                        value={value}
+                        onChange={(e) => update(e.target.value)}
+                      />
+                      {type === 'date' && (
+                        <DateButton label={label} value={value} change={update} />
+                      )}
+                    </div>
+                  )}
+                </RequiredField>
               );
             })
           : c.operator !== 'isEmpty' &&
             c.operator !== 'isNotEmpty' && (
               <>
-                {(list ? values : [c.value ?? '']).map((value, index) => (
-                  <div className="flex gap-1" key={index}>
-                    <ValueInput
-                      dashboardId={dashboardId}
-                      source={source}
-                      fieldId={c.fieldId}
-                      date={type === 'date'}
-                      regex={c.operator.startsWith('regex')}
-                      value={String(value)}
-                      change={(next) =>
-                        change({
-                          ...c,
-                          value: list ? values.map((v, i) => (i === index ? next : v)) : next,
-                        })
-                      }
-                    />
-                    {list && values.length > 1 && (
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label="Remove value"
-                        onClick={() =>
-                          change({ ...c, value: values.filter((_, i) => i !== index) })
-                        }
-                      >
-                        <X />
-                      </Button>
-                    )}
-                  </div>
-                ))}
+                <RequiredField
+                  list={list}
+                  label={list && values.length > 1 ? 'At least one value' : 'Value'}
+                  missing={!filterConditionValues(c).length}
+                  reveal={reveal}
+                >
+                  {(props) =>
+                    (list ? values : [c.value ?? '']).map((value, index) => (
+                      <div className="flex min-w-0 gap-1" key={index}>
+                        <ValueInput
+                          {...props}
+                          dashboardId={dashboardId}
+                          source={source}
+                          fieldId={c.fieldId}
+                          date={type === 'date'}
+                          regex={c.operator.startsWith('regex')}
+                          value={String(value)}
+                          change={(next) =>
+                            change({
+                              ...c,
+                              value: list ? values.map((v, i) => (i === index ? next : v)) : next,
+                            })
+                          }
+                        />
+                        {list && values.length > 1 && (
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label="Remove value"
+                            onClick={() =>
+                              change({ ...c, value: values.filter((_, i) => i !== index) })
+                            }
+                          >
+                            <X />
+                          </Button>
+                        )}
+                      </div>
+                    ))
+                  }
+                </RequiredField>
                 {list && (
                   <Button
                     variant="ghost"
@@ -604,12 +719,15 @@ function ValueInput({
   regex,
   value,
   change,
+  ...validation
 }: {
   dashboardId: string;
   source: string;
   fieldId: string;
   date: boolean;
   regex: boolean;
+  'aria-invalid': boolean;
+  'aria-describedby'?: string;
   value: string;
   change: (value: string) => void;
 }) {
@@ -623,6 +741,7 @@ function ValueInput({
   return (
     <>
       <SuggestionInput
+        {...validation}
         aria-label="Value"
         placeholder="Value"
         items={suggestions.data?.values.map(String) ?? []}
