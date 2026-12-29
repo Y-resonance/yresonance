@@ -7,7 +7,7 @@ import type {
   WidgetDefinition,
 } from '#/domain/schema';
 import { semanticTypeLabel } from '#/domain/datasource-fields';
-import { expressionMetricName } from '#/domain/query-result';
+import { expressionMetricName, widgetDimensions, widgetMetrics } from '#/domain/query-result';
 import { resolveDateRange } from '#/domain/dates';
 import {
   filterConditionValues,
@@ -221,32 +221,6 @@ function dimensionExpression(
       ? `CAST(${expression} AS DATE)`
       : `DATE_TRUNC(CAST(${expression} AS DATE), ${granularity === 'week' ? 'WEEK(MONDAY)' : granularity.toUpperCase()})`;
   return granularity === 'raw' ? expression : `DATE_TRUNC('${granularity}', ${expression})`;
-}
-
-function widgetDimensions(definition: WidgetDefinition) {
-  if (definition.type === 'line' || definition.type === 'combo') return [definition.dimension];
-  if (definition.type === 'bar' || definition.type === 'pie') {
-    return [
-      definition.dimension,
-      ...(definition.breakdownDimension ? [definition.breakdownDimension] : []),
-    ];
-  }
-  return definition.type === 'table'
-    ? [...definition.dimensions, ...(definition.pivotDimension ? [definition.pivotDimension] : [])]
-    : [];
-}
-
-function widgetMetrics(definition: WidgetDefinition) {
-  if (
-    definition.type === 'scorecard' ||
-    definition.type === 'gauge' ||
-    definition.type === 'bar' ||
-    definition.type === 'pie'
-  )
-    return [definition.metric];
-  return definition.type === 'line' || definition.type === 'combo' || definition.type === 'table'
-    ? definition.metrics
-    : [];
 }
 
 function metricExpression(

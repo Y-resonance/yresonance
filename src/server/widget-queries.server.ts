@@ -18,11 +18,11 @@ import { activeDashboardPage } from '#/domain/dashboard-pages';
 import { recordProductMetric } from '#/observability';
 import {
   mergeControlState,
-  controlDefaultValues,
+  defaultControlState,
   singleValueControlWithMultipleSelections,
 } from '#/domain/control-state';
 import { loadQueryMetadata, loadQueryContext } from './records.server';
-import { queryResultColumns } from '#/domain/query-result';
+import { queryResultColumns, widgetDimensions, widgetMetrics } from '#/domain/query-result';
 import {
   comparisonDateRange,
   invalidRangeMessage,
@@ -466,25 +466,6 @@ async function options(
     }),
   );
   return { values: rows.map((row) => normalize(row.value)) };
-}
-
-export function defaultControlState(dashboard: DashboardDocument): ControlState {
-  const dateControl = dashboardControlWidgets(dashboard).find(
-    (widget) => widget.definition.type === 'dateControl',
-  );
-  const values = Object.fromEntries(
-    dashboardControlWidgets(dashboard).flatMap((widget) =>
-      widget.definition.type === 'control' && controlDefaultValues(widget)?.length
-        ? [[widget.id, controlDefaultValues(widget)]]
-        : [],
-    ),
-  );
-  return {
-    ...(dateControl?.definition.type === 'dateControl'
-      ? { dateRange: dateControl.definition.defaultDateRange ?? dashboard.defaultDateRange }
-      : {}),
-    ...(Object.keys(values).length ? { values } : {}),
-  };
 }
 
 export async function validateDefinition(
@@ -979,29 +960,17 @@ function definitionFieldIds(definition: WidgetDefinition) {
     ids.push(definition.pivotDimension.fieldId);
   if ('breakdownDimension' in definition && definition.breakdownDimension)
     ids.push(definition.breakdownDimension.fieldId);
-  const metrics =
-    'metric' in definition
-      ? [definition.metric]
-      : 'metrics' in definition
-        ? definition.metrics
-        : [];
   ids.push(
-    ...metrics.flatMap((metric) => (metric.source.kind === 'field' ? [metric.source.fieldId] : [])),
+    ...widgetMetrics(definition).flatMap((metric) =>
+      metric.source.kind === 'field' ? [metric.source.fieldId] : [],
+    ),
   );
   return ids;
 }
 
 function definitionDimensions(definition: WidgetDefinition) {
-  if (definition.type === 'line')
-    return [definition.dimension, ...(definition.drillDimensions ?? [])];
-  if (definition.type === 'combo') return [definition.dimension];
-  if (definition.type === 'bar' || definition.type === 'pie')
-    return [
-      definition.dimension,
-      ...(definition.breakdownDimension ? [definition.breakdownDimension] : []),
-      ...(definition.drillDimensions ?? []),
-    ];
-  return definition.type === 'table'
-    ? [...definition.dimensions, ...(definition.pivotDimension ? [definition.pivotDimension] : [])]
-    : [];
+  const dimensions = widgetDimensions(definition);
+  return 'drillDimensions' in definition && definition.drillDimensions
+    ? [...dimensions, ...definition.drillDimensions]
+    : dimensions;
 }

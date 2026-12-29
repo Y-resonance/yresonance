@@ -1,6 +1,25 @@
 import { dashboardControlWidgets } from '#/domain/schema';
 import type { ControlState, DashboardDocument, DashboardWidget } from './schema';
 
+export function defaultControlState(dashboard: DashboardDocument): ControlState {
+  const dateControl = dashboardControlWidgets(dashboard).find(
+    (widget) => widget.definition.type === 'dateControl',
+  );
+  const values = Object.fromEntries(
+    dashboardControlWidgets(dashboard).flatMap((widget) =>
+      widget.definition.type === 'control' && controlDefaultValues(widget)?.length
+        ? [[widget.id, controlDefaultValues(widget)]]
+        : [],
+    ),
+  );
+  return {
+    ...(dateControl?.definition.type === 'dateControl'
+      ? { dateRange: dateControl.definition.defaultDateRange ?? dashboard.defaultDateRange }
+      : {}),
+    ...(Object.keys(values).length ? { values } : {}),
+  };
+}
+
 export function mergeControlState(defaults: ControlState, input?: ControlState): ControlState {
   return {
     ...defaults,

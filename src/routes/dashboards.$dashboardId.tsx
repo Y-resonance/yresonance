@@ -1,3 +1,4 @@
+import { defaultControlState } from '#/domain/control-state';
 import { DashboardActionTooltip } from '#/components/dashboard-action-tooltip';
 import { useFailedText } from '#/components/dashboard-builder/text-drafts';
 import { actionFailed } from '#/components/action-feedback';
@@ -18,11 +19,7 @@ import { Alert, AlertDescription } from '#/components/ui/alert';
 import type { DashboardSaveStatus } from '#/components/dashboard-builder';
 import { type DashboardPayload, useDashboardPayload } from '#/components/dashboard-payload';
 import { DashboardSharing } from '#/components/dashboard-sharing';
-import {
-  DashboardView,
-  dashboardDateControlRange,
-  initialControlState,
-} from '#/components/dashboard-view';
+import { DashboardView, dashboardDateControlRange } from '#/components/dashboard-view';
 import { DataAvailability } from '#/components/data-availability';
 import { DuplicateDashboard } from '#/components/duplicate-dashboard';
 import { ErrorState, LoadingState } from '#/components/request-state';
@@ -116,7 +113,7 @@ function DashboardContent() {
         if (isCurrent?.() === false) return;
         if (controlDashboardIdRef.current !== loaded.dashboard.id) {
           controlDashboardIdRef.current = loaded.dashboard.id;
-          setBuilderControlState(initialControlState(loaded.dashboard));
+          setBuilderControlState(defaultControlState(loaded.dashboard));
         }
         dashboardQuery.setData((current) => ({
           ...loaded,
@@ -143,7 +140,7 @@ function DashboardContent() {
   useEffect(() => {
     if (payload && controlDashboardIdRef.current !== payload.dashboard.id) {
       controlDashboardIdRef.current = payload.dashboard.id;
-      setBuilderControlState(initialControlState(payload.dashboard));
+      setBuilderControlState(defaultControlState(payload.dashboard));
     }
   }, [payload]);
   // Agent tools can change inputs that widget definitions do not carry (timezone, default date
