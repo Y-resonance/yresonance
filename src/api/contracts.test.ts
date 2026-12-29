@@ -57,12 +57,15 @@ describe('calculated field API contracts', () => {
       expression: 'cost * 0.8',
     };
     expect(apiRequestSchema.safeParse(validation).success).toBe(true);
-    expect(
-      apiRequestSchema.safeParse({ ...validation, action: 'previewCalculatedFieldValues' }).success,
-    ).toBe(false);
-    expect(
-      apiRequestSchema.safeParse({ ...validation, action: 'upsertCalculatedField' }).success,
-    ).toBe(false);
+    for (const request of [
+      { ...validation, action: 'previewCalculatedFieldValues' },
+      { ...validation, action: 'upsertCalculatedField', role: 'metric' },
+    ]) {
+      expect(apiRequestSchema.safeParse(request).success).toBe(false);
+      expect(apiRequestSchema.safeParse({ ...request, semanticType: 'currency' }).success).toBe(
+        true,
+      );
+    }
   });
 });
 

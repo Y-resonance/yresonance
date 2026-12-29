@@ -83,6 +83,7 @@ test('shared exports keep the visible table page and read every authorized file 
     await open();
     await select('Export');
     const download = page.waitForEvent('download');
+    requests.length = 0;
     await select(format);
     const file = await download;
     if (format === 'Excel') {
@@ -90,7 +91,7 @@ test('shared exports keep the visible table page and read every authorized file 
         expect.objectContaining({ widgetId: table.id, shareToken: 'token_demo' }),
       ]);
     } else {
-      expect(requests.slice(-3)).toEqual([0, 1, 2]);
+      expect(requests).toEqual([0, 1, 2]);
       expect(file.suggestedFilename()).toMatch(/\.csv$/);
       const csv = await readFile(await file.path(), 'utf8');
       expect(csv.split('\r\n')).toHaveLength(126);
