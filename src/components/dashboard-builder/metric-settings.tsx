@@ -149,7 +149,7 @@ export function MetricSettings({
       return commit({ ...definition, metrics: [...definition.metrics, next] }, libraryMetric);
     return Promise.resolve(false);
   }
-  function reorderMetrics(order: number[]) {
+  function applyMetricOrder(order: number[]) {
     if (!('metrics' in definition)) return;
     setOpenIndex(undefined);
     if (definition.type === 'combo') {
@@ -159,23 +159,16 @@ export function MetricSettings({
     const metrics = order.map((i) => definition.metrics[i]!);
     if (definition.type === 'table') {
       // Saved metric sorts refer to positions, so they must follow their columns.
-      const sort = definition.sort?.map((rule) =>
-        rule.target.kind === 'metric' && rule.target.index < order.length
-          ? { ...rule, target: { ...rule.target, index: order.indexOf(rule.target.index) } }
-          : rule,
-      );
+      const sort = definition.sort?.flatMap((rule) => {
+        if (rule.target.kind === 'dimension') return [rule];
+        const index = order.indexOf(rule.target.index);
+        return index === -1 ? [] : [{ ...rule, target: { ...rule.target, index } }];
+      });
       void commit({ ...definition, metrics, sort });
     } else void commit({ ...definition, metrics });
   }
   function removeMetric(index: number) {
-    // Indexes shift after a removal, so an open panel would jump to another metric.
-    setOpenIndex(undefined);
-    const keep = (_: unknown, itemIndex: number) => itemIndex !== index;
-    if (definition.type === 'combo')
-      return commit({ ...definition, metrics: definition.metrics.filter(keep) });
-    if ('metrics' in definition)
-      return commit({ ...definition, metrics: definition.metrics.filter(keep) });
-    return Promise.resolve(false);
+    applyMetricOrder(metrics.map((_, i) => i).filter((i) => i !== index));
   }
   function metricFor(id: string, aggregation?: Aggregation): WidgetMetric {
     const library = source?.libraryMetrics.find((item) => item.id === id);
@@ -212,7 +205,7 @@ export function MetricSettings({
             </Link>
           )}
         </div>
-        <FieldList key={metrics.length} label="metric" onReorder={reorderMetrics}>
+        <FieldList key={metrics.length} label="metric" onReorder={applyMetricOrder}>
           {metrics.map((metric, index) => {
             const value =
               metric.source.kind === 'field'
