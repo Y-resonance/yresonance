@@ -1,4 +1,3 @@
-import type { WidgetDefinition } from './schema';
 import type { ResolvedDateGranularity } from './date-granularity';
 
 interface BreakdownSeries {
@@ -231,18 +230,6 @@ export function valueKey(value: unknown) {
   if (value === null) return 'null:';
   if (value instanceof Date) return `date:${value.toISOString()}`;
   return `${typeof value}:${String(value)}`;
-}
-
-export function tableSummaryDefinition(definition: WidgetDefinition): WidgetDefinition | undefined {
-  if (definition.type !== 'table' || !definition.showSummaryRow || !definition.dimensions.length)
-    return undefined;
-  return {
-    ...definition,
-    dimensions: [],
-    resultLimit: { mode: 'top', amount: 1 },
-    sort: undefined,
-    showSummaryRow: false,
-  };
 }
 
 export interface ScaleBounds {

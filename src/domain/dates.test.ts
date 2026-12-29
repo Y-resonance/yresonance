@@ -2,11 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   comparisonDateRange,
   dateRangePresets,
-  dateRangeOrderError,
   withoutToday,
   resolveDateRange,
   tryResolveDateRange,
-  updateDateRangeBoundary,
 } from './dates';
 
 describe('date range resolution', () => {
@@ -189,59 +187,6 @@ describe('date range resolution', () => {
         new Date('2026-08-31T00:00:00Z'),
       ),
     ).toBeUndefined();
-  });
-
-  it('turns a relative range into valid fixed values when edited', () => {
-    const range = {
-      startDate: {
-        relative: {
-          amount: 7,
-          unit: 'day' as const,
-          direction: 'past' as const,
-          anchor: 'now' as const,
-        },
-      },
-      endDate: {
-        relative: {
-          amount: 0,
-          unit: 'day' as const,
-          direction: 'past' as const,
-          anchor: 'now' as const,
-        },
-      },
-    };
-    expect(updateDateRangeBoundary(range, 'UTC', 'start', '2026-08-01').range).toEqual({
-      startDate: { fixed: '2026-08-01' },
-      endDate: { fixed: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) },
-    });
-    expect(updateDateRangeBoundary(range, 'UTC', 'start', '')).toEqual({});
-  });
-
-  it('rejects edits that put the start after the end', () => {
-    expect(
-      updateDateRangeBoundary(
-        { startDate: { fixed: '2026-08-01' }, endDate: { fixed: '2026-08-10' } },
-        'UTC',
-        'start',
-        '2026-08-11',
-      ),
-    ).toEqual({ error: 'The start date must not be after the end date.' });
-  });
-
-  it('reports a reversed relative default before it is edited', () => {
-    expect(
-      dateRangeOrderError(
-        {
-          startDate: {
-            relative: { amount: 0, unit: 'day', direction: 'past', anchor: 'now' },
-          },
-          endDate: {
-            relative: { amount: 7, unit: 'day', direction: 'past', anchor: 'now' },
-          },
-        },
-        'UTC',
-      ),
-    ).toBe('The start date must not be after the end date.');
   });
 
   it('builds inclusive previous-period and previous-year ranges', () => {

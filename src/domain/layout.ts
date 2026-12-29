@@ -43,10 +43,6 @@ export function occupiedRowCount(widgets: DashboardWidget[]) {
   );
 }
 
-export function defaultCanvasRows(widgets: DashboardWidget[]) {
-  return Math.max(MIN_CANVAS_ROWS, occupiedRowCount(widgets) + 2);
-}
-
 export function requiredCanvasRows(widgets: DashboardWidget[]) {
   return Math.max(MIN_CANVAS_ROWS, occupiedRowCount(widgets));
 }
@@ -252,20 +248,6 @@ export function pushDownBelow<T extends { id: string; layout: DashboardWidget['l
   return widgets.map((widget) => {
     const layout = placements.get(widget.id)!;
     return layout === widget.layout ? widget : { ...widget, layout };
-  });
-}
-
-export function rollbackFailedLayout(
-  widgets: DashboardWidget[],
-  previous: ReadonlyMap<string, DashboardWidget['layout']>,
-  failed: ReadonlyMap<string, DashboardWidget['layout']>,
-) {
-  return widgets.map((widget) => {
-    const previousPlacement = previous.get(widget.id);
-    const failedPlacement = failed.get(widget.id);
-    return previousPlacement && failedPlacement && samePlacement(widget.layout, failedPlacement)
-      ? { ...widget, layout: previousPlacement }
-      : widget;
   });
 }
 

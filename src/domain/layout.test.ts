@@ -3,14 +3,12 @@ import {
   appendPlacement,
   checkPlacement,
   clampGroupOffset,
-  defaultCanvasRows,
   insertRow,
   isRowEmpty,
   pushDownBelow,
   removeEmptyRow,
   restack,
   rowInsertionCuts,
-  rollbackFailedLayout,
   rollbackFailedLayoutState,
   validRowCuts,
   validateLayoutUpdate,
@@ -86,32 +84,6 @@ describe('dashboard layout', () => {
         { widgetId: 'two', placement: { x: 8, y: 0, width: 6, height: 2 } },
       ]),
     ).toMatchObject({ ok: false, reason: 'out-of-grid', columns: 12 });
-  });
-
-  it('rolls back only placements that still match the failed save', () => {
-    const failed = { x: 2, y: 2, width: 6, height: 2 };
-    const newer = { x: 4, y: 4, width: 6, height: 2 };
-    const second = { ...widget, id: 'two', layout: failed };
-
-    const rolledBack = rollbackFailedLayout(
-      [{ ...widget, layout: newer }, second],
-      new Map([
-        ['one', widget.layout],
-        ['two', { x: 6, y: 0, width: 6, height: 2 }],
-      ]),
-      new Map([
-        ['one', failed],
-        ['two', failed],
-      ]),
-    );
-
-    expect(rolledBack[0]?.layout).toEqual(newer);
-    expect(rolledBack[1]?.layout).toEqual({ x: 6, y: 0, width: 6, height: 2 });
-  });
-
-  it('derives a legacy canvas height with two trailing rows', () => {
-    expect(defaultCanvasRows([widget])).toBe(10);
-    expect(defaultCanvasRows([{ ...widget, layout: { ...widget.layout, y: 12 } }])).toBe(16);
   });
 
   it('offers only cuts that no widget crosses', () => {

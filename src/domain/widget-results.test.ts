@@ -5,7 +5,6 @@ import {
   colorScalePosition,
   pivotBreakdownRows,
   pivotTableRows,
-  tableSummaryDefinition,
   withComparisonSeries,
 } from './widget-results';
 
@@ -228,31 +227,6 @@ describe('widget result shaping', () => {
         { key: 'pivot_0', label: 'Jan', value: 'string:Jan' },
         { key: 'pivot_1', label: 'Feb', value: 'string:Feb' },
       ],
-    });
-  });
-
-  it('builds an unpaged aggregate query for table summaries', () => {
-    const definition = {
-      type: 'table' as const,
-      title: 'Table',
-      dataSourceId: 'source',
-      dateRangeFieldId: 'date',
-      dimensions: [{ fieldId: 'campaign' }],
-      metrics: [
-        {
-          source: { kind: 'field' as const, fieldId: 'spend', aggregation: 'sum' as const },
-          dataType: 'number' as const,
-        },
-      ],
-      resultLimit: { mode: 'pagination' as const, amount: 20 },
-      showSummaryRow: true,
-      sort: [{ target: { kind: 'metric' as const, index: 0 }, direction: 'desc' as const }],
-    };
-    expect(tableSummaryDefinition(definition)).toMatchObject({
-      dimensions: [],
-      resultLimit: { mode: 'top', amount: 1 },
-      showSummaryRow: false,
-      sort: undefined,
     });
   });
 

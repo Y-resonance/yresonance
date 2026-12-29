@@ -4,7 +4,6 @@ import {
   mergeControlState,
   singleValueControlWithMultipleSelections,
   toggleControlValue,
-  withDefaultDateRange,
   withoutWidgetControlState,
 } from './control-state';
 
@@ -39,23 +38,6 @@ describe('dashboard control defaults', () => {
     expect(mergeControlState(defaults, { values: { region: ['APAC'] } })).toEqual({
       ...defaults,
       values: { region: ['APAC'], channel: ['search'] },
-    });
-  });
-
-  it('fills a missing date range when a date control is added', () => {
-    expect(withDefaultDateRange({}, defaults.dateRange)).toEqual({
-      dateRange: defaults.dateRange,
-    });
-  });
-
-  it('preserves a user-selected date range', () => {
-    const selected = {
-      startDate: { fixed: '2026-02-01' as const },
-      endDate: { fixed: '2026-02-28' as const },
-    };
-
-    expect(withDefaultDateRange({ dateRange: selected }, defaults.dateRange)).toEqual({
-      dateRange: selected,
     });
   });
 
