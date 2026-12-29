@@ -1,4 +1,11 @@
-import type { Aggregation, Currency, SemanticType, WidgetDefinition, WidgetMetric } from './schema';
+import type {
+  Aggregation,
+  Currency,
+  DateFormat,
+  SemanticType,
+  WidgetDefinition,
+  WidgetMetric,
+} from './schema';
 
 interface NamedField {
   id: string;
@@ -26,6 +33,7 @@ export interface QueryResultColumn {
   dataType: SemanticType | 'number' | 'percent' | 'duration';
   /** Set for currency metrics read straight from a field; formatting falls back to EUR. */
   currency?: Currency;
+  dateFormat?: DateFormat;
   radix?: number;
   fixedDecimals?: boolean;
   conditionalFormat?: Array<
@@ -56,6 +64,7 @@ export function queryResultColumns(
       label: dimension.userDefinedName ?? field.label,
       kind: 'dimension' as const,
       dataType: field.semanticType,
+      ...(dimension.dateFormat ? { dateFormat: dimension.dateFormat } : {}),
       ...(field.semanticType === 'currency' && field.currency ? { currency: field.currency } : {}),
     };
   });
