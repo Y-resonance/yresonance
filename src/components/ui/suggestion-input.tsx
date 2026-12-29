@@ -12,6 +12,8 @@ export function SuggestionInput({
   onChange: (value: string) => void;
   id?: string;
   'aria-label'?: string;
+  'aria-invalid'?: boolean;
+  'aria-describedby'?: string;
   placeholder?: string;
   required?: boolean;
   onFocus?: () => void;
