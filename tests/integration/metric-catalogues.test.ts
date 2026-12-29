@@ -136,7 +136,16 @@ test('hidden inputs to calculated fields do not suppress unrelated aggregate met
     action: 'applyMetricCatalogue',
     dataSourceId,
     previewOnly: true,
-    definitions: { fields: [], metrics: [regions] },
+    definitions: {
+      fields: [],
+      metrics: [
+        regions,
+        { ...regions, name: 'Sales', canonicalName: 'sales', expression: 'sum(reVenue)' },
+      ],
+    },
   });
-  expect(preview).toMatchObject({ definitions: { metrics: [regions] } });
+  expect(preview).toMatchObject({
+    definitions: { metrics: [regions] },
+    changes: expect.arrayContaining(['Skipped Sales · hidden field reVenue']),
+  });
 });

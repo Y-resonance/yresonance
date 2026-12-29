@@ -183,14 +183,17 @@ export function DatasourceRegisterForm({
       }
     }
     try {
-      const registered = await catalogue.register({
-        action: 'registerDatasource',
-        cachePolicy,
-        name,
-        provider: provider.id,
-        location: { kind: 'object', key: prepared.key, format: uploadFormat },
-        cleanupToken: prepared.cleanupToken,
-      });
+      const registered = await catalogue.register(
+        {
+          action: 'registerDatasource',
+          cachePolicy,
+          name,
+          provider: provider.id,
+          location: { kind: 'object', key: prepared.key, format: uploadFormat },
+          cleanupToken: prepared.cleanupToken,
+        },
+        file,
+      );
       if (!registered) {
         setPhase('idle');
         return;

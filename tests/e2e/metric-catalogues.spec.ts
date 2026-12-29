@@ -36,7 +36,7 @@ test('a default catalogue previews before registration and accepts a local overr
     if (request.action !== 'registerDatasource') return route.fallback();
     if (!request.previewOnly) {
       registrations.push(request.definitions);
-      if (registrations.length === 1)
+      if (registrations.length <= 2)
         return route.fulfill({
           status: 409,
           json: {
@@ -109,6 +109,11 @@ test('a default catalogue previews before registration and accepts a local overr
   await page.getByRole('button', { name: 'Remove Local CTR' }).click();
   await page.getByRole('button', { name: 'Check changes' }).click();
   await page.getByRole('button', { name: 'Create datasource' }).click();
+  await page.getByLabel('Table', { exact: true }).fill('other_campaigns');
+  await page.getByRole('button', { name: 'Preview catalogue' }).click();
+  await expect(page.getByLabel('Metric name', { exact: true })).toHaveValue('CTR');
+  await expect(page.getByLabel('Description for campaign_name')).toHaveValue('Campaign');
+  await page.getByRole('button', { name: 'Create datasource' }).click();
   await expect(page).toHaveURL(/datasources\/src_reporting$/);
   expect(registrations).toMatchObject([
     {
@@ -118,6 +123,7 @@ test('a default catalogue previews before registration and accepts a local overr
       ],
     },
     { fields: [{ description: 'Local campaign name' }], metrics: [] },
+    { fields: catalogue.fields, metrics: catalogue.metrics },
   ]);
 });
 

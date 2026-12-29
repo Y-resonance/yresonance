@@ -41,18 +41,27 @@ export function useCatalogueRegistration() {
   const [selected, setSelected] = useState<string>();
   const id = selected ?? query.data?.defaultId ?? '';
   const catalogue = query.data?.catalogues.find((c) => c.id === id);
-  const [retry, setRetry] = useState<{ id: string; definitions: Definitions }>();
+  const [retry, setRetry] = useState<{
+    id: string;
+    source: string | File;
+    definitions: Definitions;
+  }>();
   const [review, setReview] = useState<{
     preview: Preview;
     inspect: (definitions: Definitions) => Promise<Preview>;
     finish: (definitions?: Definitions) => void;
   }>();
-  async function register(request: Registration) {
+  async function register(request: Registration, file?: File) {
     let definitions;
     if (catalogue) {
       const inspect = (definitions: Definitions) =>
         api<Preview>({ ...request, definitions, previewOnly: true });
-      const preview = await inspect(retry?.id === id ? retry.definitions : catalogue);
+      // Reuploading the same file renews its storage key. A replacement gets a new File.
+      const source =
+        file ?? JSON.stringify([request.provider, request.connection, request.location]);
+      const preview = await inspect(
+        retry?.id === id && retry.source === source ? retry.definitions : catalogue,
+      );
       definitions = await new Promise<Definitions | undefined>((finish) =>
         setReview({ preview, finish, inspect }),
       );
@@ -61,7 +70,7 @@ export function useCatalogueRegistration() {
         setRetry(undefined);
         return;
       }
-      setRetry({ id, definitions });
+      setRetry({ id, source, definitions });
     }
     const registered = await api<{ id: string; name: string }>({ ...request, definitions });
     setRetry(undefined);

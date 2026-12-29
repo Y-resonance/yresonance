@@ -113,6 +113,13 @@ export async function planCatalogue(
     }
     if (preserved.length) changes.push(`Preserved ${field.columnName} · ${preserved.join(', ')}`);
   }
+  // The formula compiler resolves canonical names case-insensitively, without slugging.
+  const blockedFields = new Map<string, string>();
+  for (const field of updated) {
+    const key = field.canonicalName.toLowerCase();
+    if (ambiguous.has(slug(field.canonicalName))) blockedFields.set(key, 'ambiguous');
+    else if (field.hidden) blockedFields.set(key, 'hidden');
+  }
   const metrics = [];
   for (const entry of input.metrics) {
     const canonicalName = slug(entry.canonicalName);
@@ -141,13 +148,12 @@ export async function planCatalogue(
     }
     try {
       // Calculated fields need their full dependency graph. Restrict only direct references.
-      const blocked = formulaIdentifiers(metric.expression, metric.formulaDialect).find((name) => {
-        const key = slug(name);
-        return ambiguous.has(key) || byName.get(key)?.hidden;
-      });
+      const blocked = formulaIdentifiers(metric.expression, metric.formulaDialect).find((name) =>
+        blockedFields.has(name.toLowerCase()),
+      );
       if (blocked) {
         changes.push(
-          `Skipped ${entry.name} · ${ambiguous.has(slug(blocked)) ? 'ambiguous' : 'hidden'} field ${blocked}`,
+          `Skipped ${entry.name} · ${blockedFields.get(blocked.toLowerCase())} field ${blocked}`,
         );
         continue;
       }
