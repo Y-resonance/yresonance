@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { refreshAfterWrite } from './use-webmcp-tools';
 import { inputSchemaFor } from './catalog';
 
 describe('WebMCP input schemas', () => {
@@ -107,5 +108,29 @@ describe('WebMCP input schemas', () => {
     const schema = inputSchemaFor('addWidget', { dashboardId: 'dashboard' });
     expect(schema).toHaveProperty('definitions');
     expect(JSON.stringify(schema)).toContain('"$ref":"#/definitions/');
+  });
+});
+
+describe('WebMCP writes', () => {
+  it('returns the saved page and warns separately when refreshing fails', async () => {
+    const saved = { id: 'page' };
+    const error = new Error('Dashboard unavailable');
+    const refresh = vi.fn<() => Promise<void>>().mockRejectedValue(error);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      await expect(refreshAfterWrite(Promise.resolve(saved), 'addPage', refresh)).resolves.toBe(
+        saved,
+      );
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('refresh'), 'addPage', error);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('propagates a failed write without refreshing', async () => {
+    const error = new Error('Access denied');
+    const refresh = vi.fn<() => void>();
+    await expect(refreshAfterWrite(Promise.reject(error), 'addPage', refresh)).rejects.toBe(error);
+    expect(refresh).not.toHaveBeenCalled();
   });
 });

@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { inputSchemaFor, pageTools, type WebMcpOptions } from './catalog';
 import { useApi } from '#/api/query';
-import { apiRequestSchema } from '#/api/contracts';
+import { apiRequestSchema, type ApiRequest } from '#/api/contracts';
 
 interface ToolDefinition {
   name: string;
@@ -40,9 +40,9 @@ export function useWebMcpTools(options: WebMcpOptions) {
               action: spec.action,
               ...spec.fixed,
             });
-            const result = await callApi(request, { source: 'webmcp' });
-            if (!spec.readOnly) await options.onMutation?.();
-            return result;
+            const result = callApi(request, { source: 'webmcp' });
+            if (spec.readOnly || !options.onMutation) return result;
+            return refreshAfterWrite(result, spec.action, options.onMutation);
           },
         },
         { signal: controller.signal },
@@ -64,4 +64,19 @@ export function useWebMcpTools(options: WebMcpOptions) {
     options.onMutation,
     callApi,
   ]);
+}
+
+export async function refreshAfterWrite(
+  write: Promise<unknown>,
+  action: ApiRequest['action'],
+  refresh: () => void | Promise<void>,
+) {
+  const result = await write;
+  try {
+    await refresh();
+  } catch (error) {
+    // Rejecting here could prompt an agent to repeat a write that already succeeded.
+    console.warn('WebMCP write succeeded but the page failed to refresh', action, error);
+  }
+  return result;
 }
