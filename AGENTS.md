@@ -9,6 +9,17 @@ Generic tools like "addWidget", "editWidget" are preferred over very specialized
 
 Use cf CLI for investiating deployment-relevant topics.
 
+## Local checks
+
+- While iterating, run the affected tests. Pass related UI specs together to
+  `bun run test:e2e:ui` so they share one build and server.
+- For a full check, use `bun run check`. It already runs formatting, lint,
+  typecheck and unit tests in sequence. Keep builds and browser suites separate
+  from that run. When coordinating several worktrees on one host, stagger these
+  heavy checks across agents.
+- If browser tests time out under load, retry the failing specs together with
+  `--workers=1` and report both results.
+
 ## Evidence
 
 Capture evidence for UI changes in a temporary directory outside the checkout. Publish screenshots
