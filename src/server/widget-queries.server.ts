@@ -47,8 +47,8 @@ export async function previewWidget(request: Extract<ApiRequest, { action: 'prev
   if (request.widgetId) widgetById(access.document, request.widgetId);
   else if (request.pageId && !access.document.pages.some((p) => p.id === request.pageId))
     throw new ApiError(404, 'page_not_found', 'Page not found.');
-  await validateDefinition(access.document, request.definition);
-  return runDefinition(
+  const context = await validateDefinition(access.document, request.definition);
+  const { controlState, query } = await prepareWidgetQuery(
     access.document,
     scopedDefinition(
       access.document,
@@ -59,7 +59,16 @@ export async function previewWidget(request: Extract<ApiRequest, { action: 'prev
     request.controlState ?? {},
     request.width,
     request.drillPath,
+    { context },
   );
+  if (!query) return { rows: [], controlState };
+  const { rows, comparisonRows } = await executeWidgetQuery(query);
+  return {
+    rows: normalize(rows),
+    columns: query.columns,
+    ...(comparisonRows ? { comparisonRows: normalize(comparisonRows) } : {}),
+    controlState,
+  };
 }
 
 export async function queryWidget(
@@ -133,7 +142,7 @@ export async function queryDashboardWidget(
     state,
     widget.layout.width,
     drillPath,
-    asOf,
+    { asOf },
   );
   if (drillPath.length) {
     // Counted per query, so a control change while drilled counts again. Good enough to see which
@@ -485,10 +494,12 @@ export function defaultControlState(dashboard: DashboardDocument): ControlState 
   };
 }
 
+type QueryContext = Awaited<ReturnType<typeof loadQueryContext>>;
+
 export async function validateDefinition(
   dashboard: DashboardDocument,
   definition: WidgetDefinition,
-  context?: Awaited<ReturnType<typeof loadQueryContext>>,
+  context?: QueryContext,
 ) {
   if (
     definition.type === 'control' &&
@@ -506,8 +517,9 @@ export async function validateDefinition(
     return;
   }
   if (!('dataSourceId' in definition)) return;
-  const { dataSource, metadata } =
+  const queryContext =
     context ?? (await loadQueryContext(definition.dataSourceId, dashboard.workspaceId));
+  const { dataSource, metadata } = queryContext;
   if (
     definition.filterIds?.some(
       (id) =>
@@ -586,30 +598,7 @@ export async function validateDefinition(
       dateBucketTarget: 60,
     }),
   );
-}
-
-async function runDefinition(
-  dashboard: DashboardDocument,
-  definition: WidgetDefinition,
-  state: ControlState,
-  width = 8,
-  drillPath: DrillPath = [],
-) {
-  const { controlState, query } = await prepareWidgetQuery(
-    dashboard,
-    definition,
-    state,
-    width,
-    drillPath,
-  );
-  if (!query) return { rows: [], controlState };
-  const { rows, comparisonRows } = await executeWidgetQuery(query);
-  return {
-    rows: normalize(rows),
-    columns: query.columns,
-    ...(comparisonRows ? { comparisonRows: normalize(comparisonRows) } : {}),
-    controlState,
-  };
+  return queryContext;
 }
 
 // Resolve once before either cache lookup or execution, including relative dates and controls.
@@ -619,7 +608,7 @@ async function prepareWidgetQuery(
   state: ControlState | undefined,
   width: number,
   drillPath: DrillPath = [],
-  asOf = new Date(),
+  { asOf = new Date(), context }: { asOf?: Date; context?: QueryContext } = {},
 ) {
   const defaults = defaultControlState(dashboard);
   const controlState = validateControlState(dashboard, mergeControlState(defaults, state));
@@ -632,10 +621,8 @@ async function prepareWidgetQuery(
     );
   const definition = drilled.definition;
   if (!compilesToQuery(definition)) return { controlState, query: undefined };
-  const { dataSource, metadata } = await loadQueryContext(
-    definition.dataSourceId,
-    dashboard.workspaceId,
-  );
+  const { dataSource, metadata } =
+    context ?? (await loadQueryContext(definition.dataSourceId, dashboard.workspaceId));
   assertNumericFilterValues(definition, [...metadata.fields, ...metadata.calculatedFields]);
   const columns = queryResultColumns(definition, metadata);
   const resolvedControls = [
@@ -786,7 +773,7 @@ async function colorScaleBounds(
 export async function compiledSql(
   dashboard: DashboardDocument,
   widget: DashboardWidget,
-  context?: Awaited<ReturnType<typeof loadQueryContext>>,
+  context?: QueryContext,
 ) {
   if (!compilesToQuery(widget.definition)) return null;
   const { dataSource, metadata } =
