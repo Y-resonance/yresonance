@@ -102,7 +102,11 @@ jobs:
 
   # Builder and datasource screens against a mocked API and a stand-in session. No secrets.
   browser-ui:
-    name: UI, mocked API
+    name: UI, mocked API (${{ matrix.shard }}/2)
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     runs-on: blacksmith-4vcpu-ubuntu-2404
     # Renovate PRs skip the browser suites to save runner minutes. They still run on main
     # after the merge, and the deploy waits for them.
@@ -120,11 +124,11 @@ jobs:
           node-version: 26.15.1
       - run: bun install --frozen-lockfile
       - run: bash scripts/ci-chromium.sh
-      - run: bun run test:e2e:ui
+      - run: bun run test:e2e:ui --shard=${{ matrix.shard }}/2
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report-ui
+          name: playwright-report-ui-${{ matrix.shard }}
           path: playwright-report/
           retention-days: 7
           if-no-files-found: ignore

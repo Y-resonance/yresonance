@@ -39,7 +39,9 @@ Three Playwright suites, each starting its own server on port `3140`
 - The UI suite builds a standalone app into `.generated/ui` and runs it with Vite preview.
   It uses test auth, rejects external browser requests and needs neither Postgres nor Cloudflare.
   Add touch and responsive specs to the mobile list in `playwright.ui.config.ts`.
-  CI records a trace on the first retry. Local failures retain a trace with DOM snapshots and no screenshot filmstrip.
+  CI splits the suite across two runners and records a trace on the first retry. To reproduce
+  one half locally, run `bun run test:e2e:ui --shard=1/2` or use `--shard=2/2`.
+  Local failures retain a trace with DOM snapshots and no screenshot filmstrip.
 - The full-stack suite runs under `vite dev --mode e2e-full-stack`, which builds the app from
   `tests/e2e/support/yresonance.config.ts`: the hosted config with `auth: oidc()`.
   `tests/e2e/support/oidc-provider.ts` runs on the next port and signs one admin in without a
