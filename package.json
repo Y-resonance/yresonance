@@ -63,7 +63,7 @@
     "reset": "bun run cloud/scripts/reset-environment.ts",
     "generate-routes": "CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false node scripts/generate-routes.ts",
     "cf-typegen": "cf workers types",
-    "typecheck": "bun run prepare:preview-example && bun run cf-typegen && bun run generate-routes && tsc --noEmit",
+    "typecheck": "bun run prepare:preview-example && bun run cf-typegen && bun run generate-routes && tsc --noEmit $(if [ -z \"$CI\" ]; then echo --singleThreaded --incremental --tsBuildInfoFile .generated/typecheck.tsbuildinfo; fi)",
     "test": "vitest --run",
     "test:clickhouse": "vitest --run --config vitest.clickhouse.config.ts",
     "test:integration": "bun run prepare:preview-example && vitest --run --config vitest.postgres.config.ts && vitest --run --config vitest.integration.config.ts",
