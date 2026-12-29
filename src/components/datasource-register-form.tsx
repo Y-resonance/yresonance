@@ -211,8 +211,9 @@ export function DatasourceRegisterForm({
       setPhase('idle');
       onRegistered(registered);
     } catch (caught) {
-      actionFailed("Couldn't register datasource.", caught);
       setPhase('idle');
+      if (resetExpiredUpload(caught)) return;
+      actionFailed("Couldn't register datasource.", caught);
       const inspectionFailed =
         caught instanceof ApiClientError && caught.code === 'datasource_inspection_failed';
       setRegistrationFailure(inspectionFailed ? 'inspection' : 'other');
@@ -250,6 +251,18 @@ export function DatasourceRegisterForm({
     setName(datasourceNameFromFileName(selectedFile.name));
   }
 
+  function resetExpiredUpload(error: unknown) {
+    if (!(error instanceof ApiClientError) || error.code !== 'invalid_cleanup_token') return false;
+    setUploadedKey(undefined);
+    setCleanupToken(undefined);
+    setRegistrationFailure(undefined);
+    setProgress(0);
+    setFormError(
+      'This upload is no longer available. Submit again to upload the selected file or choose another file.',
+    );
+    return true;
+  }
+
   async function removeFile() {
     if (!uploadedKey || !cleanupToken || !file) return;
     const uploadFormat = datasourceUploadFormat(file.name);
@@ -273,6 +286,7 @@ export function DatasourceRegisterForm({
       setFormError(undefined);
       setMessage('File removed.');
     } catch (caught) {
+      if (resetExpiredUpload(caught)) return;
       actionFailed("Couldn't remove upload.", caught);
       setFormError(caught instanceof Error ? caught.message : String(caught));
     } finally {

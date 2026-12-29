@@ -94,6 +94,16 @@ test('catalogues copy compatible entries once, preserve overrides and overwrite 
   const preserved = await describe();
   expect(preserved.fields.find((f) => f.columnName === 'region')?.description).toBe('Market');
   expect(preserved.libraryMetrics).toMatchObject([{ description: 'Average' }]);
+  const lastRegion = {
+    name: 'Last region',
+    canonicalName: 'last_region',
+    expression: 'max(region)',
+    semanticType: 'text',
+  };
+  await callService({ ...apply, definitions: { fields: [], metrics: [lastRegion] } });
+  expect(definitionsFromSource(await describe()).metrics).toContainEqual(
+    expect.objectContaining(lastRegion),
+  );
   signInAsColleague(workspace);
   for (const request of [save, apply])
     await expectApiError(callService(request), { status: 403, code: 'catalogue_admin_required' });

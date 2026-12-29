@@ -8,11 +8,6 @@ import { Trash2Icon } from 'lucide-react';
 
 const unchanged = { value: '' as const, label: 'Unchanged' };
 const formats = ['count', 'ratio', 'currency', 'duration'] as const;
-const formatItems = formats.map((value) => ({
-  value,
-  label: value === 'count' ? 'Number' : semanticTypeLabel(value),
-}));
-
 export function MetricInputs({
   metric,
   onChange,
@@ -36,7 +31,10 @@ export function MetricInputs({
       <SelectField
         aria-label="Metric format"
         value={metric.semanticType}
-        items={formatItems}
+        items={[...new Set([...formats, metric.semanticType])].map((value) => ({
+          value,
+          label: value === 'count' ? 'Number' : semanticTypeLabel(value),
+        }))}
         onValueChange={(semanticType) => onChange({ ...metric, semanticType })}
       />
       <SelectField

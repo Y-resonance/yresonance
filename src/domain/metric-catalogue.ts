@@ -34,9 +34,7 @@ const metric = z.object({
   description: z.string().optional(),
   expression: z.string().trim().min(1),
   formulaDialect: formulaDialectSchema,
-  semanticType: semanticTypeSchema
-    .extract(['count', 'currency', 'ratio', 'duration'])
-    .default('count'),
+  semanticType: semanticTypeSchema.default('count'),
 });
 function distinct(entries: { canonicalName: string }[]) {
   return new Set(entries.map((entry) => slug(entry.canonicalName))).size === entries.length;

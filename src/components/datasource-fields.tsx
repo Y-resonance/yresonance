@@ -463,12 +463,7 @@ function LocalMetricDialog({
     description: field.description,
     expression: field.expression,
     formulaDialect: field.formulaDialect,
-    semanticType:
-      field.semanticType === 'currency' ||
-      field.semanticType === 'ratio' ||
-      field.semanticType === 'duration'
-        ? field.semanticType
-        : 'count',
+    semanticType: field.semanticType,
   });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);

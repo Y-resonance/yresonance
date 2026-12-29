@@ -192,6 +192,9 @@ export function FieldPicker({
           <PopoverTrigger
             render={
               <Button
+                aria-description={
+                  appearance === 'embedded' ? selected?.help || undefined : undefined
+                }
                 variant={appearance === 'default' || appearance === 'add' ? 'outline' : 'ghost'}
                 className={cn(
                   'w-full font-normal',

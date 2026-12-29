@@ -41,6 +41,7 @@ export function useCatalogueRegistration() {
   const [selected, setSelected] = useState<string>();
   const id = selected ?? query.data?.defaultId ?? '';
   const catalogue = query.data?.catalogues.find((c) => c.id === id);
+  const [retry, setRetry] = useState<{ id: string; definitions: Definitions }>();
   const [review, setReview] = useState<{
     preview: Preview;
     inspect: (definitions: Definitions) => Promise<Preview>;
@@ -51,19 +52,25 @@ export function useCatalogueRegistration() {
     if (catalogue) {
       const inspect = (definitions: Definitions) =>
         api<Preview>({ ...request, definitions, previewOnly: true });
-      const preview = await inspect(catalogue);
+      const preview = await inspect(retry?.id === id ? retry.definitions : catalogue);
       definitions = await new Promise<Definitions | undefined>((finish) =>
         setReview({ preview, finish, inspect }),
       );
       setReview(undefined);
-      if (!definitions) return;
+      if (!definitions) {
+        setRetry(undefined);
+        return;
+      }
+      setRetry({ id, definitions });
     }
-    return api<{ id: string; name: string }>({ ...request, definitions });
+    const registered = await api<{ id: string; name: string }>({ ...request, definitions });
+    setRetry(undefined);
+    return registered;
   }
   return {
     register,
     selected: Boolean(catalogue),
-    loading: !query.data,
+    loading: query.isPending,
     controls: (
       <div className="grid gap-2 text-sm">
         <span className="font-medium">Metric catalogue</span>
@@ -71,10 +78,26 @@ export function useCatalogueRegistration() {
           aria-label="Metric catalogue"
           items={choices(query.data)}
           value={id}
-          onValueChange={setSelected}
+          onValueChange={(value) => {
+            setSelected(value);
+            setRetry(undefined);
+          }}
           disabled={!query.data || !!review}
         />
-        {query.error && <p role="alert">{query.error.message}</p>}
+        {query.error && (
+          <div role="alert">
+            Couldn’t load catalogues.{' '}
+            {query.data ? 'Showing saved choices.' : 'Continue without one or retry.'}{' '}
+            <Button
+              type="button"
+              variant="link"
+              disabled={query.isFetching}
+              onClick={() => void query.refetch()}
+            >
+              Retry
+            </Button>
+          </div>
+        )}
         {review && <RegistrationPreview {...review} />}
       </div>
     ),
@@ -98,6 +121,7 @@ function RegistrationPreview({
   const checked = preview.definitions;
   const recheck =
     value.fields.length !== checked.fields.length ||
+    value.metrics.length !== checked.metrics.length ||
     value.metrics.some(
       (metric, i) =>
         metric.expression !== checked.metrics[i]?.expression ||
