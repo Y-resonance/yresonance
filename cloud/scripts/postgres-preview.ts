@@ -110,7 +110,7 @@ export async function managePreviewPostgres(
       await admin.query('BEGIN READ ONLY');
       const databases = await admin.query<{ database: string; canDrop: boolean }>(
         `SELECT datname AS database, pg_has_role(current_user, datdba, 'MEMBER') AS "canDrop"
-         FROM pg_database WHERE datname LIKE 'yresonance_preview_%' ORDER BY datname`,
+         FROM pg_database WHERE starts_with(datname, 'yresonance_preview_') ORDER BY datname`,
       );
       await admin.query('ROLLBACK');
       console.info('yresonance.postgres_preview_diagnostic', {
@@ -139,7 +139,7 @@ export async function managePreviewPostgres(
       );
     operation = 'inspect preview database capacity';
     const databases = await admin.query<{ datname: string }>(
-      "SELECT datname FROM pg_database WHERE datname LIKE 'yresonance_preview_%'",
+      "SELECT datname FROM pg_database WHERE starts_with(datname, 'yresonance_preview_')",
     );
     const exists = databases.rows.some((row) => row.datname === database);
     if (
