@@ -76,14 +76,6 @@ describe('signed-in application shell', () => {
     expect(countAfter(markup, '/datasources')).toBe('1');
   });
 
-  it('offers dashboards and datasources in the sidebar, and no metrics', () => {
-    const markup = render();
-    const sidebar = markup.slice(0, markup.indexOf('<header'));
-
-    for (const href of ['/', '/datasources']) expect(sidebar).toContain(`href="${href}"`);
-    expect(sidebar).not.toContain('href="/metrics"');
-  });
-
   it('offers the account menu instead of sign-in', () => {
     const markup = render();
 

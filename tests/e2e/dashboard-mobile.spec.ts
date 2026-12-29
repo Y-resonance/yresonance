@@ -168,3 +168,19 @@ test('an editor can add another widget after closing widget settings', async ({ 
   }
   await expect(page.getByRole('button', { name: 'Edit New scorecard' })).toHaveCount(2);
 });
+
+test('the copy notice leaves the CSV export menu tappable', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-write']);
+  await mockYresonanceApi(page);
+  await page.goto('/share/token_demo');
+  const actions = page.getByRole('button', { name: 'Campaigns actions' });
+  await actions.tap();
+  await page.getByRole('menuitem', { name: 'Copy data' }).tap();
+  await expect(page.getByText('Copied to clipboard.')).toBeVisible();
+
+  await actions.tap();
+  await page.getByRole('menuitem', { name: 'Export', exact: true }).tap();
+  const download = page.waitForEvent('download');
+  await page.getByRole('menuitem', { name: 'CSV (123,456.789)' }).tap();
+  expect((await download).suggestedFilename()).toMatch(/\.csv$/);
+});

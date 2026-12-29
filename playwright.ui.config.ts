@@ -3,13 +3,16 @@ import baseConfig, { port } from './playwright.config';
 
 const config = 'tests/e2e/support/vite.config.ts';
 
-const mobileOnly = ['**/builder-rows-mobile.spec.ts', '**/dashboard-mobile.spec.ts'];
+const mobileOnly = [
+  '**/datasource-fields-mobile.spec.ts',
+  '**/builder-rows-mobile.spec.ts',
+  '**/dashboard-mobile.spec.ts',
+];
 const mobile = [
   ...mobileOnly,
   '**/dashboard-collaborators.spec.ts',
   '**/dashboard-pages.spec.ts',
   '**/docs.spec.ts',
-  '**/datasource-fields.spec.ts',
 ];
 // Owned by the full-stack, Clerk and preview suites.
 const otherSuites = [
@@ -22,8 +25,11 @@ const otherSuites = [
 export default defineConfig({
   ...baseConfig,
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 3 : 2,
-  use: { ...baseConfig.use, trace: process.env.CI ? 'on-first-retry' : 'retain-on-failure' },
+  workers: 3,
+  use: {
+    ...baseConfig.use,
+    trace: process.env.CI ? 'on-first-retry' : { mode: 'retain-on-failure', screenshots: false },
+  },
   projects: [
     {
       name: 'desktop-ui',

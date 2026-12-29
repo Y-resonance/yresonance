@@ -39,7 +39,7 @@ Three Playwright suites, each starting its own server on port `3140`
 - The UI suite builds a standalone app into `.generated/ui` and runs it with Vite preview.
   It uses test auth, rejects external browser requests and needs neither Postgres nor Cloudflare.
   Add touch and responsive specs to the mobile list in `playwright.ui.config.ts`.
-  CI records a trace on the first retry. Local failures retain their original trace.
+  CI records a trace on the first retry. Local failures retain a trace with DOM snapshots and no screenshot filmstrip.
 - The full-stack suite runs under `vite dev --mode e2e-full-stack`, which builds the app from
   `tests/e2e/support/yresonance.config.ts`: the hosted config with `auth: oidc()`.
   `tests/e2e/support/oidc-provider.ts` runs on the next port and signs one admin in without a
@@ -48,11 +48,12 @@ Three Playwright suites, each starting its own server on port `3140`
   `E2E_CLERK_USER_USERNAME` and `E2E_CLERK_USER_PASSWORD`. The test user needs a `+clerk_test`
   address and a Clerk organization. Without them the sign-in test is skipped, and CI skips the
   job on fork pull requests. It runs at most two workers because Clerk development instances
-  rate-limit. `YRESONANCE_E2E_REUSE_SERVER=1` attaches it to a running `bun run dev`.
+  rate-limit. Tag public shell tests with `@mobile` to also run them on a phone. `YRESONANCE_E2E_REUSE_SERVER=1` attaches it to a running `bun run dev`.
 
 ## CI scope
 
 The Check workflow uses the PR merge diff to select jobs in `scripts/ci-scope.sh`.
+The selected suites run alongside lint, type checking and the build.
 Repository-only Markdown changes run the fast checks. Server-only PRs skip mocked UI and
 Clerk, and dashboard-only PRs skip Clerk. Other changes default to all suites, subject to
 the Renovate and fork restrictions. Main always runs all suites before deployment.

@@ -15,9 +15,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
-    name: Lint, types, and unit tests
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+  scope:
+    name: Select suites
+    runs-on: blacksmith-2vcpu-ubuntu-2404
     outputs:
       docs: ${{ steps.scope.outputs.docs }}
       ui: ${{ steps.scope.outputs.ui }}
@@ -29,6 +29,15 @@ jobs:
           fetch-depth: 2
       - id: scope
         run: bash scripts/ci-scope.sh >> "$GITHUB_OUTPUT"
+
+  check:
+    name: Lint, types, and unit tests
+    needs: scope
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    steps:
+      - uses: useblacksmith/checkout@v1
+        with:
+          persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
@@ -44,18 +53,18 @@ jobs:
             exit 1
           fi
       - name: Setup Blacksmith Builder
-        if: steps.scope.outputs.docs != 'true'
+        if: needs.scope.outputs.docs != 'true'
         uses: useblacksmith/setup-docker-builder@v2
       # The only Vite production build in this pipeline; the dry run reads its output.
       - run: bun run build
-        if: steps.scope.outputs.docs != 'true'
+        if: needs.scope.outputs.docs != 'true'
       - name: Validate the deployment package
-        if: steps.scope.outputs.docs != 'true'
+        if: needs.scope.outputs.docs != 'true'
         run: bun run deploy:dry-run
 
   integration:
-    needs: check
-    if: needs.check.outputs.docs != 'true'
+    needs: scope
+    if: needs.scope.outputs.docs != 'true'
     name: Worker integration tests
     runs-on: blacksmith-4vcpu-ubuntu-2404
     services:
@@ -97,8 +106,8 @@ jobs:
     runs-on: blacksmith-4vcpu-ubuntu-2404
     # Renovate PRs skip the browser suites to save runner minutes. They still run on main
     # after the merge, and the deploy waits for them.
-    needs: check
-    if: needs.check.outputs.ui == 'true' && github.event.pull_request.user.login != 'renovate[bot]'
+    needs: scope
+    if: needs.scope.outputs.ui == 'true' && github.event.pull_request.user.login != 'renovate[bot]'
     steps:
       - uses: useblacksmith/checkout@v1
         with:
@@ -127,8 +136,8 @@ jobs:
     runs-on: blacksmith-4vcpu-ubuntu-2404
     # Renovate PRs skip the browser suites to save runner minutes. They still run on main
     # after the merge, and the deploy waits for them.
-    needs: check
-    if: needs.check.outputs.docs != 'true' && github.event.pull_request.user.login != 'renovate[bot]'
+    needs: scope
+    if: needs.scope.outputs.docs != 'true' && github.event.pull_request.user.login != 'renovate[bot]'
     services:
       postgres:
         image: postgres:18
@@ -171,9 +180,9 @@ jobs:
     runs-on: blacksmith-4vcpu-ubuntu-2404
     # Forks never receive the Clerk secrets, so the job would fail for reasons a contributor
     # cannot act on. Renovate PRs skip it like the other browser suites.
-    needs: check
+    needs: scope
     if: >-
-      needs.check.outputs.clerk == 'true' &&
+      needs.scope.outputs.clerk == 'true' &&
       (github.event_name != 'pull_request' ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.user.login != 'renovate[bot]'))
@@ -243,8 +252,8 @@ jobs:
           if-no-files-found: ignore
 
   analytics-backends:
-    needs: check
-    if: needs.check.outputs.docs != 'true'
+    needs: scope
+    if: needs.scope.outputs.docs != 'true'
     name: DuckDB and ClickHouse parity
     runs-on: blacksmith-2vcpu-ubuntu-2404
     services:

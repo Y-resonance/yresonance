@@ -1,5 +1,5 @@
 import { test } from './support/ui-test';
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page, type Request } from '@playwright/test';
 import { mockYresonanceApi } from './support/yresonance-api';
 
 const radius = (card: Locator) =>
@@ -497,7 +497,7 @@ test.describe('desktop', () => {
     await expect(page.getByRole('status', { name: 'Changes saved' })).toBeVisible();
     await page.getByRole('button', { name: 'Edit Media spend' }).click();
 
-    const firstRefreshSent = Promise.withResolvers<void>();
+    const firstRefreshSent = Promise.withResolvers<Request>();
     const secondSaveSent = Promise.withResolvers<void>();
     const releaseRefresh = Promise.withResolvers<void>();
     const releaseSecondSave = Promise.withResolvers<void>();
@@ -505,7 +505,7 @@ test.describe('desktop', () => {
     await page.route('**/api/yresonance', async (route) => {
       const { action } = route.request().postDataJSON();
       if (action === 'getDashboard' && saves === 1) {
-        firstRefreshSent.resolve();
+        firstRefreshSent.resolve(route.request());
         await releaseRefresh.promise;
       }
       if (action === 'updateWidget') {
@@ -528,18 +528,16 @@ test.describe('desktop', () => {
     await weight.click();
     await page.keyboard.type('6');
     await corner.click();
-    await firstRefreshSent.promise;
+    const refresh = await firstRefreshSent.promise;
     await page.keyboard.type('20');
     await expect(corner).toBeFocused();
     await page.mouse.click(5, 5);
     await secondSaveSent.promise;
 
     // The refresh answers with only the first edit, while the second one is still saving.
-    const staleRefresh = page.waitForResponse(
-      (response) => response.request().postDataJSON()?.action === 'getDashboard',
-    );
     releaseRefresh.resolve();
-    await staleRefresh;
+    // A superseded read can also be cancelled, in which case no response event fires.
+    await refresh.response();
     // Nothing visible marks a dropped response, so give an applied one time to render.
     await page.waitForTimeout(300);
     await expect(corner).toHaveValue('20');
@@ -686,24 +684,6 @@ test.describe('desktop', () => {
     await expect(shadow).toBeChecked();
   });
 
-  test('a theme save that fails shows why and restores the field', async ({ page }) => {
-    await mockYresonanceApi(page, { role: 'editor' });
-    await page.goto('/dashboards/dash_demo/settings');
-    const weight = page.getByLabel('Style: border weight');
-    await expect(weight).toBeVisible();
-    await leaveReadsUnanswered(page);
-    await page.route('**/api/yresonance', async (route) => {
-      if (route.request().postDataJSON().action !== 'updateDashboard') return route.fallback();
-      await route.fulfill(conflict);
-    });
-
-    await weight.fill('6');
-    await weight.blur();
-    await expect(page.getByText('This dashboard changed while saving.')).toBeVisible();
-    await expect(page.getByRole('status', { name: 'Changes could not be saved' })).toBeVisible();
-    await expect(weight).toHaveValue('');
-  });
-
   test('theme saves that all fail restore the theme the server still has', async ({ page }) => {
     const state = await mockYresonanceApi(page, { role: 'editor' });
     state.dashboard.theme = { widgetDefaults: { borderWidth: 2 } };
@@ -728,6 +708,7 @@ test.describe('desktop', () => {
     releaseFirstSave.resolve();
 
     await expect(page.getByRole('status', { name: 'Changes could not be saved' })).toBeVisible();
+    await expect(page.getByText('This dashboard changed while saving.')).toBeVisible();
     await expect(weight).toHaveValue('2');
     await expect(corner).toHaveValue('');
   });

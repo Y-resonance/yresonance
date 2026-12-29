@@ -4,7 +4,6 @@ import { dataSourceId, mockYresonanceApi } from './support/yresonance-api';
 import type { DashboardWidget } from '#/domain/schema';
 
 test('viewer keeps the builder row sizes and widget gaps', async ({ page }) => {
-  test.skip(test.info().project.name !== 'desktop-ui', 'Stored placement applies on desktop.');
   await mockYresonanceApi(page);
   await page.goto('/dashboards/dash_demo');
   const spend = page.locator('.react-grid-item[data-widget-id="w_spend"]');
@@ -27,7 +26,6 @@ test('viewer keeps the builder row sizes and widget gaps', async ({ page }) => {
 test('viewers see auto-height text shrink to its content, but never stretch a chart beside it', async ({
   page,
 }) => {
-  test.skip(test.info().project.name !== 'desktop-ui', 'Stored placement applies on desktop.');
   const state = await mockYresonanceApi(page, { role: 'viewer' });
   const note = (id: string, y: number, document: string): DashboardWidget => ({
     id,

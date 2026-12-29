@@ -39,7 +39,6 @@ describe('PostHog proxy', () => {
         new Request(`https://yresonance.com/ingest${path}`),
       );
       const upstream = fetchMock.mock.calls[0][0];
-      expect(upstream).toBeInstanceOf(Request);
       if (!(upstream instanceof Request)) throw new Error('Expected an upstream request.');
       expect(upstream.url).toBe(`https://${host}${path}`);
       expect(upstream.headers.get('host')).toBe(host);

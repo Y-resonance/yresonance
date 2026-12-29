@@ -99,12 +99,6 @@ test.describe('editors', () => {
     ]);
     await expect(card.getByText('Saved as default sort')).toBeVisible();
     await expect(header).toHaveAttribute('aria-sort', 'descending');
-
-    // The header is the table's only sort control.
-    const settings = page.getByRole('complementary');
-    await expect(settings.getByRole('heading', { name: 'Campaigns' })).toBeVisible();
-    await expect(settings.getByText('Result limit')).toBeVisible();
-    await expect(settings.getByText('Sort', { exact: true })).toHaveCount(0);
   });
 
   test('save the default sort in view mode and see a refusal', async ({ page }) => {

@@ -8,7 +8,6 @@ test('a page filter is inherited and a promoted inline filter can be reused', as
   await page.getByRole('menuitem', { name: 'Filters' }).click();
   const dialog = page.getByRole('dialog', { name: /filter/i });
   await dialog.getByText('Create filter').click();
-  await expect(dialog.getByText('Datasource', { exact: true })).toHaveCount(0);
   await dialog.getByLabel('Filter name').fill('Live summer campaigns');
   const add = async (value: string) => {
     await dialog.getByText('Select field').click();

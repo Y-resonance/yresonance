@@ -118,11 +118,13 @@ test('Google consent enables browsing and registering a BigQuery table', async (
   );
   // Projects the account cannot list are reachable by typing their ID into the search. From
   // there the whole path works on the keyboard: Enter chooses and focuses the next column.
-  await page.getByLabel('Search projects', { exact: true }).fill('manual-project');
+  const projects = page.getByLabel('Search projects', { exact: true });
+  await projects.fill('manual-project');
+  // The keyboard selection updates after the filtered option mounts.
   await expect(
-    page.getByRole('option', { name: 'Use project ID manual-project', exact: true }),
+    page.getByRole('option', { name: 'Use project ID manual-project', selected: true }),
   ).toBeVisible();
-  await page.keyboard.press('Enter');
+  await projects.press('Enter');
   await expect(page.getByLabel('Search datasets', { exact: true })).toBeFocused();
   await page.keyboard.type('local_testing');
   await expect(page.getByRole('option', { name: 'local_testing', exact: true })).toBeVisible();
