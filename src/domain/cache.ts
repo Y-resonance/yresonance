@@ -125,17 +125,18 @@ function queryDefinition(definition: WidgetDefinition) {
     } = metric;
     return queryMetric;
   };
-  const query = withoutCardPresentation(withoutDimensionNames(definition));
+  const query = withoutCardPresentation(withoutDimensionPresentation(definition));
   if ('metric' in query) return { ...query, metric: withoutMetricPresentation(query.metric) };
   if ('metrics' in query)
     return { ...query, metrics: query.metrics.map(withoutMetricPresentation) };
   return query;
 }
 
-// A custom dimension name only relabels a column, so renaming one keeps the cached rows.
-function withoutDimensionNames(definition: WidgetDefinition): WidgetDefinition {
-  const unnamed = <Dimension extends { userDefinedName?: string }>({
+// Names and date formats only change labels, so keep the cached rows.
+function withoutDimensionPresentation(definition: WidgetDefinition): WidgetDefinition {
+  const unnamed = <Dimension extends { userDefinedName?: string; dateFormat?: string }>({
     userDefinedName: _userDefinedName,
+    dateFormat: _dateFormat,
     ...dimension
   }: Dimension) => dimension;
   let query = definition;
