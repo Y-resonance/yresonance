@@ -69,19 +69,21 @@ function MetricsPage() {
 function MetricsContent() {
   const callApi = useApi();
   const metricsQuery = useApiQuery<MetricRecord[]>({ action: 'listLibraryMetrics' });
-  const bootstrapQuery = useApiQuery<{ isAdmin: boolean }>({ action: 'bootstrap' });
+  const bootstrapQuery = useApiQuery<{
+    isAdmin: boolean;
+    dataSources: Array<{ id: string; name: string }>;
+  }>({ action: 'bootstrap' });
   const metrics = metricsQuery.data;
   const isAdmin = bootstrapQuery.data?.isAdmin ?? false;
-  const sourcesQuery = useApiQuery<Array<{ id: string; name: string }>>({
-    action: 'listDataSources',
-  });
+  const sources = bootstrapQuery.data?.dataSources ?? [];
   const [selectedSource, setSelectedSource] = useState('');
-  const sourceId = selectedSource || sourcesQuery.data?.[0]?.id || '';
+  const sourceId = selectedSource || sources[0]?.id || '';
+  const canValidate = isAdmin && Boolean(sourceId);
   const sourceQuery = useApiQuery<DatasourceDescription>(
     { action: 'describeDatasource', dataSourceId: sourceId },
-    { enabled: Boolean(sourceId) },
+    { enabled: canValidate },
   );
-  const source = sourceQuery.data;
+  const source = canValidate ? sourceQuery.data : undefined;
   const editor = useRef<ReactCodeMirrorRef>(null);
   const [native, setNative] = useState(true);
   const dialect = source ? datasourceDialect(source) : 'duckdb';
@@ -103,7 +105,7 @@ function MetricsContent() {
     },
     {
       enabled:
-        Boolean(sourceId && form.expression.trim()) && form.expression === debouncedExpression,
+        canValidate && Boolean(form.expression.trim()) && form.expression === debouncedExpression,
     },
   );
   const localValidation = source
@@ -178,8 +180,8 @@ function MetricsContent() {
                     value={sourceId}
                     onValueChange={(selected) => setSelectedSource(selected)}
                     items={
-                      sourcesQuery.data?.length
-                        ? sourcesQuery.data.map((item) => ({ value: item.id, label: item.name }))
+                      sources.length
+                        ? sources.map((item) => ({ value: item.id, label: item.name }))
                         : [{ value: '', label: 'No datasources' }]
                     }
                   />
