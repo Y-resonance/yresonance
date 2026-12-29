@@ -300,6 +300,42 @@ describe('query compiler', () => {
     expect(result.sql).toContain('GROUP BY 1 ORDER BY 1 ASC');
   });
 
+  it('includes the entire selected day for DuckDB timestamp fields', async () => {
+    const day = { fixed: '2026-01-31' };
+    const query = compileWidgetQuery({
+      dashboard,
+      definition: {
+        type: 'scorecard',
+        title: 'Cost',
+        dataSourceId: 'source',
+        dateRangeFieldId: 'date',
+        metric: cost,
+      },
+      dataSource,
+      fields,
+      calculatedFields: [],
+      libraryMetrics: [],
+      controlState: { dateRange: { startDate: day, endDate: day } },
+      bucketName: '',
+      sourceSql: `(VALUES
+        (TIMESTAMP '2026-01-30 23:59:59.999999', 8),
+        (TIMESTAMP '2026-01-31 00:00:00', 1),
+        (TIMESTAMP '2026-01-31 12:00:00', 2),
+        (TIMESTAMP '2026-01-31 23:59:59.999999', 4),
+        (TIMESTAMP '2026-02-01 00:00:00', 16)
+      ) AS source("DateStart", "MediaCost")`,
+    });
+    const instance = await DuckDBInstance.create(':memory:');
+    const connection = await instance.connect();
+    try {
+      const result = await connection.runAndReadAll(query.sql, query.parameters.map(String));
+      expect(Number(result.getRowObjectsJson()[0]?.metric_1)).toBe(7);
+    } finally {
+      connection.closeSync();
+      instance.closeSync();
+    }
+  });
+
   describe.each([false, true])('table totals with pivot=%s', (pivot) => {
     it.each([
       { showSubtotals: false, showSummaryRow: false, groups: [0, 0, 0] },
