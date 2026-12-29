@@ -41,6 +41,18 @@ describe('field auto-detection', () => {
     });
   });
 
+  it('recognizes ID tokens without treating bid amounts as identifiers', () => {
+    for (const name of ['id', 'AD_ID', 'campaign id', 'campaignID', 'AccountId']) {
+      expect(detectFieldSemantics(name, 'BIGINT').semanticType).toBe('id');
+    }
+    for (const name of ['Bid', 'BID', 'max_bid', 'Paid']) {
+      expect(detectFieldSemantics(name, 'DOUBLE')).toMatchObject({
+        role: 'metric',
+        castTo: null,
+      });
+    }
+  });
+
   it('makes plain numeric columns metrics and everything else a dimension', () => {
     expect(detectFieldSemantics('Spend', 'DOUBLE')).toMatchObject({
       role: 'metric',

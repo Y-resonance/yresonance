@@ -32,7 +32,7 @@ export function detectFieldSemantics(
   columnName: string,
   columnType: string,
 ): DetectedFieldSemantics {
-  const idLike = /id$/iu.test(columnName);
+  const idLike = /(?:^|[^\p{L}\p{N}])id$/iu.test(columnName) || /[a-z0-9]I[dD]$/u.test(columnName);
   const dateLike = /DATE|TIMESTAMP/iu.test(columnType);
   const numeric = /INT|DECIMAL|DOUBLE|FLOAT|REAL|HUGE/iu.test(columnType);
   return {
