@@ -901,18 +901,19 @@ async function resolveControls(
   state: ControlState,
 ) {
   if (!('dataSourceId' in definition)) return [];
+  const fieldsBySource = new Map([[definition.dataSourceId, targetFields]]);
   const resolved: Array<{ fieldId: string; values: unknown[] }> = [];
   for (const [controlId, values] of Object.entries(state.values ?? {})) {
     const control = widgetById(dashboard, controlId);
     if (control.definition.type !== 'control') continue;
-    const controlDefinition = control.definition;
-    const sourceMetadata = await loadQueryMetadata(
-      controlDefinition.dataSourceId,
-      dashboard.workspaceId,
-    );
-    const sourceField = [...sourceMetadata.fields, ...sourceMetadata.calculatedFields].find(
-      (field) => field.id === controlDefinition.fieldId,
-    );
+    const { dataSourceId, fieldId } = control.definition;
+    let sourceFields = fieldsBySource.get(dataSourceId);
+    if (!sourceFields) {
+      const metadata = await loadQueryMetadata(dataSourceId, dashboard.workspaceId);
+      sourceFields = [...metadata.fields, ...metadata.calculatedFields];
+      fieldsBySource.set(dataSourceId, sourceFields);
+    }
+    const sourceField = sourceFields.find((field) => field.id === fieldId);
     if (!sourceField) continue;
     const target = targetFields.find(
       (field) =>
