@@ -1,12 +1,10 @@
 import { test } from './support/ui-test';
-import { expect } from '@playwright/test';
+import { expect, type Page, type Route } from '@playwright/test';
 import { mockYresonanceApi } from './support/yresonance-api';
 
 test.use({ viewport: { width: 1280, height: 900 }, isMobile: false, hasTouch: false });
 
-test('a calculated field reads as fx and opens the formula editor from the inspector', async ({
-  page,
-}) => {
+async function openCalculatedMetric(page: Page) {
   await mockYresonanceApi(page, { role: 'editor' });
   await page.goto('/dashboards/dash_demo');
   await expect(page.getByRole('status', { name: 'Changes saved' })).toBeVisible();
@@ -24,17 +22,58 @@ test('a calculated field reads as fx and opens the formula editor from the inspe
   await expect(page.getByRole('heading', { name: 'Edit VTR' })).toBeVisible();
   await expect(page.locator('.cm-content')).toContainText('impressions / 100');
   await expect(page.getByLabel('Type', { exact: true })).toContainText('Percent (0.125 → 12.5%)');
+}
 
+test('renaming a calculated metric preserves its type and aggregation', async ({ page }) => {
+  await openCalculatedMetric(page);
+  await page.getByLabel('Name', { exact: true }).fill('View-through rate');
+  await expect(page.getByRole('button', { name: 'Save field' })).toBeEnabled();
   const saved = page.waitForRequest(
     (request) => request.postDataJSON()?.action === 'upsertCalculatedField',
   );
   await page.getByRole('button', { name: 'Save field' }).click();
   expect((await saved).postDataJSON()).toMatchObject({
+    name: 'View-through rate',
     role: 'metric',
     semanticType: 'ratio',
     defaultAggregation: 'average',
   });
 });
+
+for (const outcome of ['success', 'error']) {
+  test(`editing a formula ignores a late preview ${outcome}`, async ({ page }) => {
+    await openCalculatedMetric(page);
+    const pending = Promise.withResolvers<Route>();
+    await page.route('**/api/yresonance', async (route) => {
+      const input = route.request().postDataJSON();
+      if (input.action !== 'previewCalculatedFieldValues') return route.fallback();
+      if (input.expression === 'impressions / 100') return pending.resolve(route);
+      await route.fulfill({ json: { ok: true, data: { values: [456] } } });
+    });
+
+    const preview = page.getByRole('button', { name: 'Preview values' });
+    await preview.click();
+    const previous = await pending.promise;
+    await page.locator('.cm-content').fill('impressions / 200');
+    await preview.click();
+    const values = page.getByText('456', { exact: true });
+    await expect(values).toBeVisible();
+
+    const finished = page.waitForEvent(
+      'requestfinished',
+      (request) => request === previous.request(),
+    );
+    await previous.fulfill({
+      json:
+        outcome === 'success'
+          ? { ok: true, data: { values: [123] } }
+          : { ok: false, error: { code: 'preview_failed', message: 'Old preview failed' } },
+    });
+    await finished;
+    await expect(values).toBeVisible();
+    await expect(page.getByText('Old preview failed')).toBeHidden();
+  });
+}
 
 test('a custom metric is written and re-opened in the aggregate formula editor', async ({
   page,

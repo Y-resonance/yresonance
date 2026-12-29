@@ -2,6 +2,7 @@ import { actionFailed } from '#/components/action-feedback';
 import { FormulaModeToggle } from './formula-mode';
 import { datasourceDialect, type SqlDialect } from '#/query/dialect';
 import { useDebouncedValue } from '#/lib/use-debounced-value';
+import { useMutation } from '@tanstack/react-query';
 import type { ReactCodeMirrorRef } from '@uiw/react-codemirror';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useApi, useApiQuery } from '#/api/query';
@@ -73,13 +74,10 @@ export function CalculatedFieldDialog({
   const [description, setDescription] = useState(initial.description);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string>();
-  const [previewValues, setPreviewValues] = useState<unknown[]>();
-  const [previewing, setPreviewing] = useState(false);
   const editor = useRef<ReactCodeMirrorRef>(null);
   const allowClose = useRef(false);
   const typeWasChanged = useRef(false);
-  const roleWasChanged = useRef(false);
-  const preserveLoadedDefaults = useRef(Boolean(field));
+  const roleOrAggregationChanged = useRef(false);
 
   useEffect(() => {
     if (!open) return;
@@ -93,10 +91,8 @@ export function CalculatedFieldDialog({
     setDescription(values.description);
     setSaving(false);
     setSaveError(undefined);
-    setPreviewValues(undefined);
     typeWasChanged.current = Boolean(field);
-    roleWasChanged.current = false;
-    preserveLoadedDefaults.current = Boolean(field);
+    roleOrAggregationChanged.current = false;
     allowClose.current = false;
   }, [open, field]);
 
@@ -129,17 +125,14 @@ export function CalculatedFieldDialog({
     if (native || !localValidation.valid) return;
     const types = semanticTypesForFormulaType(localValidation.type);
     if (!types.length) return;
-    if (preserveLoadedDefaults.current) {
-      preserveLoadedDefaults.current = false;
-      return;
-    }
-    if (!typeWasChanged.current || !types.includes(semanticType)) setSemanticType(types[0]);
-    if (!dimensionOnly && !roleWasChanged.current) {
+    const compatible = types.includes(semanticType);
+    if (!typeWasChanged.current || !compatible) setSemanticType(types[0]);
+    if (!dimensionOnly && !roleOrAggregationChanged.current && (!field || !compatible)) {
       const nextRole = localValidation.type === 'number' ? 'metric' : 'dimension';
       setRole(nextRole);
       setAggregation(nextRole === 'metric' ? 'sum' : '');
     }
-  }, [localValidation, semanticType, native, dimensionOnly]);
+  }, [localValidation, semanticType, native, dimensionOnly, field]);
 
   const validationRequest = useMemo(
     () => ({
@@ -178,7 +171,23 @@ export function CalculatedFieldDialog({
       : validationQuery.error
         ? { valid: false as const, error: errorRange(validationQuery.error.message, expression) }
         : validationQuery.data;
-  useEffect(() => setPreviewValues(undefined), [validationRequest]);
+  const {
+    mutate: preview,
+    reset: resetPreview,
+    data,
+    error: previewError,
+    isPending: previewing,
+  } = useMutation({
+    mutationFn: () =>
+      callApi<{ values: unknown[] }>({
+        ...validationRequest,
+        action: 'previewCalculatedFieldValues',
+      }),
+  });
+  // Detach pending requests as well as clearing completed previews.
+  useEffect(() => resetPreview(), [open, validationRequest, resetPreview]);
+  const previewValues = data?.values;
+  const errorMessage = saveError ?? previewError?.message;
 
   const dirty =
     native !== initial.native ||
@@ -239,30 +248,6 @@ export function CalculatedFieldDialog({
       setSaveError(error instanceof Error ? error.message : String(error));
     } finally {
       setSaving(false);
-    }
-  }
-
-  async function preview() {
-    if (!canSave || previewing) return;
-    setPreviewing(true);
-    setSaveError(undefined);
-    try {
-      const result = await callApi<{ values: unknown[] }>({
-        action: 'previewCalculatedFieldValues',
-        dashboardId,
-        dataSourceId: datasource.id,
-        id: field?.id,
-        name,
-        canonicalName: field?.canonicalName,
-        expression,
-        formulaDialect,
-        semanticType,
-      });
-      setPreviewValues(result.values);
-    } catch (error) {
-      setSaveError(error instanceof Error ? error.message : String(error));
-    } finally {
-      setPreviewing(false);
     }
   }
 
@@ -340,7 +325,7 @@ export function CalculatedFieldDialog({
                     disabled={dimensionOnly}
                     value={role}
                     onValueChange={(next) => {
-                      roleWasChanged.current = true;
+                      roleOrAggregationChanged.current = true;
                       setRole(next);
                       if (next === 'dimension') setAggregation('');
                     }}
@@ -370,7 +355,10 @@ export function CalculatedFieldDialog({
                     id="calculated-field-aggregation"
                     value={aggregation}
                     disabled={role !== 'metric'}
-                    onValueChange={(selected) => setAggregation(selected)}
+                    onValueChange={(selected) => {
+                      roleOrAggregationChanged.current = true;
+                      setAggregation(selected);
+                    }}
                     items={[
                       { value: '', label: 'None' },
                       ...aggregationSchema.options.map((item) => ({ value: item, label: item })),
@@ -396,7 +384,7 @@ export function CalculatedFieldDialog({
                   </p>
                 </div>
               ) : null}
-              {saveError ? <p className="text-sm text-destructive">{saveError}</p> : null}
+              {errorMessage ? <p className="text-sm text-destructive">{errorMessage}</p> : null}
               <div className="flex flex-wrap justify-end gap-2 border-t pt-4">
                 <Button
                   type="button"
@@ -410,7 +398,10 @@ export function CalculatedFieldDialog({
                   type="button"
                   variant="outline"
                   disabled={!canSave || previewing}
-                  onClick={() => void preview()}
+                  onClick={() => {
+                    setSaveError(undefined);
+                    preview();
+                  }}
                 >
                   {previewing ? 'Loading...' : 'Preview values'}
                 </Button>
