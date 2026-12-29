@@ -2,110 +2,118 @@
 
 Start with [Authentication](/docs/integrations/rest/authentication) to create a personal token or set up OAuth. If you run the instance, see [REST deployment](/docs/integrations/rest/deployment).
 
-Set `BASE` to your instance origin and `TOKEN` to a personal token or OAuth access token. Send credentials only to that instance over HTTPS.
+Set `BASE` to your instance's HTTPS origin, for example `https://reports.example.org`. Load `TOKEN` from your secret manager.
 
 ```sh
+# Check which sign-in methods and permissions this instance supports.
 curl -fsS "$BASE/v1"
+
+# List the dashboards your token can access.
 curl -fsS -H "Authorization: Bearer $TOKEN" "$BASE/v1/dashboards"
 ```
 
-Discovery returns the canonical resource, issuer, read and edit scopes and authentication options. A 404 means REST is disabled. Read allows discovery, queries and exports. Edit also allows creation, changes, deletion, sharing, restore and datasource and metric management. Your workspace role, grants and provider permissions still apply.
+`GET` `/v1` is public. It tells you whether personal tokens and OAuth are enabled. For OAuth, it lists the token issuer, the API audience (`resource`) and the scopes to request for read or edit access. A `404` here means REST is disabled.
+
+- **Read** lets you list dashboards and data sources, run queries and export reports.
+- **Edit** also lets you create, change, share, restore and delete dashboards and manage data sources and metrics.
+
+Your workspace role, grants and provider permissions still apply.
 
 ## Reference
 
-Choose an operation to inspect its parameters, permissions and JSON schema. Download the [OpenAPI 3.1 contract](/docs/openapi.json). Send JSON objects to named operations, including `{}` when there are no arguments. Success returns `data` except for binary downloads and upload acknowledgements.
+Choose an endpoint to see its parameters, permissions and examples, or download the [OpenAPI 3.1 contract](/docs/openapi.json). Send a JSON object to each named operation, including `{}` when there are no arguments. Successful responses wrap the result in `data` except for binary downloads and upload acknowledgements.
 
 ## Build a report
 
-Run this example with Node 22 or later as `node report.mjs`. Set `BASE`, an edit `TOKEN` and a unique `RUN_ID` for this dashboard. It uploads a CSV, registers it, discovers field IDs and builds a report. Requires the DuckDB file provider. For an existing source, start with `listDataSources` and `describeDatasource`. After a timeout retry only the failed step with the same inputs.
+```sh
+# Run in Bash with curl 7.82+ and jq. Use an edit token and a DuckDB file provider.
+# Set a unique RUN_ID for each new report. Retry only the failed step.
+set -euo pipefail
+: "${BASE:?Set BASE}" "${TOKEN:?Set TOKEN}" "${RUN_ID:?Set RUN_ID}"
+auth="Authorization: Bearer $TOKEN"
+ops="$BASE/v1/operations"
+dashboards="$BASE/v1/dashboards"
 
-```js
-const { BASE, TOKEN, RUN_ID } = process.env;
-if (!BASE || !TOKEN || !RUN_ID) throw Error('Set BASE, TOKEN and RUN_ID');
-const auth = { Authorization: 'Bearer ' + TOKEN };
-async function api(path, body, headers = {}, method = body ? 'POST' : 'GET') {
-  const res = await fetch(BASE + '/v1/' + path, {
-    method,
-    headers: { ...auth, 'Content-Type': 'application/json', ...headers },
-    body: JSON.stringify(body),
-  });
-  const result = await res.json();
-  if (!res.ok) throw Error(JSON.stringify(result.error));
-  return result.data;
-}
-const op = (name, body, headers) => api('operations/' + name, body, headers);
-const csv = 'day,revenue\n2026-01-01,32\n2026-01-02,19\n';
-const upload = await op('prepareDatasourceUpload', {
-  fileName: 'sales.csv',
-  format: 'csv',
-  fileSize: Buffer.byteLength(csv),
-});
-const url = new URL(upload.uploadUrl, BASE);
-if (url.origin !== new URL(BASE).origin) throw Error('Check upload origin');
-const put = await fetch(url, { method: 'PUT', headers: auth, body: csv });
-if (!put.ok) throw Error('Upload failed');
-const source = await op('registerDatasource', {
-  name: 'Sales ' + RUN_ID,
-  location: { kind: 'object', key: upload.key, format: 'csv' },
-  cleanupToken: upload.cleanupToken,
-});
-const { fields } = await op('describeDatasource', { dataSourceId: source.id });
-const field = (name) => fields.find((f) => f.columnName === name).id;
-const definition = {
-  type: 'scorecard',
-  title: 'Revenue',
-  dataSourceId: source.id,
-  dateRangeFieldId: field('day'),
-  metric: {
-    source: { kind: 'field', fieldId: field('revenue'), aggregation: 'sum' },
-    dataType: 'currency',
-  },
-};
-const report = {
-  version: 1,
-  name: 'Weekly sales',
-  defaultDateRange: { startDate: { fixed: '2026-01-01' }, endDate: { fixed: '2026-01-02' } },
-  pages: [
-    {
-      id: 'main',
-      name: 'Overview',
-      widgets: [{ id: 'sales', layout: { x: 0, y: 0, width: 4, height: 3 }, definition }],
-    },
-  ],
-};
-await api('dashboards/validate', report);
-const saved = await api('dashboards', report, { 'Idempotency-Key': RUN_ID });
-console.log(saved.id, saved.url, saved.revision);
-const path = 'dashboards/' + saved.id;
-const current = await api(path);
-const widget = current.definition.pages[0].widgets[0];
-const edited = await op('updateWidget', {
-  dashboardId: saved.id,
-  widgetId: widget.id,
-  baseRevision: widget.revision,
-  definition: { ...widget.definition, title: 'Total revenue' },
-});
-await api(
-  path,
-  { ...edited.definition, name: 'Sales' },
+# Prepare a two-row CSV and reserve an upload URL for its exact byte count.
+csv=$'day,revenue\n2026-01-01,32\n2026-01-02,19\n'
+upload=$(curl -fsS -H "$auth" "$ops/prepareDatasourceUpload" \
+  --json "{\"fileName\":\"sales.csv\",\"format\":\"csv\",\"fileSize\":${#csv}}" |
+  jq -e '.data')
+
+# Send the bytes to the same instance. curl supplies Content-Length.
+path=$(jq -er '.uploadUrl' <<<"$upload")
+case "$path" in
+  /v1/uploads/*) ;;
+  "$BASE"/*) path=${path#"$BASE"} ;;
+  *) echo "Unexpected upload URL" >&2; exit 1 ;;
+esac
+curl -fsS -H "$auth" -X PUT --data-binary "$csv" "$BASE$path" -o /dev/null
+
+# Register the file and look up its field IDs.
+source=$(jq --arg name "Sales $RUN_ID" '{
+  name: $name, location: {kind: "object", key, format: "csv"}, cleanupToken
+}' <<<"$upload" | curl -fsS -H "$auth" "$ops/registerDatasource" --json @- |
+  jq -er '.data.id')
+fields=$(jq -n --arg id "$source" '{dataSourceId: $id}' |
+  curl -fsS -H "$auth" "$ops/describeDatasource" --json @- | jq -e '.data.fields')
+
+# Build a scorecard that sums both rows. The expected total is 51.
+report=$(jq --arg source "$source" '
+  def field($name): .[] | select(.columnName == $name) | .id;
   {
-    'Idempotency-Key': RUN_ID + '-rename',
-    'If-Match': JSON.stringify(edited.revision),
-  },
-  'PUT',
-);
-```
+    version: 1, name: "Weekly sales",
+    defaultDateRange: {
+      startDate: {fixed: "2026-01-01"}, endDate: {fixed: "2026-01-02"}
+    },
+    pages: [{id: "main", name: "Overview", widgets: [{
+      id: "sales", layout: {x: 0, y: 0, width: 4, height: 3},
+      definition: {
+        type: "scorecard", title: "Revenue", dataSourceId: $source,
+        dateRangeFieldId: field("day"),
+        metric: {
+          source: {kind: "field", fieldId: field("revenue"), aggregation: "sum"},
+          dataType: "currency"
+        }
+      }
+    }]}]
+  }' <<<"$fields")
 
-Omit pages at creation for an empty Overview. Use addPage, addWidget and updateLayout incrementally. A widget update replaces one complete widget definition. Read the latest widget first and preserve unrelated properties. Page and widget IDs must be unique within the dashboard. Layout uses 12 columns, zero-based x and y, and at least 10 canvas rows. The last widget paints on top.
+# Validate first. If creation times out, retry it with the same key and body.
+curl -fsS -H "$auth" "$dashboards/validate" --json "$report" -o /dev/null
+saved=$(curl -fsS -H "$auth" -H "Idempotency-Key: $RUN_ID" \
+  "$dashboards" --json "$report" | jq -e '.data')
+url="$dashboards/$(jq -er '.id' <<<"$saved")"
+
+# Read the current widget and change only its title.
+edited=$(curl -fsS -H "$auth" "$url" | jq '
+  .data | .definition.pages[0].widgets[0] as $widget |
+  {dashboardId: .id, widgetId: $widget.id, baseRevision: $widget.revision,
+   definition: ($widget.definition + {title: "Total revenue"})}
+' | curl -fsS -H "$auth" "$ops/updateWidget" --json @- | jq -e '.data')
+
+# Rename the full report only if nobody has edited it since the last step.
+# Keep the JSON quotes around the revision. Print the finished dashboard URL.
+revision=$(jq -c '.revision' <<<"$edited")
+jq '.definition | .name = "Sales"' <<<"$edited" |
+  curl -fsS -H "$auth" -X PUT "$url" -H "If-Match: $revision" \
+    -H "Idempotency-Key: $RUN_ID-rename" --json @- | jq -er '.data.url'
+```
 
 ## Conflicts and limits
 
-Use a fresh Idempotency-Key (1 to 200 characters) for creation, duplication and replacement. Reuse it with the same identity, method, path, body and revision after a timeout. The original receipt is returned while the dashboard remains accessible. A different request with that key returns 409. GET returns an ETag. Send that quoted value in If-Match for PUT, and optionally for DELETE, duplication and targeted edits. PUT without it returns 428. After 409 reload and reconcile. After 423 wait for the other editor and read again. For other writes check state before retrying. Back off on 429 and 503.
+An **idempotency key** is a unique name for one request. Imagine you create a dashboard and the connection drops before you get the response. Retrying with the same key lets the server return the original result without creating a second dashboard.
 
-JSON is limited to 1 MiB. Validation failures return 400 with `error.code`, `message` and field issues where available. Dashboard lists accept `limit` (1 to 100, default 50) and `cursor` from `nextCursor`. Object and provider listings use their own cursor. Query pages start at zero. Other lists return all accessible entries. Upload CSV or Parquet with Content-Length up to 100 MB. Images default to 20 MB or the operator limit. Query limits depend on the provider.
+- Send `Idempotency-Key` when creating, duplicating or replacing a dashboard. Use a new value of 1–200 characters for each new action, for example a UUID.
+- For a retry, keep the same account, method, URL, body, revision and key. Changing the request while reusing the key returns `409`.
+- To avoid overwriting someone else's edits, copy the quoted `ETag` from `GET` into `If-Match`. This is required for `PUT` on a dashboard and optional for `DELETE`, duplication and targeted edits. A missing required revision returns `428`.
+- On a revision conflict (`409`), reload and reconcile your edits. On `423`, wait for the other editor. Back off on `429` or `503`. Check the current state before retrying writes without a key.
 
-## Coverage and compatibility
+**Request limits**
 
-REST covers saved builder edits, queries, drill paths, Excel, sharing, history, assets and provider operations. Discover providers with listDatasourceProviders. Connect Google interactively in the app first. Use listDatasourceConnections and browseDatasource with your own connection. Remote MCP has a smaller tool catalog. Browser sessions own presence, lock claims, undo, redo, navigation, local selections, sign-in, provider consent and UI telemetry. REST respects existing locks.
+- JSON bodies can be up to 1 MiB. A validation error returns `400` with `error.code`, `error.message` and, when available, `error.issues`.
+- For dashboard lists, pass `nextCursor` as the next request's `cursor`. Set `limit` to 1–100 items per page (default 50). Object and provider lists have their own cursors. Query pages start at zero.
+- Send `Content-Length` for uploads. CSV and Parquet files can be up to 100 MB. Images can be up to 20 MB or the lower limit set by the operator.
 
-Treat v1 fields as stable. Accept additional response properties. Breaking changes require a new version and a published migration guide. Deprecated operations stay documented through their announced sunset.
+## Data providers
+
+Use `listDatasourceProviders` to see which providers are available. For Google, connect your account in the app first. Then use `listDatasourceConnections` and `browseDatasource` with your own connection.

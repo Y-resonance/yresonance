@@ -48,21 +48,28 @@ test('open a report created by the published example with a signed OAuth access 
 });
 
 async function runExample(page: Page, secret: string) {
-  const example = readFileSync('src/docs/rest.md', 'utf8').split('```js\n')[1].split('```')[0];
-  const output = execFileSync(process.execPath, ['--input-type=module', '-'], {
+  const example = readFileSync('src/docs/rest.md', 'utf8')
+    .split('## Build a report')[1]
+    .split('```sh\n')[1]
+    .split('```')[0];
+  const output = execFileSync('bash', [], {
     input: example,
-    env: { BASE: new URL(page.url()).origin, TOKEN: secret, RUN_ID: crypto.randomUUID() },
+    env: {
+      PATH: process.env.PATH,
+      BASE: new URL(page.url()).origin,
+      TOKEN: secret,
+      RUN_ID: crypto.randomUUID(),
+    },
     encoding: 'utf8',
   });
-  const [, url] = output.split(' ');
-  await page.goto(url);
+  await page.goto(output.trim());
   const scorecard = page.locator('[data-widget-id]').filter({ hasText: 'Total revenue' }).first();
   await expect(scorecard.getByText('51', { exact: true })).toBeVisible();
 }
 
 test('browse the REST reference and reopen a nested request schema', async ({ page }) => {
   await page.goto('/docs/integrations/rest');
-  await expect(page.locator('code.language-js .hljs-keyword').first()).toHaveText('const');
+  await expect(page.locator('code.language-sh .hljs-comment').first()).toContainText('Check which');
   await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
   const nav = page.getByRole('list', { name: 'Articles' });
   await nav.locator('summary').filter({ hasText: 'Dashboards' }).click();

@@ -1,3 +1,4 @@
+import './methods.css';
 import { Link } from '@tanstack/react-router';
 import { groups } from './endpoints';
 
@@ -29,7 +30,11 @@ export function EndpointLinks({
               onClick={onNavigate}
               className="flex items-baseline gap-2 py-1.5 pl-4 text-sm text-muted-foreground hover:text-foreground aria-[current=page]:font-semibold aria-[current=page]:text-foreground"
             >
-              {!sidebar && <span className="w-14 font-mono text-xs">{method}</span>}
+              {!sidebar && (
+                <span data-method={method} className="w-14 font-mono text-xs font-semibold">
+                  {method}
+                </span>
+              )}
               {title}
             </Link>
           ))}

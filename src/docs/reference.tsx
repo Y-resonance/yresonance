@@ -215,17 +215,7 @@ export function Reference({ endpoint }: { endpoint: Endpoint }) {
       </div>
       <DocsHeading level={2} title={title} className="text-3xl font-semibold tracking-tight" />
       <div className="my-4 flex items-baseline gap-3 font-mono text-sm">
-        <strong
-          className={
-            method === 'DELETE'
-              ? 'text-rose-700 dark:text-rose-300'
-              : method === 'GET'
-                ? 'text-emerald-700 dark:text-emerald-300'
-                : 'text-blue-700 dark:text-blue-300'
-          }
-        >
-          {method}
-        </strong>
+        <strong data-method={method}>{method}</strong>
         <code className="break-all">/v1{path === '/' ? '' : path}</code>
       </div>
       <p className="leading-7">{description}</p>
