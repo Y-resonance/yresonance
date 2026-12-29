@@ -188,7 +188,10 @@ export async function queryDashboardWidget(
   });
   const cached =
     ttlSeconds > 0 && !refresh
-      ? await platform.cache.get<{ cachedAt: number; result: WidgetQueryResult }>(cacheKey, 'json')
+      ? await platform.cache.get<{ cachedAt: number; result: Omit<WidgetQueryResult, 'columns'> }>(
+          cacheKey,
+          'json',
+        )
       : null;
   if (cached && Date.now() - cached.cachedAt < ttlSeconds * 1000) {
     console.info('yresonance.query_cache', { dashboardId, widgetId, outcome: 'hit' });
@@ -207,7 +210,6 @@ export async function queryDashboardWidget(
   const hasMore = pageSize !== undefined && rows.length > pageSize;
   const result = {
     rows: normalize(pageSize === undefined ? rows : rows.slice(0, pageSize)),
-    columns,
     ...(alignedComparisonRows
       ? {
           comparisonRows: normalize(
@@ -247,7 +249,7 @@ export async function queryDashboardWidget(
       }
     }
   }
-  return result;
+  return { ...result, columns };
 }
 
 // Viewers only run queries the dashboard defines, so their sort may only reorder a table by a
@@ -901,18 +903,19 @@ async function resolveControls(
   state: ControlState,
 ) {
   if (!('dataSourceId' in definition)) return [];
+  const fieldsBySource = new Map([[definition.dataSourceId, targetFields]]);
   const resolved: Array<{ fieldId: string; values: unknown[] }> = [];
   for (const [controlId, values] of Object.entries(state.values ?? {})) {
     const control = widgetById(dashboard, controlId);
     if (control.definition.type !== 'control') continue;
-    const controlDefinition = control.definition;
-    const sourceMetadata = await loadQueryMetadata(
-      controlDefinition.dataSourceId,
-      dashboard.workspaceId,
-    );
-    const sourceField = [...sourceMetadata.fields, ...sourceMetadata.calculatedFields].find(
-      (field) => field.id === controlDefinition.fieldId,
-    );
+    const { dataSourceId, fieldId } = control.definition;
+    let sourceFields = fieldsBySource.get(dataSourceId);
+    if (!sourceFields) {
+      const metadata = await loadQueryMetadata(dataSourceId, dashboard.workspaceId);
+      sourceFields = [...metadata.fields, ...metadata.calculatedFields];
+      fieldsBySource.set(dataSourceId, sourceFields);
+    }
+    const sourceField = sourceFields.find((field) => field.id === fieldId);
     if (!sourceField) continue;
     const target = targetFields.find(
       (field) =>

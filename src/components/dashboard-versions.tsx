@@ -58,7 +58,6 @@ export function DashboardVersions({
       confirmAction('Version restored.');
       setPreviewing(undefined);
       onRestored();
-      await versions.refetch();
     } catch (caught) {
       actionFailed("Couldn't restore version.", caught);
       setError(caught instanceof Error ? caught.message : String(caught));

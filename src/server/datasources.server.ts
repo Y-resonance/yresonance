@@ -10,7 +10,7 @@ import {
 import { dashboardWidgets } from '#/domain/schema';
 import type { ManagedUploadImport } from '#/data/analytics-data-backend';
 import { requireSession, type SessionContext } from './auth.server';
-import { eq, count, and, or, inArray, lt } from 'drizzle-orm';
+import { eq, count, and, or, inArray, lt, getTableColumns, sql } from 'drizzle-orm';
 import {
   dataSources,
   fields,
@@ -56,25 +56,33 @@ export async function listDataSources() {
   const session = await requireSession();
   await seedPreviewWorkspace(session);
   const db = database();
-  const workspace = eq(dataSources.workspaceId, session.workspace.id);
-  const [sourceRows, rawCounts, calculatedCounts] = await Promise.all([
-    db.select().from(dataSources).where(workspace),
-    // Hidden fields are excluded so the count matches what the detail page lists.
-    db
-      .select({ dataSourceId: fields.dataSourceId, total: count() })
-      .from(fields)
-      .where(and(eq(fields.workspaceId, session.workspace.id), eq(fields.hidden, false)))
-      .groupBy(fields.dataSourceId),
-    db
-      .select({ dataSourceId: calculatedFields.dataSourceId, total: count() })
-      .from(calculatedFields)
-      .where(eq(calculatedFields.workspaceId, session.workspace.id))
-      .groupBy(calculatedFields.dataSourceId),
-  ]);
-  const totals = new Map<string, number>();
-  for (const row of [...rawCounts, ...calculatedCounts])
-    totals.set(row.dataSourceId, (totals.get(row.dataSourceId) ?? 0) + row.total);
-  return sourceRows.map((row) => ({ ...row, fieldCount: totals.get(row.id) ?? 0 }));
+  const workspaceId = session.workspace.id;
+  // Group each field type first so joining them cannot multiply the counts.
+  const rawCounts = db
+    .select({ dataSourceId: fields.dataSourceId, total: count().as('raw_count') })
+    .from(fields)
+    .where(and(eq(fields.workspaceId, workspaceId), eq(fields.hidden, false)))
+    .groupBy(fields.dataSourceId)
+    .as('raw_counts');
+  const calculatedCounts = db
+    .select({ dataSourceId: calculatedFields.dataSourceId, total: count().as('calculated_count') })
+    .from(calculatedFields)
+    .where(eq(calculatedFields.workspaceId, workspaceId))
+    .groupBy(calculatedFields.dataSourceId)
+    .as('calculated_counts');
+
+  return db
+    .select({
+      ...getTableColumns(dataSources),
+      fieldCount:
+        sql`coalesce(${rawCounts.total}, 0) + coalesce(${calculatedCounts.total}, 0)`.mapWith(
+          Number,
+        ),
+    })
+    .from(dataSources)
+    .leftJoin(rawCounts, eq(rawCounts.dataSourceId, dataSources.id))
+    .leftJoin(calculatedCounts, eq(calculatedCounts.dataSourceId, dataSources.id))
+    .where(eq(dataSources.workspaceId, workspaceId));
 }
 
 // Renames a datasource and/or changes its caching policy. Only the given fields change.

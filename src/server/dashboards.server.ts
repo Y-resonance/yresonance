@@ -323,13 +323,15 @@ export async function duplicateDashboard(
   const mapping = new Map(
     Object.entries(request.dataSourceMapping ?? {}).filter(([from, to]) => from !== to),
   );
-  const targetIds = [...new Set(mapping.values())];
-  if (targetIds.length) {
+  const targetIds = new Set(mapping.values());
+  if (targetIds.size) {
     const owned = await database()
       .select({ id: dataSources.id })
       .from(dataSources)
-      .where(and(eq(dataSources.workspaceId, workspaceId), inArray(dataSources.id, targetIds)));
-    if (owned.length !== targetIds.length)
+      .where(
+        and(eq(dataSources.workspaceId, workspaceId), inArray(dataSources.id, [...targetIds])),
+      );
+    if (owned.length !== targetIds.size)
       throw new ApiError(
         400,
         'invalid_datasource',
@@ -348,13 +350,19 @@ export async function duplicateDashboard(
       'invalid_datasource',
       `The dashboard does not use datasource ${unusedId}.`,
     );
-  const metadata = new Map(
-    await Promise.all(
-      [...new Set([...mapping.keys(), ...targetIds])].map(
-        async (id) => [id, await loadQueryMetadata(id, workspaceId)] as const,
-      ),
+  // In a chain like A → B → C, B's target context also supplies its source metadata.
+  const sourceOnly = [...mapping.keys()].filter((id) => !targetIds.has(id));
+  const [targetEntries, sourceEntries] = await Promise.all([
+    Promise.all(
+      [...targetIds].map(async (id) => [id, await loadQueryContext(id, workspaceId)] as const),
     ),
-  );
+    Promise.all(
+      sourceOnly.map(async (id) => [id, await loadQueryMetadata(id, workspaceId)] as const),
+    ),
+  ]);
+  const targets = new Map(targetEntries);
+  const metadata = new Map(sourceEntries);
+  for (const [id, context] of targets) metadata.set(id, context.metadata);
 
   const filterLibrary = original.document.filterLibrary?.map((filter) => {
     const target = mapping.get(filter.dataSourceId);
@@ -379,13 +387,14 @@ export async function duplicateDashboard(
   const remapped = dashboardWidgets(original.document).map((widget) => {
     const from = 'dataSourceId' in widget.definition ? widget.definition.dataSourceId : undefined;
     const to = from && mapping.get(from);
-    if (!from || !to) return { widget, remapped: false };
+    if (!from || !to) return { widget };
+    const context = targets.get(to)!;
     try {
       const definition = remapWidgetDefinition(
         widget.definition,
         metadata.get(from)!,
         to,
-        metadata.get(to)!,
+        context.metadata,
       );
       // Default filter values belong to the original datasource, as when switching it in the builder.
       return {
@@ -396,7 +405,7 @@ export async function duplicateDashboard(
               ? { ...definition, defaultValues: undefined }
               : definition,
         },
-        remapped: true,
+        context,
       };
     } catch (error) {
       if (!(error instanceof UnmatchedFieldsError))
@@ -410,7 +419,7 @@ export async function duplicateDashboard(
         widget: widgetLabel(widget),
         canonicalNames: error.canonicalNames,
       });
-      return { widget, remapped: false };
+      return { widget };
     }
   });
   if (unmatched.length) {
@@ -437,10 +446,10 @@ export async function duplicateDashboard(
   const widgets = await Promise.all(
     remapped.map(async (item): Promise<DashboardWidget> => {
       const id = `widget_${crypto.randomUUID()}`;
-      if (!item.remapped) return { ...item.widget, id };
+      if (!item.context) return { ...item.widget, id };
       const { definition } = item.widget;
       try {
-        await validateDefinition({ ...original.document, filterLibrary }, definition);
+        await validateDefinition({ ...original.document, filterLibrary }, definition, item.context);
       } catch (error) {
         if (!(error instanceof ApiError)) throw error;
         throw new ApiError(
@@ -449,10 +458,14 @@ export async function duplicateDashboard(
           `${widgetLabel(item.widget)}: ${error.message}`,
         );
       }
-      return { ...item.widget, id, definitionHash: await definitionHash(definition, workspaceId) };
+      return {
+        ...item.widget,
+        id,
+        definitionHash: await definitionHash(definition, workspaceId, item.context.metadata),
+      };
     }),
   );
-  const remappedCount = remapped.filter((item) => item.remapped).length;
+  const remappedCount = remapped.filter((item) => item.context).length;
   const copiedWidgets = new Map(remapped.map((item, index) => [item.widget.id, widgets[index]!]));
 
   const now = new Date().toISOString();

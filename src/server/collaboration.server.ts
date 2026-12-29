@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gt, lt, notInArray, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gt, lt, notInArray, or, sql } from 'drizzle-orm';
 import { platform } from '#/platform/index.server';
 import type { ApiRequest } from '#/api/contracts';
 import {
@@ -50,10 +50,21 @@ export async function syncPresence(request: Extract<ApiRequest, { action: 'syncP
     eq(dashboardPresence.sessionId, sessionId),
   );
 
+  // Even an expired session must pass the ownership check before rejoining or leaving.
   const rows = await db
-    .select()
+    .select({
+      sessionId: dashboardPresence.sessionId,
+      userId: dashboardPresence.userId,
+      color: dashboardPresence.color,
+      lastSeenAt: dashboardPresence.lastSeenAt,
+    })
     .from(dashboardPresence)
-    .where(eq(dashboardPresence.dashboardId, dashboardId));
+    .where(
+      and(
+        eq(dashboardPresence.dashboardId, dashboardId),
+        or(eq(dashboardPresence.sessionId, sessionId), gt(dashboardPresence.lastSeenAt, liveSince)),
+      ),
+    );
   const mine = rows.find((row) => row.sessionId === sessionId);
   if (mine && mine.userId !== userId)
     throw new ApiError(403, 'session_mismatch', 'This editor session belongs to someone else.');
@@ -77,7 +88,7 @@ export async function syncPresence(request: Extract<ApiRequest, { action: 'syncP
   const joined = !mine || mine.lastSeenAt <= liveSince;
   if (joined) {
     const [profile] = await platform.auth.directory.users({ userIds: [userId] });
-    const present = rows.filter((row) => row.sessionId !== sessionId && row.lastSeenAt > liveSince);
+    const present = rows.filter((row) => row.sessionId !== sessionId);
     const values = {
       dashboardId,
       sessionId,
@@ -149,7 +160,12 @@ export async function syncPresence(request: Extract<ApiRequest, { action: 'syncP
     ]);
   const [live, locks, [dashboard]] = await Promise.all([
     db
-      .select()
+      .select({
+        userId: dashboardPresence.userId,
+        name: dashboardPresence.name,
+        imageUrl: dashboardPresence.imageUrl,
+        color: dashboardPresence.color,
+      })
       .from(dashboardPresence)
       .where(
         and(
@@ -182,12 +198,7 @@ export async function syncPresence(request: Extract<ApiRequest, { action: 'syncP
 
   const editors = [
     ...new Map(
-      live
-        .filter((row) => row.userId !== userId)
-        .map((row) => [
-          row.userId,
-          { userId: row.userId, name: row.name, imageUrl: row.imageUrl, color: row.color },
-        ]),
+      live.filter((row) => row.userId !== userId).map((row) => [row.userId, row]),
     ).values(),
   ];
   const lockList = locks.map((lock) => ({
