@@ -176,11 +176,21 @@ test('the copy notice leaves the CSV export menu tappable', async ({ page, conte
   const actions = page.getByRole('button', { name: 'Campaigns actions' });
   await actions.tap();
   await page.getByRole('menuitem', { name: 'Copy data' }).tap();
-  await expect(page.getByText('Copied to clipboard.')).toBeVisible();
+  const notice = page.getByText('Copied to clipboard.');
+  await expect(notice).toBeVisible();
+  // Menu placement varies by viewport. The notice must never intercept the tap underneath.
+  const blocksTap = await notice.evaluate((element) => {
+    const { x, y, width, height } = element.getBoundingClientRect();
+    return element.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+  });
+  expect(blocksTap).toBe(false);
 
   await actions.tap();
   await page.getByRole('menuitem', { name: 'Export', exact: true }).tap();
+  const csv = page.getByRole('menuitem', { name: 'CSV (123,456.789)' });
+  await expect(csv).toBeVisible();
+  await expect(notice).toBeVisible();
   const download = page.waitForEvent('download');
-  await page.getByRole('menuitem', { name: 'CSV (123,456.789)' }).tap();
+  await csv.tap();
   expect((await download).suggestedFilename()).toMatch(/\.csv$/);
 });
