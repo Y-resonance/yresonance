@@ -1,4 +1,5 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
+import * as records from '#/server/records.server';
 import {
   callService,
   expectApiError,
@@ -148,4 +149,91 @@ test('hidden inputs to calculated fields do not suppress unrelated aggregate met
     definitions: { metrics: [regions] },
     changes: expect.arrayContaining(['Skipped Sales · hidden field reVenue']),
   });
+});
+
+test('a concurrent description edit does not prevent filling a missing aggregation', async () => {
+  const { id: dataSourceId } = await seedDataSource(await signInToNewWorkspace());
+  const load = records.loadQueryContext;
+  const snapshot = vi.spyOn(records, 'loadQueryContext').mockImplementationOnce(async (...args) => {
+    const context = await load(...args);
+    await callService({
+      action: 'updateFieldMetadata',
+      dataSourceId,
+      columnName: 'region',
+      patch: { description: 'Edited locally' },
+    });
+    return context;
+  });
+  try {
+    await callService({
+      action: 'applyMetricCatalogue',
+      dataSourceId,
+      definitions: {
+        fields: [
+          {
+            canonicalName: 'region',
+            description: 'From catalogue',
+            defaultAggregation: 'countDistinct',
+          },
+        ],
+        metrics: [],
+      },
+    });
+  } finally {
+    snapshot.mockRestore();
+  }
+  const source = (await callService({
+    action: 'describeDatasource',
+    dataSourceId,
+  })) as DatasourceDescription;
+  expect(source.fields.find((f) => f.columnName === 'region')).toMatchObject({
+    description: 'Edited locally',
+    defaultAggregation: 'countDistinct',
+  });
+});
+
+test('catalogues keep field types and aggregations compatible', async () => {
+  const { id: dataSourceId } = await seedDataSource(await signInToNewWorkspace());
+  const result = await callService({
+    action: 'applyMetricCatalogue',
+    dataSourceId,
+    overwrite: true,
+    definitions: {
+      fields: [
+        { canonicalName: 'region', description: 'Market', defaultAggregation: 'sum' },
+        { canonicalName: 'revenue', semanticType: 'text', defaultAggregation: 'average' },
+        { canonicalName: 'day', semanticType: 'count', defaultAggregation: 'max' },
+      ],
+      metrics: [],
+    },
+  });
+  expect(result).toMatchObject({
+    changes: expect.arrayContaining([
+      expect.stringMatching(/Skipped region.*sum/),
+      expect.stringMatching(/Skipped revenue.*average/),
+    ]),
+  });
+  const source = (await callService({
+    action: 'describeDatasource',
+    dataSourceId,
+  })) as DatasourceDescription;
+  expect(source.fields).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        columnName: 'region',
+        description: 'Market',
+        defaultAggregation: null,
+      }),
+      expect.objectContaining({
+        columnName: 'revenue',
+        semanticType: 'currency',
+        defaultAggregation: 'sum',
+      }),
+      expect.objectContaining({
+        columnName: 'day',
+        semanticType: 'count',
+        defaultAggregation: 'max',
+      }),
+    ]),
+  );
 });

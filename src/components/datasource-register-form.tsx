@@ -45,7 +45,6 @@ export function DatasourceRegisterForm({
   onRegistered: (dataSource: RegisteredDatasource) => void;
   provider: DatasourceProviderDefinition;
 }) {
-  const catalogue = useCatalogueRegistration();
   const callApi = useApi();
   const [connection, setConnection] = useState<Record<string, string>>(() =>
     Object.fromEntries(
@@ -74,6 +73,8 @@ export function DatasourceRegisterForm({
   const [phase, setPhase] = useState<
     'idle' | 'preparing' | 'uploading' | 'registering' | 'inspecting' | 'removing'
   >('idle');
+  const busy = phase !== 'idle';
+  const catalogue = useCatalogueRegistration(busy);
   const [uploadedKey, setUploadedKey] = useState<string>();
   const [cleanupToken, setCleanupToken] = useState<string>();
   const [registrationFailure, setRegistrationFailure] = useState<'inspection' | 'other'>();
@@ -297,7 +298,6 @@ export function DatasourceRegisterForm({
     }
   }
 
-  const busy = phase !== 'idle';
   return (
     <form className="max-w-xl" onSubmit={submit}>
       <FieldGroup>

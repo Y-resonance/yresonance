@@ -1,4 +1,4 @@
-import { formulaIdentifiers } from '#/query/formula';
+import { formulaIdentifiers, formulaTypeForSemanticType } from '#/query/formula';
 import { and, eq, sql } from 'drizzle-orm';
 import { fields, libraryMetrics, metricCatalogues } from '#/db/schema';
 import type { ApiRequest } from '#/api/contracts';
@@ -57,6 +57,10 @@ export async function saveMetricCatalogues(input: CatalogueSettings) {
   return settings;
 }
 
+function needsNumber(aggregation: string | null | undefined) {
+  return !!aggregation && aggregation !== 'count' && aggregation !== 'countDistinct';
+}
+
 export async function planCatalogue(
   source: DataSourceRecord,
   connector: DatasourceConnector,
@@ -101,10 +105,25 @@ export async function planCatalogue(
       if (!overwrite && field[property] != null && field[property] !== '') preserved.push(property);
       else Object.assign(patch, { [property]: value });
     }
+    const type = patch.semanticType ?? field.semanticType;
+    if (formulaTypeForSemanticType(type) !== 'number') {
+      if (needsNumber(patch.defaultAggregation)) {
+        changes.push(
+          `Skipped ${field.columnName} · ${patch.defaultAggregation} requires a numeric field`,
+        );
+        delete patch.defaultAggregation;
+      }
+      if (patch.semanticType && needsNumber(patch.defaultAggregation ?? field.defaultAggregation)) {
+        changes.push(
+          `Skipped ${field.columnName} · ${type} conflicts with the existing ${field.defaultAggregation} aggregation`,
+        );
+        delete patch.semanticType;
+      }
+    }
     Object.assign(field, patch);
     definitions.fields.push({ canonicalName: field.canonicalName, ...patch });
     if (Object.keys(patch).length) {
-      patches.push({ id: field.id, patch });
+      patches.push({ id: field.id, patch, type: field.semanticType });
       changes.push(
         `Changed ${field.columnName} · ${Object.entries(patch)
           .map(([k, v]) => k + ' = ' + v)
@@ -199,6 +218,14 @@ export async function planCatalogue(
   return { preview: { changes, definitions }, patches, metrics, updated };
 }
 
+// Evaluate each fill against the row PostgreSQL locks, independently of other properties.
+function fillMissing(
+  column: (typeof fields)['description' | 'semanticType' | 'currency' | 'defaultAggregation'],
+  value?: string,
+) {
+  return value === undefined ? undefined : sql`coalesce(nullif(${column}, ''), ${value})`;
+}
+
 export async function applyMetricCatalogue(
   request: Extract<ApiRequest, { action: 'applyMetricCatalogue' }>,
 ) {
@@ -215,19 +242,25 @@ export async function applyMetricCatalogue(
   );
   if (request.previewOnly) return preview;
   await database().transaction(async (tx) => {
-    for (const { id, patch } of patches) {
+    for (const { id, patch, type } of patches) {
+      const aggregation = fillMissing(fields.defaultAggregation, patch.defaultAggregation);
       await tx
         .update(fields)
-        .set(patch)
+        .set(
+          request.overwrite
+            ? patch
+            : {
+                description: fillMissing(fields.description, patch.description),
+                currency: fillMissing(fields.currency, patch.currency),
+                semanticType: fillMissing(fields.semanticType, patch.semanticType),
+                defaultAggregation: needsNumber(patch.defaultAggregation)
+                  ? sql`case when ${fields.semanticType} = ${type} then ${aggregation} else ${fields.defaultAggregation} end`
+                  : aggregation,
+              },
+        )
         .where(
           and(
             eq(fields.id, id),
-            !request.overwrite && patch.description !== undefined
-              ? sql`coalesce(${fields.description}, '') = ''`
-              : undefined,
-            !request.overwrite && patch.defaultAggregation !== undefined
-              ? sql`${fields.defaultAggregation} is null`
-              : undefined,
             eq(fields.dataSourceId, dataSource.id),
             eq(fields.workspaceId, workspaceId),
           ),

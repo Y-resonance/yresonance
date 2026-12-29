@@ -29,11 +29,13 @@ test('a default catalogue previews before registration and accepts a local overr
     revision: 1,
   };
   const registrations: unknown[] = [];
+  const inspection = Promise.withResolvers<void>();
   await page.route('**/api/yresonance', async (route) => {
     const request = route.request().postDataJSON();
     if (request.action === 'listMetricCatalogues')
       return route.fulfill({ json: { ok: true, data: settings } });
     if (request.action !== 'registerDatasource') return route.fallback();
+    if (request.previewOnly) await inspection.promise;
     if (!request.previewOnly) {
       registrations.push(request.definitions);
       if (registrations.length <= 2)
@@ -89,6 +91,8 @@ test('a default catalogue previews before registration and accepts a local overr
   }))
     await page.getByLabel(label, { exact: true }).fill(value);
   await page.getByRole('button', { name: 'Preview catalogue' }).click();
+  await expect(page.getByLabel('Metric catalogue')).toBeDisabled();
+  inspection.resolve();
   await expect(page.getByText(/Skipped CPM/)).toBeVisible();
   expect(registrations).toHaveLength(0);
   await page.getByLabel('Description for campaign_name').fill('Local campaign name');
@@ -137,7 +141,7 @@ test('field help follows keyboard focus across pills and picker options', async 
     id: 'm_sales',
     dataSourceId,
     canonicalName: 'sales',
-    name: 'Sales',
+    name: ' Sales',
     description: 'Net sales',
     expression: 'sum(media_cost)',
     semanticType: 'currency',

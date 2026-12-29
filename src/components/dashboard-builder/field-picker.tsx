@@ -338,7 +338,7 @@ function OptionHelp({
   help?: string;
   children: ReactElement;
 }) {
-  const active = useCommandState((state) => state.value === value);
+  const active = useCommandState((state) => state.value === value.trim());
   return (
     <FieldHelp help={help} active={active}>
       {children}

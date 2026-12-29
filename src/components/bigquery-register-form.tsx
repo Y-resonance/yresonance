@@ -23,13 +23,13 @@ export function BigQueryRegisterForm({
   provider: DatasourceProviderDefinition;
   onRegistered: (dataSource: { id: string; name: string }) => void;
 }) {
-  const catalogue = useCatalogueRegistration();
   const [authorizationId, setAuthorizationId] = useState('');
   const [selection, setSelection] = useState(emptySelection);
   const [name, setName] = useState('');
   const [nameEdited, setNameEdited] = useState(false);
   const [cachePolicy, setCachePolicy] = useState<DatasourceCachePolicy>({ mode: 'default' });
   const [submitting, setSubmitting] = useState(false);
+  const catalogue = useCatalogueRegistration(submitting);
   const [error, setError] = useState<string>();
 
   const changeAuthorization = useCallback((id: string) => {

@@ -35,7 +35,7 @@ function Changes({ changes }: { changes: string[] }) {
 }
 type Registration = Extract<ApiRequest, { action: 'registerDatasource' }>;
 type Preview = CataloguePreview & { columns: string[] };
-export function useCatalogueRegistration() {
+export function useCatalogueRegistration(busy: boolean) {
   const api = useApi();
   const query = useApiQuery<CatalogueSettings>({ action: 'listMetricCatalogues' });
   const [selected, setSelected] = useState<string>();
@@ -91,7 +91,7 @@ export function useCatalogueRegistration() {
             setSelected(value);
             setRetry(undefined);
           }}
-          disabled={!query.data || !!review}
+          disabled={busy || !query.data || !!review}
         />
         {query.error && (
           <div role="alert">
@@ -100,7 +100,7 @@ export function useCatalogueRegistration() {
             <Button
               type="button"
               variant="link"
-              disabled={query.isFetching}
+              disabled={busy || query.isFetching}
               onClick={() => void query.refetch()}
             >
               Retry
