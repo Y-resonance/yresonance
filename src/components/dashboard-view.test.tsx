@@ -292,8 +292,8 @@ describe('widget result rendering', () => {
       [{ dimension_1: 'Jan', metric_1: 1234567 }],
       { metric_1: 2345678 },
     );
-    expect(markup).toContain('title="1,234,567"');
-    expect(markup).toContain('title="2,345,678"');
+    expect(markup).toContain(`title="${(1234567).toLocaleString()}"`);
+    expect(markup).toContain(`title="${(2345678).toLocaleString()}"`);
     expect(markup).toContain('title="null"');
     expect(markup).toContain('Summary');
     expect(markup).toContain('Previous year');
@@ -539,7 +539,9 @@ describe('widget result rendering', () => {
   });
 
   it('applies percent, duration, and radix formatting to numeric strings', () => {
-    expect(formatValue('0.125', { ...currency, dataType: 'percent', radix: 1 })).toBe('12.5%');
+    expect(formatValue('0.125', { ...currency, dataType: 'percent', radix: 1 })).toMatch(
+      /^12[.,]5\s*%$/u,
+    );
     expect(formatValue('3661', { ...currency, dataType: 'duration' })).toBe('1h 1m 1s');
     expect(formatValue('3599.6', { ...currency, dataType: 'duration' })).toBe('1h');
     expect(formatValue('1234', { ...currency, dataType: 'number', radix: 0 })).toMatch(/1[,.]234/u);
@@ -552,12 +554,14 @@ describe('widget result rendering', () => {
 
   it('keeps trailing zeroes only when fixed decimals are set', () => {
     const percent = { ...currency, dataType: 'percent' as const, radix: 2 };
-    expect(formatValue('0.001', percent)).toBe('0.1%');
-    expect(formatValue('0.001', { ...percent, fixedDecimals: true })).toBe('0.10%');
-    expect(formatValue('0.98', { ...percent, fixedDecimals: true })).toBe('98.00%');
-    expect(formatValue('3', { ...percent, dataType: 'number', fixedDecimals: true })).toBe('3.00');
-    expect(formatValue('1.5', { ...percent, dataType: 'duration', fixedDecimals: true })).toBe(
-      '1.50s',
+    expect(formatValue('0.001', percent)).toMatch(/^0[.,]1\s*%$/u);
+    expect(formatValue('0.001', { ...percent, fixedDecimals: true })).toMatch(/^0[.,]10\s*%$/u);
+    expect(formatValue('0.98', { ...percent, fixedDecimals: true })).toMatch(/^98[.,]00\s*%$/u);
+    expect(formatValue('3', { ...percent, dataType: 'number', fixedDecimals: true })).toMatch(
+      /^3[.,]00$/u,
+    );
+    expect(formatValue('1.5', { ...percent, dataType: 'duration', fixedDecimals: true })).toMatch(
+      /^1[.,]50s$/u,
     );
   });
 

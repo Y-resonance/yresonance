@@ -7,7 +7,6 @@ import { readFile } from 'node:fs/promises';
 test('shared exports keep the visible table page and read every authorized file page', async ({
   page,
   context,
-  isMobile,
 }) => {
   test.slow();
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -67,10 +66,7 @@ test('shared exports keep the visible table page and read every authorized file 
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(page.getByText('Row 51', { exact: true })).toBeVisible();
   const open = () => page.getByRole('button', { name: 'Campaigns actions' }).click();
-  const select = (name: string) => {
-    const item = page.getByRole('menuitem', { name, exact: true });
-    return isMobile ? item.tap() : item.click();
-  };
+  const select = (name: string) => page.getByRole('menuitem', { name, exact: true }).click();
   await open();
   await select('Copy data');
   await expect(page.getByText('Copied to clipboard.')).toBeVisible();

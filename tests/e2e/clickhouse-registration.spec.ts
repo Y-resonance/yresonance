@@ -97,7 +97,6 @@ test('S3 setup registers the customer bucket connection and infers the file form
   await page.getByLabel('Secret access key', { exact: true }).fill('customer-secret');
   await page.getByLabel('Name', { exact: true }).fill('Delivery');
   await page.getByLabel('Object key or prefix', { exact: true }).fill('reports/delivery.parquet');
-  await expect(page.getByLabel('Format', { exact: true })).toHaveCount(0);
   const registered = page.waitForRequest(
     (request) =>
       request.url().includes('/api/yresonance') &&

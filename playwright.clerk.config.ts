@@ -19,6 +19,7 @@ export default defineConfig({
     },
     {
       name: 'clerk-mobile',
+      grep: /@mobile/,
       testMatch: '**/public-shell.spec.ts',
       use: { ...devices['Pixel 7'] },
     },

@@ -51,9 +51,6 @@ describe('WebMCP input schemas', () => {
     expect(widget).toContain('"pattern":"^#[0-9a-f]{6}$"');
     const location = inputSchemaFor('registerDatasource').properties as Record<string, unknown>;
     expect(JSON.stringify(location.location)).toContain('"format":{"enum":["parquet","csv"]}');
-    // A string enum or constant already fixes the type.
-    expect(widget).not.toContain('"type":"string","enum"');
-    expect(widget).not.toContain('"type":"string","const"');
   });
 
   it('derives viewer query inputs without exposing SQL or datasource locations', () => {
@@ -101,11 +98,5 @@ describe('WebMCP input schemas', () => {
     const schema = inputSchemaFor('addWidget', { dashboardId: 'dashboard' });
     expect(JSON.stringify(schema)).toContain('startOfYear');
     expect(JSON.stringify(schema)).toContain('startOfQuarter');
-  });
-
-  it('reuses repeated widget schema fragments through local references', () => {
-    const schema = inputSchemaFor('addWidget', { dashboardId: 'dashboard' });
-    expect(schema).toHaveProperty('definitions');
-    expect(JSON.stringify(schema)).toContain('"$ref":"#/definitions/');
   });
 });

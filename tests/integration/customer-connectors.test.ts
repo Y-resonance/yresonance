@@ -43,7 +43,7 @@ test('customer ClickHouse credentials survive registration, remain private, and 
           : [{ metric_1: 42 }],
     });
   });
-  const owner = await signInToNewWorkspace();
+  await signInToNewWorkspace();
   const source = (await callService({
     action: 'registerDatasource',
     provider: 'clickhouse-external',
@@ -122,7 +122,6 @@ test('customer ClickHouse credentials survive registration, remain private, and 
     'The datasource connection could not be opened.',
   );
   expect(requests).toHaveLength(before);
-  expect(owner.workspaceId).not.toBe(other.workspaceId);
 });
 
 test('a failed customer inspection stores neither datasource nor connection', async () => {

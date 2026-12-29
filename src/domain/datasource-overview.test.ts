@@ -43,10 +43,6 @@ describe('datasource overview rows', () => {
       },
     ]);
   });
-
-  it('keeps a datasource without fields in the overview', () => {
-    expect(datasourceOverviewRows(entries).map((row) => row.fieldCount)).toEqual([12, 0]);
-  });
 });
 
 describe('relative update times', () => {

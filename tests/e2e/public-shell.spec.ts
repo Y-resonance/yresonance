@@ -24,7 +24,7 @@ test.beforeEach(async ({ page }) => {
 const opacityOf = (locator: Locator) =>
   locator.evaluate((element) => Number(getComputedStyle(element).opacity));
 
-test('the signed-out product shell is usable', async ({ page }) => {
+test('the signed-out product shell is usable', { tag: '@mobile' }, async ({ page }) => {
   await page.goto('/');
 
   await expect(
@@ -38,37 +38,35 @@ test('the signed-out product shell is usable', async ({ page }) => {
   await expect(
     page.getByRole('main').getByRole('button', { name: 'Create account' }).first(),
   ).toBeVisible();
-  await expect(
-    page.getByRole('contentinfo').getByRole('link', { name: 'Imprint', exact: true }),
-  ).toBeVisible();
 });
 
-test('the sample report keeps the selected day when switching metrics', async ({
-  page,
-  isMobile,
-}) => {
-  await page.goto('/');
-  // The server renders the slider before React attaches its keyboard handlers.
-  await expect(
-    page.getByRole('banner').getByRole('button', { name: 'Create account' }),
-  ).toBeVisible();
-  await page.getByRole('button', { name: 'Explore report' }).click();
-  const report = page.getByRole('region', { name: 'Interactive sample report' });
-  const slider = report.getByRole('slider');
-  if (isMobile) {
-    const width = await slider.evaluate((element) => element.clientWidth);
-    for (const day of [2, 29]) {
-      await slider.tap({ position: { x: (width * (day - 1)) / 29, y: 40 } });
-      await expect(slider).toHaveAttribute('aria-valuetext', new RegExp(`^Jun ${day} ·`));
+test(
+  'the sample report keeps the selected day when switching metrics',
+  { tag: '@mobile' },
+  async ({ page, isMobile }) => {
+    await page.goto('/');
+    // The server renders the slider before React attaches its keyboard handlers.
+    await expect(
+      page.getByRole('banner').getByRole('button', { name: 'Create account' }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Explore report' }).click();
+    const report = page.getByRole('region', { name: 'Interactive sample report' });
+    const slider = report.getByRole('slider');
+    if (isMobile) {
+      const width = await slider.evaluate((element) => element.clientWidth);
+      for (const day of [2, 29]) {
+        await slider.tap({ position: { x: (width * (day - 1)) / 29, y: 40 } });
+        await expect(slider).toHaveAttribute('aria-valuetext', new RegExp(`^Jun ${day} ·`));
+      }
     }
-  }
-  await slider.press('Home');
-  await expect(slider).toHaveAttribute('aria-valuetext', 'Jun 1 · 32,000');
-  await report.getByRole('button', { name: /Clicks/ }).click();
-  await expect(slider).toHaveAttribute('aria-valuetext', 'Jun 1 · 322');
-  await slider.press('ArrowRight');
-  await expect(slider).toHaveAttribute('aria-valuetext', 'Jun 2 · 370');
-});
+    await slider.press('Home');
+    await expect(slider).toHaveAttribute('aria-valuetext', 'Jun 1 · 32,000');
+    await report.getByRole('button', { name: /Clicks/ }).click();
+    await expect(slider).toHaveAttribute('aria-valuetext', 'Jun 1 · 322');
+    await slider.press('ArrowRight');
+    await expect(slider).toHaveAttribute('aria-valuetext', 'Jun 2 · 370');
+  },
+);
 
 test('the public header opens the dashboard guide without signing in', async ({ page }) => {
   await page.goto('/');
@@ -103,15 +101,7 @@ test('the signed-out header fits every width and offers the star link once there
   }
 });
 
-test('footer links reach landing sections from other pages', async ({ page }) => {
-  await page.goto('/imprint');
-  await page.getByRole('contentinfo').getByRole('link', { name: 'FAQ' }).click();
-
-  await expect(page).toHaveURL('/#faq-title');
-  await expect(page.getByRole('heading', { name: 'Frequently asked questions' })).toBeInViewport();
-});
-
-test('the footer links to the imprint', async ({ page }) => {
+test('footer links reach the imprint and return to the landing FAQ', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('contentinfo').getByRole('link', { name: 'Imprint', exact: true }).click();
 
@@ -123,47 +113,59 @@ test('the footer links to the imprint', async ({ page }) => {
     'href',
     'mailto:patriksimms@outlook.de',
   );
+
+  await page.getByRole('contentinfo').getByRole('link', { name: 'FAQ' }).click();
+  await expect(page).toHaveURL('/#faq-title');
+  await expect(page.getByRole('heading', { name: 'Frequently asked questions' })).toBeInViewport();
 });
 
-test('waitlist access opens in place from the landing page', async ({ page }) => {
-  await setAccessMode(page, 'waitlist');
-  await page.goto('/?entry=waitlist');
-  const initialUrl = page.url();
+test(
+  'waitlist access opens in place from the landing page',
+  { tag: '@mobile' },
+  async ({ page }) => {
+    await setAccessMode(page, 'waitlist');
+    await page.goto('/?entry=waitlist');
+    const initialUrl = page.url();
 
-  await expect(page.getByRole('button', { name: 'Join waitlist', exact: true })).toHaveCount(3);
-  await expect(page.getByRole('button', { name: 'Create account' })).toHaveCount(0);
-  await expect(page.getByText(/Access is by invitation/)).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Get early access to yresonance.' })).toHaveCount(
-    1,
-  );
-  await page.getByRole('main').getByRole('button', { name: 'Join waitlist' }).first().click();
-  const dialog = page.getByRole('dialog');
-  await expect(dialog.getByRole('textbox', { name: 'Email address' })).toBeVisible();
-  expect(page.url()).toBe(initialUrl);
-  await page.keyboard.press('Escape');
-  await expect(dialog).not.toBeVisible();
-  expect(page.url()).toBe(initialUrl);
-});
+    await expect(page.getByRole('button', { name: 'Join waitlist', exact: true })).toHaveCount(3);
+    await expect(page.getByRole('button', { name: 'Create account' })).toHaveCount(0);
+    await expect(page.getByText(/Access is by invitation/)).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Get early access to yresonance.' }),
+    ).toHaveCount(1);
+    await page.getByRole('main').getByRole('button', { name: 'Join waitlist' }).first().click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('textbox', { name: 'Email address' })).toBeVisible();
+    expect(page.url()).toBe(initialUrl);
+    await page.keyboard.press('Escape');
+    await expect(dialog).not.toBeVisible();
+    expect(page.url()).toBe(initialUrl);
+  },
+);
 
-test('authentication opens in place and closing it preserves the URL', async ({ page }) => {
-  await page.goto('/?entry=landing');
-  const initialUrl = page.url();
-  await expect
-    .poll(() =>
-      page.evaluate(() =>
-        Boolean((window as Window & { Clerk?: { loaded?: boolean } }).Clerk?.loaded),
-      ),
-    )
-    .toBe(true);
+test(
+  'authentication opens in place and closing it preserves the URL',
+  { tag: '@mobile' },
+  async ({ page }) => {
+    await page.goto('/?entry=landing');
+    const initialUrl = page.url();
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          Boolean((window as Window & { Clerk?: { loaded?: boolean } }).Clerk?.loaded),
+        ),
+      )
+      .toBe(true);
 
-  await page.getByRole('main').getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
-  expect(page.url()).toBe(initialUrl);
+    await page.getByRole('main').getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    expect(page.url()).toBe(initialUrl);
 
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).not.toBeVisible();
-  expect(page.url()).toBe(initialUrl);
-});
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).not.toBeVisible();
+    expect(page.url()).toBe(initialUrl);
+  },
+);
 
 test('the landing page serves both product screenshots', async ({ page }) => {
   await page.goto('/');
@@ -209,5 +211,7 @@ test('health and readiness retain distinct contracts', async ({ request }) => {
 
   const readiness = await request.get('/ready');
   expect([200, 503]).toContain(readiness.status());
-  await expect(readiness.json()).resolves.toHaveProperty('status');
+  await expect(readiness.json()).resolves.toMatchObject({
+    status: readiness.ok() ? 'ready' : 'not_ready',
+  });
 });

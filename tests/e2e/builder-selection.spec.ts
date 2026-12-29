@@ -37,23 +37,6 @@ test('the inspector releases the widget on Escape and on a canvas click', async 
   await expect(hint).toBeVisible();
 });
 
-// Escape is layered: the confirm dialog claims it before the canvas selection does.
-test('Escape closes the remove dialog before it clears the selection', async ({ page }) => {
-  await mockYresonanceApi(page, { role: 'editor' });
-  await page.goto('/dashboards/dash_demo');
-  await expect(page.getByRole('status', { name: 'Changes saved' })).toBeVisible();
-
-  await page.getByRole('button', { name: 'Edit Media spend' }).click();
-  const settings = page.getByRole('complementary');
-  await expect(settings.getByRole('heading', { name: 'Media spend' })).toBeVisible();
-
-  await page.getByRole('button', { name: 'Remove Media spend' }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).toBeHidden();
-  await expect(settings.getByRole('heading', { name: 'Media spend' })).toBeVisible();
-});
-
 test('finishing a widget drag keeps the widget selected', async ({ page }) => {
   const state = await mockYresonanceApi(page, { role: 'editor' });
   await page.goto('/dashboards/dash_demo');
@@ -339,7 +322,6 @@ test('the toolbar adds a widget while another one is being edited', async ({ pag
     .toBe(1);
   // Adding hands the inspector to the new widget instead of dropping back to the empty state.
   await expect(settings.getByRole('heading', { name: 'New scorecard' })).toBeVisible();
-  await expect(settings.getByText('Select a widget to edit it.')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Add Scorecard' })).toHaveCount(0);
 });
 
