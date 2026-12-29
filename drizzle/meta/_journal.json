@@ -50,6 +50,13 @@
       "when": 1798218037527,
       "tag": "0006_rest_access",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798544651907,
+      "tag": "0007_dashboard_rest_ids",
+      "breakpoints": true
     }
   ]
 }

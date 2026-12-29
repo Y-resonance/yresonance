@@ -78,9 +78,9 @@ report=$(jq --arg source "$source" '
     }]}]
   }' <<<"$fields")
 
-# Validate first. If creation times out, retry it with the same key and body.
+# Validate first, then let the server assign a dashboard ID.
 curl -fsS -H "$auth" "$dashboards/validate" --json "$report" -o /dev/null
-saved=$(curl -fsS -H "$auth" -H "Idempotency-Key: $RUN_ID" \
+saved=$(curl -fsS -H "$auth" \
   "$dashboards" --json "$report" | jq -e '.data')
 url="$dashboards/$(jq -er '.id' <<<"$saved")"
 
@@ -96,19 +96,34 @@ edited=$(curl -fsS -H "$auth" "$url" | jq '
 revision=$(jq -c '.revision' <<<"$edited")
 jq '.definition | .name = "Sales"' <<<"$edited" |
   curl -fsS -H "$auth" -X PUT "$url" -H "If-Match: $revision" \
-    -H "Idempotency-Key: $RUN_ID-rename" --json @- | jq -er '.data.url'
+    --json @- | jq -er '.data.url'
 ```
 
-## Conflicts and limits
+## Choose a dashboard ID
 
-An **idempotency key** is a unique name for one request. Imagine you create a dashboard and the connection drops before you get the response. Retrying with the same key lets the server return the original result without creating a second dashboard.
+Use `POST /v1/dashboards` for a new dashboard with a generated ID. For a recurring report, choose a stable ID in your workspace and send the same definition to `PUT /v1/dashboards/campaign-123-weekly`.
 
-- Send `Idempotency-Key` when creating, duplicating or replacing a dashboard. Use a new value of 1–200 characters for each new action, for example a UUID.
-- For a retry, keep the same account, method, URL, body, revision and key. Changing the request while reusing the key returns `409`.
-- To avoid overwriting someone else's edits, copy the quoted `ETag` from `GET` into `If-Match`. This is required for `PUT` on a dashboard and optional for `DELETE`, duplication and targeted edits. A missing required revision returns `428`.
-- On a revision conflict (`409`), reload and reconcile your edits. On `423`, wait for the other editor. Back off on `429` or `503`. Check the current state before retrying writes without a key.
+```sh
+curl -fsS -H "Authorization: Bearer $TOKEN" -X PUT \
+  "$BASE/v1/dashboards/campaign-123-weekly" \
+  --json '{"version":1,"name":"Weekly campaign"}'
+```
 
-**Request limits**
+Choose 1–128 ASCII letters, digits, hyphens or underscores. Start with a letter or digit. The prefix `dash_` is reserved for generated IDs. Use your chosen ID in API paths and as `dashboardId` in builder operations. Open `data.url` in the browser.
+
+The first PUT returns `201`. If the ID already exists, PUT without a revision returns `428` and leaves the dashboard unchanged. After a timeout, GET the same URL to check whether creation succeeded.
+
+## Advanced retries and concurrency
+
+To replace an existing dashboard, GET it, apply your changes to the current definition and send the quoted `ETag` in `If-Match` with PUT. If someone edited it in the meantime, the server returns `409`. Reload and reconcile your changes. The header is optional for DELETE, duplication and targeted edits.
+
+If your client retries requests automatically, you can send an optional `Idempotency-Key` when creating, duplicating or replacing a dashboard. For example, if a POST succeeds but the connection drops, retrying with the same key returns the original result. Without a key, a second POST creates another dashboard.
+
+- Generate a new key of 1–200 characters for each action, for example a UUID.
+- Retry with the same credentials, method, URL, body, revision and key. Changing the request while reusing the key returns `409`.
+- On `423`, wait for the other editor. Back off on `429` or `503`. Check the current state before retrying writes without a key.
+
+## Request limits
 
 - JSON bodies can be up to 1 MiB. A validation error returns `400` with `error.code`, `error.message` and, when available, `error.issues`.
 - For dashboard lists, pass `nextCursor` as the next request's `cursor`. Set `limit` to 1–100 items per page (default 50). Object and provider lists have their own cursors. Query pages start at zero.

@@ -231,6 +231,12 @@ export function openApi(imageLimitBytes: number) {
       in: 'path',
       required: true,
       schema: string,
+      ...(operationId === 'replaceDashboard'
+        ? {
+            description:
+              'For creation, choose a workspace ID of 1–128 ASCII letters, digits, hyphens or underscores starting with a letter or digit. The dash_ prefix is reserved.',
+          }
+        : {}),
     }));
     if (upload)
       parameters.push({
@@ -248,8 +254,9 @@ export function openApi(imageLimitBytes: number) {
       parameters.push({
         name: 'Idempotency-Key',
         in: 'header',
-        required: true,
-        schema: { type: 'string', maxLength: 200 },
+        required: false,
+        description: 'Reuse the same key for retries of one request.',
+        schema: { type: 'string', minLength: 1, maxLength: 200 },
       });
     if (operationId === 'listDashboards')
       parameters.push(
@@ -268,9 +275,12 @@ export function openApi(imageLimitBytes: number) {
       parameters.push({
         name: 'If-Match',
         in: 'header',
-        required: operationId === 'replaceDashboard',
+        required: false,
         schema: string,
-        description: 'Quoted revision from GET',
+        description:
+          operationId === 'replaceDashboard'
+            ? 'Omit to create. Required to replace an existing dashboard. Send the quoted ETag from GET.'
+            : 'Quoted revision from GET',
       });
     const body = full
       ? json(definition, example)
@@ -300,6 +310,9 @@ export function openApi(imageLimitBytes: number) {
       parameters,
       requestBody: body ? { required: true, content: body } : undefined,
       responses: {
+        ...(operationId === 'replaceDashboard'
+          ? { 201: { description: 'Created', content: success } }
+          : {}),
         [operationId === 'uploadData' ? '201' : '200']: {
           description: 'Success',
           content: operationId === 'uploadData' ? undefined : success,

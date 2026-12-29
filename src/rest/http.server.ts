@@ -17,6 +17,7 @@ import { buildDocument } from './definition.server';
 import { publicDefinition } from './definition';
 import {
   dashboardList,
+  resolveDashboardId,
   readDashboard,
   writeDashboard,
   removeDashboard,
@@ -62,9 +63,10 @@ async function dispatch(
     case 'listDashboards':
       return dashboardList(resource, url.searchParams);
     case 'getDashboard':
-      return readDashboard(resource, id, edit);
+      return readDashboard(resource, await resolveDashboardId(id), edit, id);
     case 'deleteDashboard':
-      return removeDashboard(id, match);
+      await removeDashboard(await resolveDashboardId(id), match);
+      return { id, deleted: true };
     case 'createDashboard':
     case 'duplicateDashboard':
     case 'replaceDashboard':
@@ -80,12 +82,12 @@ async function dispatch(
       await buildDocument(await json(request));
       return { valid: true };
     case 'uploadAsset':
-      return uploadImageAsset(request, id);
+      return uploadImageAsset(request, await resolveDashboardId(id));
     case 'getAsset':
       url.searchParams.delete('share');
       return serveImageAsset(
         new Request(url, { headers: { Accept: request.headers.get('accept') ?? '' } }),
-        id,
+        await resolveDashboardId(id),
         assetId,
       );
     case 'uploadData': {
@@ -101,9 +103,20 @@ async function dispatch(
   }
   const args = z.record(z.string(), z.unknown()).parse(await json(request));
   const input = apiRequestSchema.parse({ ...args, action: operation, shareToken: undefined });
+  const publicId = 'dashboardId' in input ? input.dashboardId : undefined;
+  if ('dashboardId' in input && input.dashboardId)
+    input.dashboardId = await resolveDashboardId(input.dashboardId);
+  if (input.action === 'copyWidget')
+    input.fromDashboardId = await resolveDashboardId(input.fromDashboardId);
   if (input.action === 'getVersion') {
     const { version, dashboard } = await getVersion(input);
     return { version, definition: publicDefinition(dashboard) };
+  }
+  async function execute() {
+    const result = await executeRequest(input, request.signal);
+    if (input.action === 'setDashboardFavorite')
+      return { dashboardId: publicId, favorite: input.favorite };
+    return result;
   }
   if (
     'dashboardId' in input &&
@@ -117,13 +130,13 @@ async function dispatch(
         match,
         input.action === 'setDashboardFavorite' ? 'viewer' : 'editor',
       );
-      const result = await executeRequest(input, request.signal);
+      const result = await execute();
       return dashboardSaveActions.has(input.action)
-        ? readDashboard(resource, dashboardId, false)
+        ? readDashboard(resource, dashboardId, false, publicId)
         : result;
     });
   }
-  const result = await executeRequest(input, request.signal);
+  const result = await execute();
   if (result instanceof Blob)
     return new Response(result, {
       headers: {
@@ -260,8 +273,8 @@ export async function handleRest(request: Request) {
       typeof result.revision === 'string'
     )
       headers.set('ETag', '"' + result.revision + '"');
-    status = 200;
-    return Response.json({ data: result ?? null }, { headers });
+    status = route.operation === 'replaceDashboard' && !request.headers.has('If-Match') ? 201 : 200;
+    return Response.json({ data: result ?? null }, { headers, status });
   } catch (error) {
     const failure =
       error instanceof ApiError

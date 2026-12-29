@@ -118,6 +118,7 @@ export async function visibleDashboardRows(session: SessionContext) {
     .select({
       role: dashboardGrants.role,
       id: dashboards.id,
+      restId: dashboards.restId,
       workspaceId: dashboards.workspaceId,
       name: dashboards.name,
       document: dashboards.document,

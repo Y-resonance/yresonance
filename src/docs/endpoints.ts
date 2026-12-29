@@ -19,7 +19,7 @@ const catalog = {
   createDashboard: [
     'Dashboards',
     'Create a dashboard',
-    'Create a report from a version 1 dashboard definition. Reuse the same idempotency key when retrying the same request.',
+    'Create a dashboard with a generated ID from a version 1 definition.',
   ],
   validateDashboard: [
     'Dashboards',
@@ -33,8 +33,8 @@ const catalog = {
   ],
   replaceDashboard: [
     'Dashboards',
-    'Replace a dashboard',
-    'Write a complete definition. Send the quoted revision from the last read to avoid overwriting changes.',
+    'Create or replace a dashboard',
+    'Choose a workspace ID to create a dashboard. To replace it, send the current quoted ETag in If-Match.',
   ],
   duplicateDashboard: [
     'Dashboards',

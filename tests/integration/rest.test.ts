@@ -122,6 +122,38 @@ test('personal access follows current workspace membership and token lifetime', 
   expect((await request(write, path)).status).toBe(401);
 });
 
+test('workspace IDs allow one creation and protect subsequent replacements', async () => {
+  configureRest();
+  const token = await issue((await signInToNewWorkspace()).workspaceId);
+  const id = 'campaign-123-weekly';
+  const path = '/dashboards/' + id;
+  const report = { version: 1, name: 'Report', pages: [{ id: 'home', name: 'Home', widgets: [] }] };
+  const create = () => request(token, path, report, {}, 'PUT');
+  const results = await Promise.all([create(), create()]);
+  expect(results.map((r) => r.status).sort()).toEqual([201, 428]);
+  const current = await request(token, path);
+  expect(await current.json()).toMatchObject({ data: { id, definition: { name: 'Report' } } });
+  const headers = { 'If-Match': current.headers.get('etag')! };
+  const replace = () => request(token, path, { ...report, name: 'Updated' }, headers, 'PUT');
+  expect((await replace()).status).toBe(200);
+  expect((await replace()).status).toBe(409);
+  expect(
+    await (
+      await request(token, '/operations/setDashboardFavorite', { dashboardId: id, favorite: true })
+    ).json(),
+  ).toEqual({ data: { dashboardId: id, favorite: true } });
+  expect(await (await request(token, '/dashboards')).json()).toMatchObject({
+    data: { items: [{ id, name: 'Updated', favorite: true }] },
+  });
+  expect((await request(token, path + '/duplicate', { name: 'Copy' })).status).toBe(200);
+  const other = await issue((await signInToNewWorkspace()).workspaceId);
+  expect((await request(other, path)).status).toBe(404);
+  expect((await request(other, path, report, {}, 'PUT')).status).toBe(201);
+  expect((await request(token, path, undefined, {}, 'DELETE')).status).toBe(200);
+  expect((await request(token, path, report, headers, 'PUT')).status).toBe(404);
+  expect((await request(other, path)).status).toBe(200);
+});
+
 test('full creation, retry, human edits, locks, incremental edits and replacement', async () => {
   configureRest();
   const workspace = await signInToNewWorkspace();
