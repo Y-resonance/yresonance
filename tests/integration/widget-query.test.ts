@@ -168,6 +168,32 @@ describe('widget queries', () => {
     expect(queryEngine.queryCalls.at(-1)?.sql).toContain(`DATE_TRUNC('week', "day")`);
   });
 
+  test('a cache hit returns the current dashboard’s control IDs', async () => {
+    const { source, dashboardId, widgetId } = await seedScorecardDashboard();
+    const first = await addRegionControl(dashboardId, source);
+    queryEngine.returnRows([{ revenue: 1 }]);
+    await callService({
+      action: 'queryWidget',
+      dashboardId,
+      widgetId,
+      controlState: { values: { [first.id]: ['north'] } },
+    });
+
+    const other = await createDashboard();
+    const widget = await addWidget(other.id, scorecardDefinition(source));
+    const control = await addRegionControl(other.id, source);
+    const values = { [control.id]: ['north'] };
+    const result = (await callService({
+      action: 'queryWidget',
+      dashboardId: other.id,
+      widgetId: widget.id,
+      controlState: { values },
+    })) as QueryResult;
+
+    expect(result.cache).toBe('hit');
+    expect(result.controlState.values).toEqual(values);
+  });
+
   test('an identical query is served from KV and a changed control is not', async () => {
     const { source, dashboardId, widgetId } = await seedScorecardDashboard();
     const control = await addRegionControl(dashboardId, source);
