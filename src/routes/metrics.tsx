@@ -138,7 +138,7 @@ function MetricsContent() {
       });
       setNative(true);
       setForm({ name: '', expression: '', semanticType: 'ratio', description: '' });
-      await refresh();
+      setError(undefined);
     } catch (caught) {
       actionFailed("Couldn't save metric.", caught);
       setError(caught instanceof Error ? caught.message : String(caught));
