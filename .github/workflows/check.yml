@@ -36,14 +36,13 @@ jobs:
         with:
           node-version: 26.15.1
       - run: bun install --frozen-lockfile
-      - run: bun run generate-routes
+      - run: bun run check
       - name: Check generated routes
         run: |
           if ! git diff --exit-code -- src/routeTree.gen.ts; then
             echo "src/routeTree.gen.ts is out of date. Run 'bun run generate-routes' and commit the result."
             exit 1
           fi
-      - run: bun run check
       - name: Setup Blacksmith Builder
         if: steps.scope.outputs.docs != 'true'
         uses: useblacksmith/setup-docker-builder@v2
