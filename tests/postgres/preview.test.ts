@@ -121,11 +121,15 @@ test('an eleventh branch preview is refused before a database or Hyperdrive is c
   process.env.POSTGRES_PREVIEW_RUNTIME_PASSWORD = 'preview-test-only';
   await prepare();
   // Empty databases occupy the remaining slots without running migrations nine more times.
-  const placeholders = Array.from({ length: 9 }, (_, index) => `yresonance_preview_slot_${index}`);
+  const placeholders: string[] = [];
   const admin = new Client({ connectionString: url });
   await admin.connect();
   try {
-    for (const name of placeholders) await admin.query(`CREATE DATABASE "${name}"`);
+    while (placeholders.length < 9) {
+      const name = `yresonance_preview_slot_${crypto.randomUUID()}`;
+      await admin.query(`CREATE DATABASE "${name}"`);
+      placeholders.push(name);
+    }
     await expect(prepare()).rejects.toThrow('10 branch previews');
     expect(configurations).toHaveLength(1);
   } finally {
