@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compileFormula, type FormulaField } from './formula';
+import { compileFormula, formulaIdentifiers, type FormulaField } from './formula';
 
 const fields: FormulaField[] = [
   { canonicalName: 'media_cost', sql: '"Media Cost"', type: 'number' },
@@ -84,6 +84,30 @@ describe('formula compiler', () => {
         fields,
       }).sql,
     ).toBe(`((NOT ("Campaign" = 'Brand')) AND ("Media Cost" > 0))`);
+  });
+
+  it('preserves exact integer and decimal operands in SQL', () => {
+    expect(compileFormula('impressions = 9007199254740993', { mode: 'row', fields }).sql).toBe(
+      '("Impressions" = 9007199254740993)',
+    );
+    expect(
+      compileFormula('sum(media_cost) * 0.1234567890123456789', { mode: 'aggregate', fields }).sql,
+    ).toBe('(SUM("Media Cost") * 0.1234567890123456789)');
+  });
+
+  it.each(['true', 'false', 'null', 'not'])('resolves quoted "%s" as a field', (name) => {
+    const formula = `not "${name}" = false`;
+    expect(formulaIdentifiers(formula)).toEqual([name]);
+    expect(
+      compileFormula(formula, {
+        mode: 'row',
+        fields: [{ canonicalName: name, sql: '"Flag"', type: 'boolean' }],
+      }),
+    ).toEqual({ sql: '(NOT ("Flag" = FALSE))', type: 'boolean', identifiers: [name] });
+  });
+
+  it.each(['true "and" false', '"sum"(media_cost)'])('rejects quoted syntax in %s', (formula) => {
+    expect(() => compileFormula(formula, { mode: 'aggregate', fields })).toThrow(/Unexpected/u);
   });
 
   it('rejects numeric literals that overflow to infinity', () => {

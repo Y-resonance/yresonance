@@ -18,13 +18,15 @@ export interface CompiledFormula {
 type Token =
   | { kind: 'number'; value: string; position: number }
   | { kind: 'string'; value: string; position: number }
+  | { kind: 'quotedIdentifier'; value: string; position: number }
   | { kind: 'identifier'; value: string; position: number }
   | { kind: 'operator'; value: string; position: number }
   | { kind: 'punctuation'; value: '(' | ')' | ','; position: number }
   | { kind: 'eof'; value: ''; position: number };
 
 type FormulaNode =
-  | { kind: 'literal'; value: string | number | boolean | null }
+  | { kind: 'number'; value: string }
+  | { kind: 'literal'; value: string | boolean | null }
   | { kind: 'identifier'; name: string }
   | { kind: 'unary'; operator: string; operand: FormulaNode }
   | { kind: 'binary'; operator: string; left: FormulaNode; right: FormulaNode }
@@ -110,6 +112,7 @@ export function compileFormula(
     current: FormulaNode,
     aggregateDepth = 0,
   ): { sql: string; type: FormulaType } => {
+    if (current.kind === 'number') return { sql: current.value, type: 'number' };
     if (current.kind === 'literal') return compileLiteral(current.value, options.dialect);
     if (current.kind === 'identifier') {
       const field = fields.get(current.name.toLocaleLowerCase('en-US'));
@@ -337,11 +340,10 @@ function compileCall(
   throw new Error(`Formula function ${name} is not allowed.`);
 }
 
-function compileLiteral(value: string | number | boolean | null, dialect?: SqlDialect) {
+function compileLiteral(value: string | boolean | null, dialect?: SqlDialect) {
   if (value === null) return { sql: 'NULL', type: 'null' as const };
   if (typeof value === 'boolean')
     return { sql: value ? 'TRUE' : 'FALSE', type: 'boolean' as const };
-  if (typeof value === 'number') return { sql: String(value), type: 'number' as const };
   return { sql: sqlLiteral(value, dialect), type: 'text' as const };
 }
 
@@ -402,13 +404,13 @@ class FormulaParser {
   private parsePrefix(): FormulaNode {
     const token = this.take();
     if (token.kind === 'number') {
-      const value = Number(token.value);
-      if (!Number.isFinite(value)) throw syntaxError(token, 'Number must be finite.');
-      return { kind: 'literal', value };
+      if (!Number.isFinite(Number(token.value))) throw syntaxError(token, 'Number must be finite.');
+      return { kind: 'number', value: token.value };
     }
     if (token.kind === 'string') return { kind: 'literal', value: token.value };
     if (token.kind === 'operator' && (token.value === '+' || token.value === '-'))
       return { kind: 'unary', operator: token.value, operand: this.parseExpression(6) };
+    if (token.kind === 'quotedIdentifier') return { kind: 'identifier', name: token.value };
     if (token.kind === 'identifier') {
       const name = token.value.toLocaleLowerCase('en-US');
       if (name === 'true' || name === 'false') return { kind: 'literal', value: name === 'true' };
@@ -519,7 +521,7 @@ function tokenize(source: string) {
         break;
       }
       if (!closed) throw new Error(`Unclosed field name at position ${position + 1}.`);
-      tokens.push({ kind: 'identifier', value, position });
+      tokens.push({ kind: 'quotedIdentifier', value, position });
       continue;
     }
     const identifier = source.slice(index).match(/^[A-Za-z_][A-Za-z0-9_]*/u)?.[0];
