@@ -600,3 +600,52 @@ test('editors can reset a date format on an existing pivot', async ({ page }) =>
   await expect.poll(() => table().pivotDimension).toEqual({ fieldId: 'f_date' });
   await expect(page.getByRole('columnheader', { name: '2026-03-01' }).first()).toBeVisible();
 });
+
+test('editing table columns keeps only sorts on surviving fields', async ({ page }) => {
+  const state = await mockYresonanceApi(page, { role: 'editor' });
+  const saved = () => {
+    const widget = state.dashboard.pages[0].widgets.find((item) => item.id === 'w_campaigns');
+    if (widget?.definition.type !== 'table') throw new Error('The demo table is missing.');
+    return widget.definition;
+  };
+  const table = saved();
+  table.dimensions.push({ fieldId: 'f_date' });
+  table.metrics.push({
+    source: { kind: 'field', fieldId: 'f_impressions', aggregation: 'sum' },
+    dataType: 'number',
+  });
+  table.sort = [
+    { target: { kind: 'metric', index: 0 }, direction: 'asc' },
+    { target: { kind: 'metric', index: 1 }, direction: 'desc' },
+    { target: { kind: 'dimension', fieldId: 'f_campaign' }, direction: 'asc' },
+    { target: { kind: 'dimension', fieldId: 'f_date' }, direction: 'desc' },
+  ];
+  await page.goto('/dashboards/dash_demo');
+  await page.getByRole('button', { name: 'Edit Campaigns' }).click();
+  const settings = page.getByRole('complementary');
+  await settings.getByRole('button', { name: 'Remove metric 1' }).press('Enter');
+  const metricSort = { target: { kind: 'metric', index: 0 }, direction: 'desc' };
+  await expect.poll(() => saved().sort).toEqual([metricSort, ...table.sort.slice(2)]);
+  await settings.getByRole('button', { name: 'Campaign', exact: true }).click();
+  await page.getByRole('option', { name: 'ABC Platform' }).click();
+  await expect.poll(() => saved().sort).toEqual([metricSort, table.sort[3]]);
+  await settings.getByRole('button', { name: 'Remove dimension 2' }).press('Enter');
+  await expect.poll(() => saved().sort).toEqual([metricSort]);
+});
+
+test('a date bar stays unlimited until a limit is entered', async ({ page }) => {
+  const state = await mockYresonanceApi(page, { role: 'editor' });
+  const widget = () => state.dashboard.pages[0].widgets.find((item) => item.id === 'w_spend')!;
+  const definition = widget().definition;
+  if (definition.type !== 'scorecard') throw new Error('The demo scorecard is missing.');
+  widget().definition = { ...definition, type: 'bar', dimension: { fieldId: 'f_date' } };
+  await page.goto('/dashboards/dash_demo');
+  await page.getByRole('button', { name: 'Edit Media spend' }).click();
+  const limit = page.getByRole('spinbutton', { name: 'Limit', exact: true });
+  await limit.focus();
+  await limit.blur();
+  await expect(limit).toHaveValue('');
+  await limit.fill('35');
+  await limit.blur();
+  await expect.poll(() => widget().definition).toMatchObject({ limit: 35 });
+});

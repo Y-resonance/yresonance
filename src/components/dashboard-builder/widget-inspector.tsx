@@ -145,6 +145,14 @@ export function WidgetSettings({
   );
   const source = sourceQuery.data;
   async function commit(next: WidgetDefinition) {
+    if (next.type === 'table' && next.sort?.length) {
+      const fields = new Set(next.dimensions.map((dimension) => dimension.fieldId));
+      if (next.pivotDimension) fields.add(next.pivotDimension.fieldId);
+      const sort = next.sort.filter(
+        ({ target }) => target.kind === 'metric' || fields.has(target.fieldId),
+      );
+      next = { ...next, sort };
+    }
     definitionRef.current = next;
     setDefinition(next);
     await onChange(next);
@@ -465,26 +473,29 @@ function LayoutNumberInput({
   onCommit,
 }: {
   id: string;
-  value: number;
+  value: number | undefined;
   min: number;
   max?: number;
   onCommit: (value: number) => Promise<void>;
 }) {
-  const [input, setInput] = useState(String(value));
-  useEffect(() => setInput(String(value)), [value]);
+  const saved = String(value ?? '');
+  const [input, setInput] = useState(saved);
+  useEffect(() => setInput(saved), [saved]);
   return (
     <Input
       id={id}
       type="number"
+      placeholder={value === undefined ? 'No limit' : undefined}
       min={min}
       max={max}
       value={input}
       onChange={(event) => setInput(event.target.value)}
       onBlur={() => {
+        if (input === saved) return;
         const next = Number(input);
         if (Number.isInteger(next) && next >= min && (max === undefined || next <= max))
           void onCommit(next);
-        else setInput(String(value));
+        else setInput(saved);
       }}
     />
   );
@@ -1237,7 +1248,7 @@ function TypeSettings({
             />
           ) : null}
           <LimitSetting
-            value={definition.limit ?? 20}
+            value={definition.limit}
             onChange={(limit) => commit({ ...definition, limit })}
           />
           <SortSetting
@@ -1262,7 +1273,7 @@ function TypeSettings({
             onChange={(breakdownDimension) => commit({ ...definition, breakdownDimension })}
           />
           <LimitSetting
-            value={definition.limit ?? 20}
+            value={definition.limit}
             onChange={(limit) => commit({ ...definition, limit })}
           />
           <SortSetting
@@ -1444,7 +1455,7 @@ function LimitSetting({
   onChange,
 }: {
   label?: string;
-  value: number;
+  value: number | undefined;
   onChange: (value: number) => Promise<void>;
 }) {
   const id = `type-${label.toLocaleLowerCase().replaceAll(' ', '-')}`;
