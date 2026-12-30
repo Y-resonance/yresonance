@@ -6,7 +6,6 @@ export interface ResolvedDateRange {
 }
 
 export const invalidRangeMessage = 'The start date must not be after the end date.';
-export const unsupportedDateRangeMessage = 'The date range is outside the supported calendar.';
 
 // Data for the current day is never complete, so yesterday is the latest day a dashboard can query.
 // Every range is cut off there when it resolves, and presets end there.
@@ -206,29 +205,6 @@ function resolveDateValue(value: DateRange['startDate'], timezone: string, now: 
       break;
   }
   return resolved.toISOString().slice(0, 10);
-}
-
-export function updateDateRangeBoundary(
-  range: DateRange,
-  timezone: string,
-  boundary: 'start' | 'end',
-  value: string,
-): { range?: DateRange; error?: string } {
-  if (!value) return {};
-  const resolved = tryResolveDateRange(range, timezone);
-  if (!resolved) return { error: unsupportedDateRangeMessage };
-  const next = {
-    startDate: { fixed: boundary === 'start' ? value : resolved.start },
-    endDate: { fixed: boundary === 'end' ? value : resolved.end },
-  } satisfies DateRange;
-  if (next.startDate.fixed > next.endDate.fixed) return { error: invalidRangeMessage };
-  return { range: next };
-}
-
-export function dateRangeOrderError(range: DateRange, timezone: string) {
-  const resolved = tryResolveDateRange(range, timezone);
-  if (!resolved) return unsupportedDateRangeMessage;
-  return resolved.start > resolved.end ? invalidRangeMessage : undefined;
 }
 
 function shiftMonths(date: Date, amount: number) {

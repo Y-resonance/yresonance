@@ -15,13 +15,6 @@ export function controlDefaultValues(widget: DashboardWidget) {
   return widget.definition.allowMultiple ? values : values?.slice(0, 1);
 }
 
-export function withDefaultDateRange(
-  state: ControlState,
-  dateRange: NonNullable<ControlState['dateRange']>,
-) {
-  return state.dateRange ? state : { ...state, dateRange };
-}
-
 export function withoutWidgetControlState(
   state: ControlState,
   widget: DashboardWidget,
