@@ -22,6 +22,7 @@ describe('widget dependency cache state', () => {
           id: 'calc_cost',
           canonicalName: 'cost_with_tax',
           label: 'Cost with tax',
+          semanticType: 'currency' as const,
           expression: 'cost * 1.2',
         },
       ],
@@ -98,6 +99,28 @@ describe('widget dependency cache state', () => {
     );
     expect(after).not.toBe(before);
   });
+
+  it.each(['fields', 'calculatedFields'] as const)(
+    'invalidates date grouping when a dimension in %s becomes text',
+    async (kind) => {
+      const chart = {
+        ...definition,
+        type: 'bar' as const,
+        dimension: { fieldId: 'day' },
+      };
+      const hash = (semanticType: 'date' | 'text') => {
+        const day = { ...baseField, id: 'day', semanticType };
+        return hashJson(
+          widgetDependencyState(chart, {
+            fields: kind === 'fields' ? [day] : [],
+            calculatedFields: kind === 'calculatedFields' ? [{ ...day, expression: 'date' }] : [],
+            libraryMetrics: [],
+          }),
+        );
+      };
+      expect(await hash('text')).not.toBe(await hash('date'));
+    },
+  );
 
   it('ignores cell formatting while retaining query changes', async () => {
     const metadata = {
@@ -275,5 +298,6 @@ const baseField = {
   columnName: 'MediaCost',
   canonicalName: 'cost',
   label: 'Cost',
+  semanticType: 'currency' as const,
   castTo: null,
 };

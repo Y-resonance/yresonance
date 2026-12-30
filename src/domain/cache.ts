@@ -1,5 +1,5 @@
 import type { SqlDialect } from '#/query/dialect';
-import type { WidgetDefinition } from './schema';
+import type { SemanticType, WidgetDefinition } from './schema';
 
 interface QueryMetadata {
   fields: Array<{
@@ -7,12 +7,14 @@ interface QueryMetadata {
     columnName: string;
     canonicalName: string;
     label: string;
+    semanticType: SemanticType;
     castTo: string | null;
   }>;
   calculatedFields: Array<{
     id: string;
     canonicalName: string;
     label: string;
+    semanticType: SemanticType;
     expression: string;
     formulaDialect?: SqlDialect | null;
   }>;
@@ -39,19 +41,21 @@ export function widgetDependencyState(definition: WidgetDefinition, metadata: Qu
     queryResultVersion: 5,
     definition: queryDefinition(definition),
     fields: metadata.fields
-      .map(({ id, columnName, canonicalName, label, castTo }) => ({
+      .map(({ id, columnName, canonicalName, label, semanticType, castTo }) => ({
         id,
         columnName,
         canonicalName,
         label,
+        semanticType,
         castTo,
       }))
       .sort((left, right) => left.id.localeCompare(right.id)),
     calculatedFields: metadata.calculatedFields
-      .map(({ id, canonicalName, label, expression, formulaDialect }) => ({
+      .map(({ id, canonicalName, label, semanticType, expression, formulaDialect }) => ({
         id,
         canonicalName,
         label,
+        semanticType,
         expression,
         formulaDialect,
       }))

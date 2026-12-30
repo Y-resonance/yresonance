@@ -195,7 +195,7 @@ export async function queryDashboardWidget(
       : null;
   if (cached && Date.now() - cached.cachedAt < ttlSeconds * 1000) {
     console.info('yresonance.query_cache', { dashboardId, widgetId, outcome: 'hit' });
-    return { ...cached.result, columns, cache: 'hit' };
+    return { ...cached.result, columns, controlState, cache: 'hit' };
   }
   console.info('yresonance.query_cache', {
     dashboardId,
@@ -220,8 +220,6 @@ export async function queryDashboardWidget(
         }
       : {}),
     ...(scaleBounds ? { scaleBounds } : {}),
-    controlState,
-    cache: 'miss',
     ...(pageSize === undefined ? {} : { page, hasMore }),
   };
   if (ttlSeconds > 0) {
@@ -249,7 +247,7 @@ export async function queryDashboardWidget(
       }
     }
   }
-  return { ...result, columns };
+  return { ...result, columns, controlState, cache: 'miss' };
 }
 
 // Viewers only run queries the dashboard defines, so their sort may only reorder a table by a
