@@ -95,6 +95,22 @@ describe('Postgres application storage', () => {
       createdAt: now(),
       updatedAt: now(),
     });
+    const session = { dashboardId: id, userId: id, sessionId: id };
+    await db
+      .insert(schema.dashboardFavorites)
+      .values({ dashboardId: id, userId: id, createdAt: now() });
+    await db
+      .insert(schema.dashboardPresence)
+      .values({ ...session, color: '#000000', lastSeenAt: now() });
+    await db
+      .insert(schema.widgetLocks)
+      .values({ ...session, widgetId: id, source: 'edit', expiresAt: now() });
+    await db
+      .insert(schema.dashboardVersions)
+      .values({ id, dashboardId: id, document: {}, createdAt: now(), updatedAt: now() });
+    await db
+      .insert(schema.dashboardEditSteps)
+      .values({ ...session, stack: 'undo', changes: [], updatedAt: now() });
     await db.insert(schema.dashboardGrants).values({
       dashboardId: id,
       clerkUserId: id,
@@ -141,8 +157,7 @@ describe('Postgres application storage', () => {
     });
     // Users are people, not workspace data, so deleting a workspace leaves them alone.
     const tables = Object.values(schema).filter((table) => table !== schema.users);
-    await db.delete(schema.workspaces).where(eq(schema.workspaces.id, workspace.workspaceId));
-    for (const table of tables) {
+    const selections = tables.map((table) => {
       const columns = getTableColumns(table);
       const owner =
         'workspaceId' in columns
@@ -152,8 +167,11 @@ describe('Postgres application storage', () => {
             : schema.workspaces.id;
       const ownerId =
         'workspaceId' in columns || table === schema.workspaces ? workspace.workspaceId : id;
-      expect(await db.select().from(table).where(eq(owner, ownerId))).toEqual([]);
-    }
+      return () => db.select().from(table).where(eq(owner, ownerId));
+    });
+    for (const select of selections) expect(await select()).not.toHaveLength(0);
+    await db.delete(schema.workspaces).where(eq(schema.workspaces.id, workspace.workspaceId));
+    for (const select of selections) expect(await select()).toEqual([]);
     expect(
       await db.query.workspaces.findFirst({ where: eq(schema.workspaces.id, other.workspaceId) }),
     ).toBeDefined();

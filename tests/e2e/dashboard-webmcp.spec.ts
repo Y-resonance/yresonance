@@ -39,13 +39,13 @@ test('dashboard management tools keep context and disappear in viewer preview', 
   const names = () =>
     page.evaluate(() => [...(document.modelContext as unknown as TestModelContext).tools.keys()]);
   await expect.poll(names).toContain('shareDashboard');
-  expect(
-    await page.evaluate(
-      () =>
-        (document.modelContext as unknown as TestModelContext).tools.get('updateDashboard')
-          ?.inputSchema.properties,
-    ),
-  ).not.toHaveProperty('dashboardId');
+  const properties = await page.evaluate(
+    () =>
+      (document.modelContext as unknown as TestModelContext).tools.get('updateDashboard')
+        ?.inputSchema.properties,
+  );
+  expect(properties).toHaveProperty('name');
+  expect(properties).not.toHaveProperty('dashboardId');
 
   const pinnedRequest = page.waitForRequest(
     (request) =>

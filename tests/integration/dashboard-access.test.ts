@@ -96,6 +96,7 @@ describe('dashboard grants', () => {
       dashboardId: dashboard.id,
     })) as OpenedDashboard;
     expect(opened.role).toBe('admin');
+    signInAsUser(workspace, newUserId(), { isAdmin: true });
     const refreshed = (await callService({
       action: 'getDashboard',
       dashboardId: dashboard.id,
