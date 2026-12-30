@@ -64,6 +64,8 @@ export default defineConfig({
     setupFiles: ['./tests/integration/setup.ts'],
     // Reuse the Worker across files. setup.ts resets test state between tests.
     isolate: false,
+    // Each concurrent file needs a separate workerd runtime. Keep local worktrees small.
+    maxWorkers: process.env.CI ? undefined : 2,
     // The service logs every request; keep that output for failures only.
     silent: 'passed-only',
   },
