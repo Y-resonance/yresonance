@@ -1,3 +1,4 @@
+import { defaultControlState } from '#/domain/control-state';
 import { placePage } from '#/domain/dashboard-pages';
 import { datasourceDialect } from '#/query/dialect';
 import { widgetMetrics } from '#/domain/query-result';
@@ -46,12 +47,7 @@ import {
   viewerDocument,
 } from './dashboard-access.server';
 import { database } from './database.server';
-import {
-  defaultControlState,
-  validateDefinition,
-  definitionHash,
-  compiledSql,
-} from './widget-queries.server';
+import { validateDefinition, definitionHash, compiledSql } from './widget-queries.server';
 import { sharingState, dashboardCollaborators } from './sharing.server';
 import {
   insertVersion,

@@ -1,3 +1,4 @@
+import { widgetMetrics } from './query-result';
 import type { SqlDialect } from '#/query/dialect';
 import type { WidgetDefinition } from './schema';
 
@@ -27,7 +28,7 @@ interface QueryMetadata {
 
 export function widgetDependencyState(definition: WidgetDefinition, metadata: QueryMetadata) {
   const libraryMetricIds = new Set([
-    ...metricsIn(definition).flatMap((metric) =>
+    ...widgetMetrics(definition).flatMap((metric) =>
       metric.source.kind === 'library' ? [metric.source.libraryMetricId] : [],
     ),
     ...(definition.type === 'gauge' && definition.upperLimit?.kind === 'library'
@@ -115,7 +116,7 @@ export function withoutCardPresentation(definition: WidgetDefinition) {
 
 function queryDefinition(definition: WidgetDefinition) {
   // colorScale stays in the key: paged results carry scale bounds only when a metric has one.
-  const withoutMetricPresentation = (metric: ReturnType<typeof metricsIn>[number]) => {
+  const withoutMetricPresentation = (metric: ReturnType<typeof widgetMetrics>[number]) => {
     const {
       conditionalFormat: _conditionalFormat,
       displayFormat: _displayFormat,
@@ -180,12 +181,4 @@ export function queryCacheState(input: {
     timezone: input.timezone,
     dateBucketTarget: input.dateBucketTarget,
   };
-}
-
-function metricsIn(definition: WidgetDefinition) {
-  return 'metric' in definition
-    ? [definition.metric]
-    : 'metrics' in definition
-      ? definition.metrics
-      : [];
 }

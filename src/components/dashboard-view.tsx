@@ -99,7 +99,7 @@ import {
   type WidgetBox,
 } from '#/domain/appearance';
 import {
-  controlDefaultValues,
+  defaultControlState,
   toggleControlValue,
   reconcileDashboardControls,
 } from '#/domain/control-state';
@@ -154,7 +154,7 @@ function DashboardGrid({
 }) {
   const defaultDateRange = dashboardDateControlRange(dashboard);
   const [controlState, setControlState] = useState<ControlState>(() => ({
-    ...initialControlState(dashboard),
+    ...defaultControlState(dashboard),
     ...(dateRange && defaultDateRange ? { dateRange } : {}),
   }));
   useExportControls(controlState);
@@ -2248,25 +2248,6 @@ export function comboChartAxes(metrics: ComboMetric[], columns: QueryResultColum
       ? [{ axis, column: onAxis[0]!, label: onAxis.map((column) => column.label).join(', ') }]
       : [];
   });
-}
-
-export function initialControlState(dashboard: DashboardDocument): ControlState {
-  const dateControl = dashboardControlWidgets(dashboard).find(
-    (widget) => widget.definition.type === 'dateControl',
-  );
-  const values = Object.fromEntries(
-    dashboardControlWidgets(dashboard).flatMap((widget) =>
-      widget.definition.type === 'control' && controlDefaultValues(widget)?.length
-        ? [[widget.id, controlDefaultValues(widget)]]
-        : [],
-    ),
-  );
-  return {
-    ...(dateControl?.definition.type === 'dateControl'
-      ? { dateRange: dateControl.definition.defaultDateRange ?? dashboard.defaultDateRange }
-      : {}),
-    ...(Object.keys(values).length ? { values } : {}),
-  };
 }
 
 export function dashboardDateControlRange(dashboard: DashboardDocument) {

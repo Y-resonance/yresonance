@@ -82,7 +82,7 @@ export function queryResultColumns(
   return [...dimensions, ...metrics];
 }
 
-function widgetDimensions(definition: WidgetDefinition) {
+export function widgetDimensions(definition: WidgetDefinition) {
   if (definition.type === 'line' || definition.type === 'combo') return [definition.dimension];
   if (definition.type === 'bar' || definition.type === 'pie') {
     return [

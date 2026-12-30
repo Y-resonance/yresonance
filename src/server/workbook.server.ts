@@ -10,12 +10,8 @@ import { platform } from '#/platform/index.server';
 import { authorizeDashboard } from './dashboard-access.server';
 import { widgetById } from './dashboard-records.server';
 import { referencedAsset } from './image-assets.server';
-import {
-  defaultControlState,
-  queryDashboardWidget,
-  validateControlState,
-} from './widget-queries.server';
-import { mergeControlState } from '#/domain/control-state';
+import { queryDashboardWidget, validateControlState } from './widget-queries.server';
+import { defaultControlState, mergeControlState } from '#/domain/control-state';
 import { ApiError } from './errors';
 
 function clean(value: string) {
