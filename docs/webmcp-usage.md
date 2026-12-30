@@ -96,7 +96,21 @@ qualified identifiers/functions, data-access/system functions and ClickHouse UDF
 Omitting `formulaDialect` (or using null) keeps the portable interpretation. The same property
 belongs on custom metric `source`, calculated-field requests, and library-metric requests.
 `validateCalculatedField` and `validateMetricExpression` return backend validation errors without
-saving. Library metrics are offered only when dialect and referenced fields are compatible.
+saving. Use `upsertLibraryMetric` with `dataSourceId` for a reusable aggregate on one datasource.
+Existing workspace metric IDs still resolve on saved dashboards.
+
+### Metric catalogues
+
+Use `listMetricCatalogues` on datasource pages to read the default and named catalogues.
+Admins manage the list with `saveMetricCatalogues`, passing the current revision, catalogues
+and one defaultId or null. Use `describeDatasource` to copy raw field definitions and local
+aggregate metrics. Omit datasource IDs, stored metric IDs and sample values from the copies.
+
+Pass one catalogue's fields and metrics as `definitions` to `registerDatasource` with
+`previewOnly: true`. Review the changes, adjust the compatible definitions and repeat without
+the preview flag. Omit definitions for None. Admins can use the same flow with
+`applyMetricCatalogue` and an existing dataSourceId. Repeat the original input to apply it.
+Only missing values are filled unless `overwrite: true` is set.
 
 Page writes return the stored dashboard. `addWidget`, `copyWidget`, and `updateLayout` require a
 `pageId`; `moveWidget` accepts one to move across pages. `updateLayout` replaces only that page's

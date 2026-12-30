@@ -276,6 +276,7 @@ describe('widget updates', () => {
       id: crypto.randomUUID(),
       workspaceId: workspace.workspaceId,
       name: 'Existing metric',
+      dataSourceId: source.id,
       canonicalName: 'cost_per_view',
       expression: 'sum(revenue)',
       semanticType: 'count',

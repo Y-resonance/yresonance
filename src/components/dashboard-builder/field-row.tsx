@@ -6,7 +6,7 @@ import { Button } from '#/components/ui/button';
 import { Input } from '#/components/ui/input';
 import { Tooltip, TooltipTrigger, TooltipContent } from '#/components/ui/tooltip';
 import { cn } from '#/lib/utils';
-import { FieldPicker, type FieldPickerProps } from './field-picker';
+import { FieldHelp, FieldPicker, type FieldPickerProps } from './field-picker';
 
 type Tone = 'dimension' | 'metric';
 
@@ -65,25 +65,27 @@ export function FieldRow({
   return (
     <div className="flex flex-col gap-1.5">
       <div ref={row} className="flex items-center gap-0.5">
-        <div
-          data-field-pill
-          className={cn(
-            'flex h-7 min-w-0 flex-1 overflow-hidden rounded-full border',
-            pillTones[tone],
-          )}
-        >
+        <FieldHelp help={picker.fields.find((field) => field.id === picker.value)?.help}>
           <div
+            data-field-pill
             className={cn(
-              'flex shrink-0 items-stretch border-r [&>*]:flex-1',
-              leadTones[tone],
-              leadClassName,
+              'flex h-7 min-w-0 flex-1 overflow-hidden rounded-full border',
+              pillTones[tone],
             )}
           >
-            <RowAnchor.Provider value={row}>{lead}</RowAnchor.Provider>
+            <div
+              className={cn(
+                'flex shrink-0 items-stretch border-r [&>*]:flex-1',
+                leadTones[tone],
+                leadClassName,
+              )}
+            >
+              <RowAnchor.Provider value={row}>{lead}</RowAnchor.Provider>
+            </div>
+            <FieldPicker appearance="embedded" tone={tone} anchor={row} {...picker} />
+            {action ? <div className="flex shrink-0 items-center pr-1">{action}</div> : null}
           </div>
-          <FieldPicker appearance="embedded" tone={tone} anchor={row} {...picker} />
-          {action ? <div className="flex shrink-0 items-center pr-1">{action}</div> : null}
-        </div>
+        </FieldHelp>
         {settings ? (
           <TrailingSlots settings={settings} remove={remove} />
         ) : remove ? (

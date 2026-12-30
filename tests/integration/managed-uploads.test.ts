@@ -54,7 +54,10 @@ test.each([
         body: {
           ok: true,
           data: {
-            description: [{ column_name: 'amount', column_type: 'DOUBLE' }],
+            description: ['amount', 'CampaignName', 'AdId', 'ad_id'].map((column_name) => ({
+              column_name,
+              column_type: 'DOUBLE',
+            })),
             samples: [{ amount: 42 }],
           },
           metrics: { queryDurationMs: 1, resultBytes: 0 },
@@ -86,6 +89,22 @@ test.each([
       cleanupToken: upload.cleanupToken,
       location: { kind: 'object', key: upload.key, format },
     };
+    const definitions = {
+      fields: [
+        { canonicalName: 'campaign_name', description: 'Campaign' },
+        { canonicalName: 'ad_id', description: 'Ambiguous' },
+      ],
+      metrics: [
+        { name: 'Total', canonicalName: 'total', expression: 'sum(amount)', semanticType: 'count' },
+      ],
+    };
+    expect(await callService({ ...request, definitions, previewOnly: true })).toMatchObject({
+      changes: expect.arrayContaining([
+        expect.stringMatching(/Skipped ad_id.*ambiguous/),
+        expect.stringMatching(/Changed CampaignName/),
+      ]),
+    });
+    expect(tables.size).toBe(0);
     const failedRegistration = vi
       .spyOn(NodePgDatabase.prototype, 'transaction')
       .mockRejectedValueOnce(new Error('Registration unavailable'));
@@ -104,10 +123,22 @@ test.each([
       }),
     ).toEqual([]);
 
-    const registered = (await callService(request)) as DataSourceRecord;
+    const registered = (await callService({
+      ...request,
+      definitions: {
+        ...definitions,
+        fields: [{ canonicalName: 'campaign_name', description: 'My override' }],
+      },
+    })) as DataSourceRecord;
     expect(
       await callService({ action: 'describeDatasource', dataSourceId: registered.id }),
-    ).toMatchObject({ cachePolicy: request.cachePolicy });
+    ).toMatchObject({
+      cachePolicy: request.cachePolicy,
+      fields: expect.arrayContaining([
+        expect.objectContaining({ columnName: 'CampaignName', description: 'My override' }),
+      ]),
+      libraryMetrics: [expect.objectContaining({ name: 'Total' })],
+    });
     expect(registered.connectorType).toBe(backend === 'duckdb' ? 'duckdb-file' : 'clickhouse');
     expect(
       await db.query.datasourceUploads.findFirst({ where: eq(datasourceUploads.key, upload.key) }),

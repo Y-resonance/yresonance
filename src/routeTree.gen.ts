@@ -16,6 +16,7 @@ import { Route as ImprintRouteImport } from './routes/imprint'
 import { Route as MetricsRouteImport } from './routes/metrics'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ReadyRouteImport } from './routes/ready'
+import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as ApiYresonanceRouteImport } from './routes/api.yresonance'
 import { Route as DashboardsDashboardIdRouteImport } from './routes/dashboards.$dashboardId'
@@ -67,6 +68,11 @@ const PrivacyRoute = PrivacyRouteImport.update({
 const ReadyRoute = ReadyRouteImport.update({
   id: '/ready',
   path: '/ready',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TermsRoute = TermsRouteImport.update({
@@ -167,6 +173,7 @@ export interface FileRoutesByFullPath {
   '/metrics': typeof MetricsRoute
   '/privacy': typeof PrivacyRoute
   '/ready': typeof ReadyRoute
+  '/settings': typeof SettingsRoute
   '/terms': typeof TermsRoute
   '/api/yresonance': typeof ApiYresonanceRoute
   '/dashboards/$dashboardId': typeof DashboardsDashboardIdRoute
@@ -192,6 +199,7 @@ export interface FileRoutesByTo {
   '/metrics': typeof MetricsRoute
   '/privacy': typeof PrivacyRoute
   '/ready': typeof ReadyRoute
+  '/settings': typeof SettingsRoute
   '/terms': typeof TermsRoute
   '/api/yresonance': typeof ApiYresonanceRoute
   '/dashboards/$dashboardId': typeof DashboardsDashboardIdRoute
@@ -219,6 +227,7 @@ export interface FileRoutesById {
   '/metrics': typeof MetricsRoute
   '/privacy': typeof PrivacyRoute
   '/ready': typeof ReadyRoute
+  '/settings': typeof SettingsRoute
   '/terms': typeof TermsRoute
   '/api/yresonance': typeof ApiYresonanceRoute
   '/dashboards/$dashboardId': typeof DashboardsDashboardIdRoute
@@ -247,6 +256,7 @@ export interface FileRouteTypes {
     | '/metrics'
     | '/privacy'
     | '/ready'
+    | '/settings'
     | '/terms'
     | '/api/yresonance'
     | '/dashboards/$dashboardId'
@@ -272,6 +282,7 @@ export interface FileRouteTypes {
     | '/metrics'
     | '/privacy'
     | '/ready'
+    | '/settings'
     | '/terms'
     | '/api/yresonance'
     | '/dashboards/$dashboardId'
@@ -298,6 +309,7 @@ export interface FileRouteTypes {
     | '/metrics'
     | '/privacy'
     | '/ready'
+    | '/settings'
     | '/terms'
     | '/api/yresonance'
     | '/dashboards/$dashboardId'
@@ -325,6 +337,7 @@ export interface RootRouteChildren {
   MetricsRoute: typeof MetricsRoute
   PrivacyRoute: typeof PrivacyRoute
   ReadyRoute: typeof ReadyRoute
+  SettingsRoute: typeof SettingsRoute
   TermsRoute: typeof TermsRoute
   ApiYresonanceRoute: typeof ApiYresonanceRoute
   DashboardsDashboardIdRoute: typeof DashboardsDashboardIdRoute
@@ -390,6 +403,13 @@ declare module '@tanstack/react-router' {
       path: '/ready'
       fullPath: '/ready'
       preLoaderRoute: typeof ReadyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/terms': {
@@ -549,6 +569,7 @@ const rootRouteChildren: RootRouteChildren = {
   MetricsRoute: MetricsRoute,
   PrivacyRoute: PrivacyRoute,
   ReadyRoute: ReadyRoute,
+  SettingsRoute: SettingsRoute,
   TermsRoute: TermsRoute,
   ApiYresonanceRoute: ApiYresonanceRoute,
   DashboardsDashboardIdRoute: DashboardsDashboardIdRoute,

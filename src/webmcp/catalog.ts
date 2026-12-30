@@ -41,7 +41,8 @@ export function pageTools(options: WebMcpOptions) {
           },
           {
             action: 'listLibraryMetrics',
-            description: 'List aggregate metrics in the active workspace library.',
+            description:
+              'List aggregate metrics in the active workspace, including datasource IDs.',
             readOnly: true,
           },
         ] satisfies ToolSpec[])
@@ -233,7 +234,7 @@ export function pageTools(options: WebMcpOptions) {
           {
             action: 'upsertLibraryMetric',
             description:
-              'Create or update a workspace aggregate metric written against canonical field names.',
+              'Create or update a datasource aggregate metric written against canonical field names.',
             readOnly: false,
             fixed,
           },
@@ -375,7 +376,7 @@ export function pageTools(options: WebMcpOptions) {
         {
           action: 'registerDatasource',
           description:
-            'Register a datasource using a provider from listDatasourceProviders. Bring your own providers require connection fields. Credentials are encrypted server-side and never returned. Inspects the source and returns datasource and field metadata.',
+            'Register a datasource using a provider from listDatasourceProviders. Bring your own providers require connection fields. Credentials are encrypted server-side and never returned. Use previewOnly to inspect without saving. Pass definitions from listMetricCatalogues, with optional local edits.',
           readOnly: false,
         },
       ]
@@ -384,6 +385,18 @@ export function pageTools(options: WebMcpOptions) {
     ? [
         ...(!options.dashboardId
           ? ([
+              {
+                action: 'saveMetricCatalogues',
+                description:
+                  'Save the organization catalogue list and defaultId using the current revision. Use null for no default.',
+                readOnly: false,
+              },
+              {
+                action: 'applyMetricCatalogue',
+                description:
+                  'Pass one catalogue as definitions. Preview with previewOnly, then apply. Fill gaps by default or set overwrite.',
+                readOnly: false,
+              },
               {
                 action: 'validateCalculatedField',
                 description:
@@ -411,7 +424,7 @@ export function pageTools(options: WebMcpOptions) {
               {
                 action: 'upsertLibraryMetric',
                 description:
-                  'Create or update a workspace aggregate metric written against canonical field names.',
+                  'Create or update a datasource aggregate metric written against canonical field names.',
                 readOnly: false,
               },
             ] satisfies ToolSpec[])
@@ -423,6 +436,21 @@ export function pageTools(options: WebMcpOptions) {
     ...createTools,
     ...overviewTools,
     ...editTools,
+    ...(options.canManageDataSources && !options.dashboardId
+      ? ([
+          {
+            action: 'listMetricCatalogues',
+            description:
+              'Read organization catalogues and the default. Pass one catalogue as definitions to registerDatasource with previewOnly before creating.',
+            readOnly: true,
+          },
+          {
+            action: 'describeDatasource',
+            description: 'Read fields and local aggregate metrics for catalogue generation.',
+            readOnly: true,
+          },
+        ] satisfies ToolSpec[])
+      : []),
     ...dataSourceTools,
     ...adminTools,
   ];

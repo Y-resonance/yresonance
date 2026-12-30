@@ -29,9 +29,10 @@ test('remote tools cover both authenticated contexts without browser operations 
   const all = listTools(true);
   expect(new Set(all.map((tool) => tool.name))).toEqual(expected);
   expect(JSON.stringify(all)).not.toContain('shareToken');
-  expect(
-    JSON.stringify(all.find((tool) => tool.name === 'registerDatasource')?.inputSchema),
-  ).not.toContain('bigquery');
+  const registration = all.find((tool) => tool.name === 'registerDatasource')!.inputSchema
+    .properties as Record<string, unknown>;
+  // Catalogue formulas can name a dialect even when the provider is unavailable.
+  expect(JSON.stringify([registration.backend, registration.location])).not.toContain('bigquery');
   expect(listTools(false)).toEqual(all.filter((tool) => tool.annotations.readOnlyHint));
   expect(all.find((tool) => tool.name === 'shareDashboard')?._meta).toEqual({
     'com.yresonance/danger-level': 'critical',

@@ -1,3 +1,5 @@
+import { sql } from 'drizzle-orm';
+import type { CatalogueSettings } from '#/domain/metric-catalogue';
 import type { DatasourceCachePolicy } from '#/domain/schema';
 import type { DocumentChange } from '#/domain/document-changes';
 import {
@@ -202,6 +204,13 @@ export const calculatedFields = pgTable(
   ],
 );
 
+export const metricCatalogues = pgTable('metric_catalogues', {
+  workspaceId: text('workspace_id')
+    .primaryKey()
+    .references(() => workspaces.id, { onDelete: 'cascade' }),
+  settings: jsonb().$type<CatalogueSettings>().notNull(),
+});
+
 export const libraryMetrics = pgTable(
   'library_metrics',
   {
@@ -209,6 +218,7 @@ export const libraryMetrics = pgTable(
     workspaceId: text('workspace_id')
       .notNull()
       .references(() => workspaces.id, { onDelete: 'cascade' }),
+    dataSourceId: text('data_source_id').references(() => dataSources.id, { onDelete: 'cascade' }),
     name: text().notNull(),
     canonicalName: text('canonical_name').notNull(),
     expression: text().notNull(),
@@ -218,8 +228,11 @@ export const libraryMetrics = pgTable(
     updatedAt: text('updated_at').notNull(),
   },
   (table) => [
-    uniqueIndex('library_metrics_workspace_canonical_unique').on(
-      table.workspaceId,
+    uniqueIndex('library_metrics_workspace_canonical_unique')
+      .on(table.workspaceId, table.canonicalName)
+      .where(sql`${table.dataSourceId} is null`),
+    uniqueIndex('library_metrics_source_canonical_unique').on(
+      table.dataSourceId,
       table.canonicalName,
     ),
   ],

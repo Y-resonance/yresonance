@@ -24,8 +24,11 @@ the one advisory lock is transaction-scoped.
 Read batches become ordinary queries and may observe concurrent metadata changes. Validation,
 hashing and compilation reuse exactly the returned context. Multi-statement writes use
 transactions. Dashboard saves update the expected version first and hold that row lock until an
-optional library metric is inserted; a stale save raises the existing conflict without a metric.
-Timestamps and IDs remain text; four JSON columns use jsonb and `fields.hidden` uses boolean.
+optional datasource metric is inserted. A stale save raises the existing conflict without a metric.
+New aggregate metrics are unique by datasource and canonical name. Rows with a null datasource
+ID support legacy dashboard references. Organization catalogue settings use a revision per
+workspace to prevent concurrent saves from replacing each other.
+Timestamps and IDs remain text. JSON columns use jsonb and `fields.hidden` uses boolean.
 Sample values remove NUL and lone surrogates before storage.
 
 Builder refreshes request `getDashboard` with `includeSharing: false` to avoid Clerk directory

@@ -1,3 +1,4 @@
+import { catalogueSettingsSchema, definitionsSchema } from '#/domain/metric-catalogue';
 import { z } from 'zod';
 import {
   aggregationSchema,
@@ -41,6 +42,8 @@ const widgetStackingSchema = z.enum(['front', 'back']);
 
 export const registerDatasourceSchema = z.object({
   action: z.literal('registerDatasource'),
+  previewOnly: z.boolean().optional(),
+  definitions: definitionsSchema.optional(),
   cachePolicy: datasourceCachePolicySchema.optional(),
   backend: z.enum(['duckdb', 'clickhouse', 'bigquery']).optional(),
   provider: z.string().min(1).optional(),
@@ -250,6 +253,15 @@ export const apiRequestSchema = z.discriminatedUnion('action', [
     dataset: bigqueryDatasetIdSchema.optional(),
     cursor: z.string().max(4096).optional(),
   }),
+  z.object({ action: z.literal('listMetricCatalogues') }),
+  z.object({ action: z.literal('saveMetricCatalogues'), settings: catalogueSettingsSchema }),
+  z.object({
+    action: z.literal('applyMetricCatalogue'),
+    dataSourceId: z.string().min(1),
+    definitions: definitionsSchema,
+    overwrite: z.boolean().optional(),
+    previewOnly: z.boolean().optional(),
+  }),
   z.object({ action: z.literal('listLibraryMetrics') }),
   z.object({
     action: z.literal('describeDatasource'),
@@ -354,6 +366,7 @@ export const apiRequestSchema = z.discriminatedUnion('action', [
   }),
   z.object({
     action: z.literal('upsertLibraryMetric'),
+    dataSourceId: z.string().min(1),
     dashboardId: z.string().min(1).optional(),
     id: z.string().optional(),
     ...libraryMetricInputSchema.shape,

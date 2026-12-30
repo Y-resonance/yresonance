@@ -1,3 +1,5 @@
+import { slug } from '#/domain/metric-catalogue';
+export { slug };
 import { detectFieldSemantics } from '#/domain/field-metadata';
 import { type DataSourceRecord } from '#/query/types';
 import { datasourceConnector } from '#/data/connectors/index.server';
@@ -33,15 +35,6 @@ export function seedField(
     sampleValues: values.map(sanitizeSample),
     cardinality: null,
   };
-}
-
-export function slug(value: string) {
-  return value
-    .trim()
-    .replace(/([a-z0-9])([A-Z])/gu, '$1_$2')
-    .replace(/[^A-Za-z0-9]+/gu, '_')
-    .replace(/^_+|_+$/gu, '')
-    .toLowerCase();
 }
 
 function humanize(value: string) {

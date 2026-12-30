@@ -1,6 +1,5 @@
-import { DatasourceError } from '#/data/connectors/contract';
-import { requireSession, type SessionContext } from './auth.server';
-import { libraryMetrics, calculatedFields, dataSources } from '#/db/schema';
+import { requireSession } from './auth.server';
+import { libraryMetrics, calculatedFields } from '#/db/schema';
 import { eq, and } from 'drizzle-orm';
 import { type ApiRequest } from '#/api/contracts';
 import { ApiError } from './errors';
@@ -9,7 +8,7 @@ import {
   assertCalculatedFieldNameAvailable,
   validateRowFormula,
 } from '#/query/compiler';
-import { loadDataSource, loadQueryMetadata } from './records.server';
+import { loadDataSource, loadQueryMetadata, type loadQueryContext } from './records.server';
 import { database } from './database.server';
 import { datasourceOperation, connectorFor, normalize, slug } from './datasource-operations.server';
 import { authorizeDashboard, dashboardUsesDataSource } from './dashboard-access.server';
@@ -278,26 +277,13 @@ function formulaErrorPosition(message: string, expression: string) {
 export async function upsertLibraryMetric(
   request: Extract<ApiRequest, { action: 'upsertLibraryMetric' }>,
 ) {
-  const session = await requireSession();
-  if (!session.isAdmin) {
-    if (request.id)
-      throw new ApiError(
-        403,
-        'library_metric_admin_required',
-        'Only workspace admins can update library metrics.',
-      );
-    if (!request.dashboardId)
-      throw new ApiError(
-        403,
-        'dashboard_editor_required',
-        'Library metrics require editor access to a dashboard.',
-      );
-    await authorizeDashboard(request.dashboardId, 'editor');
-  }
-  await validateLibraryMetricInput(request, session);
+  const { session, dataSource, metadata } = await datasourceFormulaContext(request);
+  if (request.id && !session.isAdmin)
+    throw new ApiError(403, 'metric_admin_required', 'Only admins can edit datasource metrics.');
+  await validateLibraryMetricInput(request, { dataSource, metadata });
   const mutableValues = {
     name: request.name,
-    canonicalName: request.canonicalName ?? slug(request.name),
+    canonicalName: slug(request.canonicalName ?? request.name),
     expression: request.expression,
     formulaDialect: request.formulaDialect ?? null,
     semanticType: request.semanticType,
@@ -312,6 +298,7 @@ export async function upsertLibraryMetric(
       .where(
         and(
           eq(libraryMetrics.id, request.id),
+          eq(libraryMetrics.dataSourceId, dataSource.id),
           eq(libraryMetrics.workspaceId, session.workspace.id),
         ),
       )
@@ -319,7 +306,7 @@ export async function upsertLibraryMetric(
     if (!updated) throw new ApiError(404, 'library_metric_not_found', 'Library metric not found.');
     return updated;
   }
-  const values = newLibraryMetricValues(request, session.workspace.id);
+  const values = newLibraryMetricValues(request, session.workspace.id, dataSource.id);
   const [created] = await db.insert(libraryMetrics).values(values).returning();
   return created;
 }
@@ -329,51 +316,37 @@ type LibraryMetricInput = NonNullable<
 >;
 
 export async function validateLibraryMetricInput(
-  input: LibraryMetricInput & { dashboardId?: string },
-  session: SessionContext,
+  input: LibraryMetricInput,
+  { dataSource, metadata }: Awaited<ReturnType<typeof loadQueryContext>>,
 ) {
-  const sourceRows = await database()
-    .select()
-    .from(dataSources)
-    .where(eq(dataSources.workspaceId, session.workspace.id));
-  let validated = false;
-  let reason = 'No datasource contains every canonical field referenced by this metric.';
-  const access =
-    !session.isAdmin && input.dashboardId
-      ? await authorizeDashboard(input.dashboardId, 'editor')
-      : undefined;
-  for (const row of sourceRows) {
-    if (access && !dashboardUsesDataSource(access.document, row.id)) continue;
-    const dataSource = await loadDataSource(row.id, session.workspace.id);
-    const metadata = await loadQueryMetadata(row.id, session.workspace.id);
-    try {
-      await connectorFor(dataSource).validateExpression(dataSource, {
-        kind: 'libraryMetric',
-        expression: input.expression,
-        formulaDialect: input.formulaDialect,
-        semanticType: input.semanticType,
-        metadata,
-      });
-      validated = true;
-      break;
-    } catch (error) {
-      if (error instanceof DatasourceError && error.code === 'invalid_query') {
-        reason = error.message;
-        continue;
-      }
-      throw error;
-    }
-  }
-  if (!validated)
-    throw new ApiError(400, 'metric_not_applicable', `No compatible datasource: ${reason}`);
+  if (!slug(input.canonicalName ?? input.name))
+    throw new ApiError(
+      400,
+      'metric_name_invalid',
+      'Enter a metric name containing a letter or number.',
+    );
+  await datasourceOperation(() =>
+    connectorFor(dataSource).validateExpression(dataSource, {
+      kind: 'libraryMetric',
+      expression: input.expression,
+      formulaDialect: input.formulaDialect,
+      semanticType: input.semanticType,
+      metadata,
+    }),
+  );
 }
 
-export function newLibraryMetricValues(input: LibraryMetricInput, workspaceId: string) {
+export function newLibraryMetricValues(
+  input: LibraryMetricInput,
+  workspaceId: string,
+  dataSourceId: string,
+) {
   return {
     id: `metric_${crypto.randomUUID()}`,
     workspaceId,
+    dataSourceId,
     name: input.name,
-    canonicalName: input.canonicalName ?? slug(input.name),
+    canonicalName: slug(input.canonicalName ?? input.name),
     expression: input.expression,
     formulaDialect: input.formulaDialect ?? null,
     semanticType: input.semanticType,

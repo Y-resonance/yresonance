@@ -443,6 +443,7 @@ test('native BigQuery formulas retain their dialect, validate through Google, an
   ).toMatchObject({ valid: true, identifiers: ['rounded_revenue'] });
   const metric = (await callService({
     action: 'upsertLibraryMetric',
+    dataSourceId: source.id,
     name: 'Average revenue',
     expression,
     formulaDialect: 'bigquery',

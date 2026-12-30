@@ -96,6 +96,8 @@ export function WorkspaceNavigation() {
   const pathname = useLocation({ select: (location) => location.pathname });
   const closeMobile = useCloseMobile();
   const counts = useNavigationCounts(pathname);
+  const dashboardId = /^\/dashboards\/([^/]+)/.exec(pathname)?.[1];
+  const dashboard = useDashboardPayload(dashboardId ?? '', { enabled: false });
   return (
     <>
       <SidebarGroup>
@@ -118,6 +120,18 @@ export function WorkspaceNavigation() {
               </SidebarMenuItem>
             );
           })}
+          {(counts?.isAdmin ?? dashboard.data?.role === 'admin') && (
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                tooltip="Organization Settings"
+                isActive={pathname === '/settings' || pathname === '/metrics'}
+                render={<Link to="/settings" onClick={closeMobile} />}
+              >
+                <Settings2Icon />
+                <span>Organization Settings</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          )}
           <SidebarMenuItem>
             <SidebarMenuButton tooltip="Docs" render={<Link to="/docs" onClick={closeMobile} />}>
               <BookOpenIcon />
@@ -139,7 +153,7 @@ export function WorkspaceNavigation() {
  */
 function useNavigationCounts(pathname: string) {
   const { orgId } = useAuth();
-  const { data } = useApiQuery<{ dashboards: unknown[]; dataSources: unknown[] }>(
+  const { data } = useApiQuery<{ dashboards: unknown[]; dataSources: unknown[]; isAdmin: boolean }>(
     { action: 'bootstrap' },
     { enabled: Boolean(orgId) && !pathname.startsWith('/dashboards/') },
   );

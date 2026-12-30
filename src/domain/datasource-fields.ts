@@ -32,6 +32,7 @@ export interface DatasourceDescription {
     description: string | null;
   }>;
   libraryMetrics: Array<{
+    dataSourceId?: string | null;
     id: string;
     name: string;
     canonicalName: string;
@@ -60,7 +61,7 @@ export interface DatasourceFieldRow {
   description: string;
   expression: string;
   formulaDialect?: SqlDialect | null;
-  /** Raw fields are patched by column name; library metrics belong to the metric library. */
+  /** Raw fields are patched by column name. Aggregate metrics use their stable ID. */
   columnName?: string;
   editable: boolean;
   sampleValues?: unknown[] | null;
@@ -77,7 +78,7 @@ export function semanticTypeLabel(type: SemanticType, context?: 'option') {
 export const datasourceFieldOriginLabels: Record<DatasourceFieldOrigin, string> = {
   raw: 'Raw',
   calculated: 'Calculated',
-  library: 'Library',
+  library: 'Aggregate',
 };
 
 /**
@@ -129,7 +130,8 @@ export function datasourceFieldRows(description: DatasourceDescription): Datasou
       defaultAggregation: null,
       description: metric.description ?? '',
       expression: metric.expression,
-      editable: false,
+      formulaDialect: metric.formulaDialect,
+      editable: Boolean(metric.dataSourceId),
     })),
   ];
 }

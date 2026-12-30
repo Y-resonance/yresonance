@@ -12,7 +12,7 @@ test('pages use their content in the browser title', async ({ page }) => {
   await expect(page).toHaveTitle('Reporting example | yresonance');
 
   await page.goto('/metrics');
-  await expect(page).toHaveTitle('Metric library | yresonance');
+  await expect(page).toHaveTitle('Metrics | yresonance');
 
   await page.goto('/dashboards/dash_demo');
   await expect(page).toHaveTitle('Client weekly | yresonance');

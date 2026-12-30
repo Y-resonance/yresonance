@@ -524,6 +524,8 @@ export async function mockYresonanceApi(page: Page, options: MockOptions = {}) {
       case 'duplicateDashboard':
         state.duplicateRequests.push(request);
         return ok(route, { ...state.dashboard, id: 'dash_copy', name: request.name });
+      case 'listMetricCatalogues':
+        return ok(route, { revision: 0, defaultId: null, catalogues: [] });
       case 'listLibraryMetrics':
         return ok(route, []);
       case 'listAssets':

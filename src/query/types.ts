@@ -18,6 +18,7 @@ export interface DataSourceRecord {
 }
 
 export interface FieldRecord {
+  defaultAggregation?: string | null;
   id: string;
   dataSourceId: string;
   columnName: string;
@@ -47,6 +48,7 @@ export interface CalculatedFieldRecord {
 }
 
 export interface LibraryMetricRecord {
+  dataSourceId?: string | null;
   id: string;
   canonicalName: string;
   name: string;

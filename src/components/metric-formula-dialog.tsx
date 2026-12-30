@@ -37,6 +37,7 @@ const semanticTypes = {
 } as const;
 
 export interface LibraryMetricDraft {
+  description?: string;
   name: string;
   expression: string;
   semanticType: (typeof semanticTypes)[keyof typeof semanticTypes];
@@ -45,7 +46,7 @@ export interface LibraryMetricDraft {
 
 /**
  * Formula editor for a widget's custom metric. Unlike a calculated field this expression is
- * aggregate-level, lives on the widget, and is optionally copied into the workspace library.
+ * aggregate-level, lives on the widget, and is optionally copied into the datasource.
  */
 export function MetricFormulaDialog({
   open,
@@ -71,6 +72,7 @@ export function MetricFormulaDialog({
   const [native, setNative] = useState(initialNative);
   const dialect = source ? datasourceDialect(source) : 'duckdb';
   const formulaDialect = native ? (editing?.formulaDialect ?? dialect) : undefined;
+  const [description, setDescription] = useState('');
   const [saveLibrary, setSaveLibrary] = useState(false);
   const [dialogError, setDialogError] = useState<string>();
   const [submitting, setSubmitting] = useState(false);
@@ -84,6 +86,7 @@ export function MetricFormulaDialog({
     setExpression(metric?.source.kind === 'expression' ? metric.source.expression : '');
     setNative(initialNative);
     setSaveLibrary(false);
+    setDescription('');
     setDialogError(undefined);
   }, [open, metric, initialNative]);
 
@@ -149,7 +152,13 @@ export function MetricFormulaDialog({
           source: { kind: 'expression', expression, formulaDialect },
         },
         saveLibrary
-          ? { name, expression, semanticType: semanticTypes[dataType], formulaDialect }
+          ? {
+              name,
+              description: description || undefined,
+              expression,
+              semanticType: semanticTypes[dataType],
+              formulaDialect,
+            }
           : undefined,
       );
       if (!saved) {
@@ -239,8 +248,18 @@ export function MetricFormulaDialog({
                     checked={saveLibrary}
                     onChange={(event) => setSaveLibrary(event.target.checked)}
                   />
-                  Save to workspace library
+                  Save to datasource
                 </label>
+              )}
+              {saveLibrary && (
+                <Field>
+                  <FieldLabel htmlFor="local-description">Description</FieldLabel>
+                  <Input
+                    id="local-description"
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                  />
+                </Field>
               )}
               <div className="flex flex-wrap justify-end gap-2 border-t pt-4">
                 <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>

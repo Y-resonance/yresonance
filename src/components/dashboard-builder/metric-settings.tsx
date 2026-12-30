@@ -69,7 +69,7 @@ export function MetricSettings({
   // One metric at a time shows its name and formatting panel, so the list stays scannable.
   const [openIndex, setOpenIndex] = useState<number>();
   const named = showsFieldNames(definition.type);
-  const choices = [
+  const allChoices = [
     ...fieldChoices(
       fields.filter((field) => field.role === 'metric'),
       'Fields',
@@ -77,10 +77,12 @@ export function MetricSettings({
     ...(source?.libraryMetrics ?? []).map((item) => ({
       id: item.id,
       label: item.name,
-      group: 'Metric library',
+      group: item.dataSourceId ? 'Datasource metrics' : 'Legacy metrics',
+      help: [item.description, item.expression].filter(Boolean).join('\n'),
       prefix: 'fx',
     })),
   ];
+  const choices = allChoices.filter((c) => c.group !== 'Legacy metrics');
   const metrics =
     'metric' in definition
       ? [definition.metric]
@@ -227,15 +229,16 @@ export function MetricSettings({
                       id: value,
                       label: metric.userDefinedName ?? expressionMetricName,
                       group: 'Chart metrics',
+                      help: metric.source.expression,
                       prefix: 'fx',
                     },
                     ...choices,
                   ]
-                : choices;
+                : allChoices.filter((c) => c.group !== 'Legacy metrics' || c.id === value);
             const defaultName =
               metric.source.kind === 'expression'
                 ? expressionMetricName
-                : (choices.find((choice) => choice.id === value)?.label ?? value);
+                : (allChoices.find((choice) => choice.id === value)?.label ?? value);
             // A name that only repeats the default is no custom name, so it neither shows as one
             // nor moves to another field.
             const customName =
@@ -272,7 +275,7 @@ export function MetricSettings({
                     />
                   ) : (
                     <FormulaLead
-                      label={metric.source.kind === 'expression' ? 'Formula' : 'Library'}
+                      label={metric.source.kind === 'expression' ? 'Formula' : 'Aggregate'}
                       edit={
                         metric.source.kind === 'expression'
                           ? {

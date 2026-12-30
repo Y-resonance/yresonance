@@ -59,7 +59,7 @@ test('a custom metric is written and re-opened in the aggregate formula editor',
   await page.getByRole('button', { name: 'Portable formula' }).click();
   await page.locator('.cm-content').click();
   await page.keyboard.type('sum(impressions) / 100000');
-  await page.getByText('Save to workspace library').click();
+  await page.getByText('Save to datasource').click();
 
   const save = page.getByRole('button', { name: 'Add metric' });
   await expect(save).toBeEnabled();
@@ -172,7 +172,7 @@ test('native metric validation errors prevent saving and recover after editing',
   await page.getByRole('dialog').getByRole('button', { name: 'Media cost media_cost' }).click();
   await page.keyboard.type(')');
   await expect(formula).toHaveText('sum({{media_cost}})');
-  await page.getByText('Save to workspace library').click();
+  await page.getByText('Save to datasource').click();
   await expect(page.getByRole('button', { name: 'Add metric', exact: true })).toBeEnabled();
   await page.getByRole('button', { name: 'Add metric', exact: true }).click();
   await expect
