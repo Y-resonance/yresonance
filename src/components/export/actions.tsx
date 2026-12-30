@@ -10,7 +10,15 @@ import {
   type ReactNode,
 } from 'react';
 import { z } from 'zod';
-import { Ellipsis, Download, FileSpreadsheet, Image, Clipboard, File } from 'lucide-react';
+import {
+  ChevronDown,
+  Ellipsis,
+  Download,
+  FileSpreadsheet,
+  Image,
+  Clipboard,
+  File,
+} from 'lucide-react';
 import { callApi } from '#/api/client';
 import { browserAnalytics } from '#/analytics/browser';
 import {
@@ -224,28 +232,47 @@ export function DashboardSession({
 
 export function ExportButton({ compact = false }: { compact?: boolean }) {
   const context = useContext(Context);
-  function action(format: 'pdf' | 'xlsx', label: string) {
-    const button = (
-      <Button
-        variant={compact ? 'ghost' : 'outline'}
-        size={compact ? 'icon' : 'default'}
-        disabled={!context || context.busy}
-        onClick={() => void context?.run({ format }).catch(() => {})}
-      >
-        {compact && format === 'xlsx' ? <FileSpreadsheet /> : <Download />}
-        <span className={compact ? 'sr-only' : undefined}>{label}</span>
-      </Button>
-    );
-    return compact ? (
-      <DashboardActionTooltip label={label}>{button}</DashboardActionTooltip>
-    ) : (
-      button
-    );
-  }
+  const disabled = !context || context.busy;
+  const variant = compact ? 'ghost' : 'outline';
+  const pdf = (
+    <Button
+      variant={variant}
+      size={compact ? 'icon' : 'default'}
+      className="rounded-r-none"
+      disabled={disabled}
+      onClick={() => void context?.run({ format: 'pdf' }).catch(() => {})}
+    >
+      <Download />
+      <span className={compact ? 'sr-only' : undefined}>Export PDF</span>
+    </Button>
+  );
   return (
-    <div className={compact ? 'contents' : 'flex flex-wrap gap-2'}>
-      {action('pdf', 'Export PDF')}
-      {action('xlsx', 'Export to Excel')}
+    <div role="group" aria-label="Export dashboard" className="inline-flex shrink-0">
+      {compact ? <DashboardActionTooltip label="Export PDF">{pdf}</DashboardActionTooltip> : pdf}
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          disabled={disabled}
+          render={
+            <Button
+              variant={variant}
+              size="icon"
+              className={compact ? 'w-6 rounded-l-none border-l-border' : '-ml-px rounded-l-none'}
+              aria-label="More export options"
+            />
+          }
+        >
+          <ChevronDown />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-max">
+          <DropdownMenuItem
+            disabled={disabled}
+            onClick={() => void context?.run({ format: 'xlsx' }).catch(() => {})}
+          >
+            <FileSpreadsheet />
+            Export to Excel
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   );
 }

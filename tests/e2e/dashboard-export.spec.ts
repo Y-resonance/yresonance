@@ -109,7 +109,8 @@ test('shared exports keep the visible table page and read every authorized file 
 
   requests.length = 0;
   const excel = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export to Excel' }).click();
+  await page.getByRole('button', { name: 'More export options' }).click();
+  await select('Export to Excel');
   const file = await excel;
   expect(file.suggestedFilename()).toBe('Client weekly.xlsx');
   expect(requests).toEqual([]);
@@ -189,7 +190,7 @@ test('WebMCP exports published sheets or only the requested widget', async ({ pa
     });
   });
   await page.goto('/dashboards/dash_demo');
-  await expect(page.getByRole('button', { name: 'Export to Excel' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'More export options' })).toBeEnabled();
   for (const widgetId of [undefined, 'w_campaigns']) {
     const download = page.waitForEvent('download');
     await page.evaluate(
