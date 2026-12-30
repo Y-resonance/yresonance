@@ -1,3 +1,4 @@
+import { availableParallelism } from 'node:os';
 import { defineConfig } from 'vitest/config';
 import { fileURLToPath } from 'node:url';
 import { authUiAlias } from './src/platform/auth-ui-alias.ts';
@@ -15,6 +16,9 @@ export default defineConfig({
     ],
   },
   test: {
+    // Keep per-file isolation without starting a Node process per core in every worktree.
+    pool: 'threads',
+    maxWorkers: Math.min(3, availableParallelism()),
     include: [
       'src/**/*.test.ts',
       'src/**/*.test.tsx',
