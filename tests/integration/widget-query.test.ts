@@ -52,6 +52,24 @@ async function addRegionControl(
 }
 
 describe('widget queries', () => {
+  test('a preview uses the draft datasource when it differs from the saved widget', async () => {
+    const { dashboardId, workspace, widgetId } = await seedScorecardDashboard();
+    const source = await seedDataSource(workspace);
+    queryEngine.returnRows([{ revenue: 4200 }]);
+
+    const result = await callService({
+      action: 'previewWidget',
+      dashboardId,
+      widgetId,
+      definition: scorecardDefinition(source),
+      width: 4,
+    });
+
+    expect(result).toMatchObject({ rows: [{ revenue: 4200 }] });
+    expect(queryEngine.queryCalls).toHaveLength(1);
+    expect(queryEngine.queryCalls[0].sql).toContain(source.name);
+  });
+
   test('the compiled query reaches the engine and its rows come back', async () => {
     const { dashboardId, widgetId } = await seedScorecardDashboard();
     queryEngine.returnRows([{ revenue: 4200 }]);
