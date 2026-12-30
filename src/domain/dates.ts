@@ -162,7 +162,7 @@ export function comparisonDateRange(
     end.setTime(shiftMonths(end, -12).getTime());
   } else {
     const days = Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1;
-    end.setUTCDate(start.getUTCDate() - 1);
+    end.setTime(start.getTime() - 86_400_000);
     start.setTime(end.getTime());
     start.setUTCDate(start.getUTCDate() - days + 1);
   }

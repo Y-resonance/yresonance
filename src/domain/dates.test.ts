@@ -258,4 +258,12 @@ describe('date range resolution', () => {
       endDate: { fixed: '2025-08-10' },
     });
   });
+
+  it('ends a cross-month comparison the day before the range starts', () => {
+    const range = { startDate: { fixed: '2026-01-30' }, endDate: { fixed: '2026-02-02' } };
+    expect(comparisonDateRange(range, 'previousPeriod', 'UTC', new Date('2026-03-10'))).toEqual({
+      startDate: { fixed: '2026-01-26' },
+      endDate: { fixed: '2026-01-29' },
+    });
+  });
 });
