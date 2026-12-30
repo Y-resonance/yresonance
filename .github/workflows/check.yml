@@ -31,7 +31,7 @@ jobs:
         run: bash scripts/ci-scope.sh >> "$GITHUB_OUTPUT"
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.5
+          bun-version: 1.5.0
       - uses: actions/setup-node@v7
         with:
           node-version: 26.15.1
@@ -78,7 +78,7 @@ jobs:
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.5
+          bun-version: 1.5.0
       - uses: actions/setup-node@v7
         with:
           node-version: 26.15.1
@@ -105,7 +105,7 @@ jobs:
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.5
+          bun-version: 1.5.0
       - uses: actions/setup-node@v7
         with:
           node-version: 26.15.1
@@ -149,7 +149,7 @@ jobs:
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.5
+          bun-version: 1.5.0
       - uses: actions/setup-node@v7
         with:
           node-version: 26.15.1
@@ -197,7 +197,7 @@ jobs:
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.5
+          bun-version: 1.5.0
       - uses: actions/setup-node@v7
         with:
           node-version: 26.15.1
@@ -249,16 +249,13 @@ jobs:
     runs-on: blacksmith-2vcpu-ubuntu-2404
     services:
       clickhouse:
-        image: clickhouse/clickhouse-server:26.11.19.9
+        image: clickhouse/clickhouse-server:26.12.10.4
         env:
           CLICKHOUSE_USER: yresonance_test
           CLICKHOUSE_PASSWORD: conformance_test_only
           CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
         ports:
           - 8123:8123
-        options: >-
-          --health-cmd "wget --quiet --spider http://localhost:8123/ping"
-          --health-interval 5s --health-timeout 3s --health-retries 20
     env:
       CLICKHOUSE_URL: http://127.0.0.1:8123
       CLICKHOUSE_USER: yresonance_test
@@ -269,11 +266,14 @@ jobs:
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.5
+          bun-version: 1.5.0
       - uses: actions/setup-node@v7
         with:
           node-version: 26.15.1
       - run: bun install --frozen-lockfile
+      # ClickHouse 26.12 images have no shell for Docker's health command.
+      - name: Wait for ClickHouse
+        run: curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 5 --max-time 3 "$CLICKHOUSE_URL/ping"
       - run: bun run test:clickhouse
 
   deploy:
@@ -296,7 +296,7 @@ jobs:
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.5
+          bun-version: 1.5.0
       - uses: actions/setup-node@v7
         with:
           node-version: 26.15.1

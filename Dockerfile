@@ -1,4 +1,4 @@
-FROM oven/bun:1.4.5-slim AS build
+FROM oven/bun:1.5.0-slim AS build
 WORKDIR /app/container
 # The query engine has its own manifest, so frontend dependency changes leave this layer cached.
 COPY container/package.json container/bun.lock container/install-extensions.ts ./
@@ -28,7 +28,7 @@ RUN ln -s /app/container/node_modules /app/node_modules \
     && cp node_modules/fflate/LICENSE licenses/fflate.txt \
     && rm -rf node_modules/zod node_modules/@duckdb/node-api
 
-FROM oven/bun:1.4.5-distroless
+FROM oven/bun:1.5.0-distroless
 WORKDIR /app/container
 COPY --from=build /app/container/node_modules ./node_modules
 COPY --from=build /app/container/bundle ./
