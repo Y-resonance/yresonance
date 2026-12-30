@@ -499,16 +499,14 @@ export function compileFilter(
   ].join(' AND ');
 }
 
-// Field side of a filter, control, drill or date range predicate. BigQuery date dimensions are
-// emitted as DATE, so date fields are compared at day precision regardless of column type. The
-// date range field is always a date predicate, whatever semantic type the editor assigned it.
-function comparisonField(
-  fieldId: string,
-  context: FilterContext,
-  asDate = isDateField(fieldId, context),
-) {
+// Dashboard ranges include the entire final day. Other DuckDB predicates can compare
+// exact timestamps, while BigQuery date dimensions always use day precision.
+function comparisonField(fieldId: string, context: FilterContext, dateRange = false) {
   const expression = fieldExpression(fieldId, context);
-  return context.dialect === 'bigquery' && asDate ? `CAST(${expression} AS DATE)` : expression;
+  const asDate = dateRange
+    ? context.dialect !== 'clickhouse'
+    : context.dialect === 'bigquery' && isDateField(fieldId, context);
+  return asDate ? `CAST(${expression} AS DATE)` : expression;
 }
 
 // Parameter side of the same predicates. Control, drill and filter values arrive as strings and
