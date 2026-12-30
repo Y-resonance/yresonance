@@ -45,8 +45,9 @@ import {
 
 export async function listDatasourceProviders() {
   await requireSession();
+  const actor = mcpIdentity.getStore();
   return platform.datasources
-    .filter((provider) => !mcpIdentity.getStore() || provider.definition.id !== 'bigquery')
+    .filter((provider) => !actor || actor.resource || provider.definition.id !== 'bigquery')
     .map((provider) => provider.definition);
 }
 

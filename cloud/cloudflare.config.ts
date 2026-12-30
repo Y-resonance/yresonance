@@ -111,6 +111,13 @@ function config(target: Target) {
       },
       env: {
         APP_ENV: bindings.text(target.appEnv),
+        ...(process.env.REST_ENABLED === 'true'
+          ? {
+              REST_ENABLED: bindings.text('true'),
+              REST_RESOURCE_URL: bindings.text(process.env.REST_RESOURCE_URL ?? ''),
+              REST_CLIENT_IDS: bindings.text(process.env.REST_CLIENT_IDS ?? ''),
+            }
+          : {}),
         ...(target.mcpResourceUrl
           ? { MCP_RESOURCE_URL: bindings.text(target.mcpResourceUrl) }
           : {}),

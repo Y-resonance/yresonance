@@ -60,10 +60,10 @@ test('global search paginates, filters both resource types, and opens results', 
   await expect(dialog.getByText('Docs', { exact: true })).toBeVisible();
   await expect(dialog.getByText('Dashboards', { exact: true })).toBeVisible();
   await expect(dialog.getByText('Datasources', { exact: true })).toBeVisible();
-  await expect(dialog.getByRole('navigation', { name: 'Search results pages' })).toHaveCount(0);
   await dialog.getByRole('combobox').fill('no matching resource');
   await expect(dialog.getByText('No results found.')).toBeVisible();
   await dialog.getByRole('combobox').fill('client weekly');
+  await expect(dialog.getByRole('navigation', { name: 'Search results pages' })).toHaveCount(0);
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/dashboards\/dash_demo$/);

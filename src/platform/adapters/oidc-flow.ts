@@ -453,7 +453,12 @@ export async function directoryMembers(userIds: string[]) {
 
 const activeToken = tokenCheck<boolean>();
 let signingKeys: ReturnType<typeof createRemoteJWKSet> | undefined;
-export async function verifyAccessToken(token: string, audience: string, readScope: string) {
+export async function verifyAccessToken(
+  token: string,
+  audience: string,
+  readScope: string,
+  allowedClients?: readonly string[],
+) {
   const config = await configuration();
   const { issuer, jwks_uri, introspection_endpoint } = config.serverMetadata();
   if (!jwks_uri) return null;
@@ -472,6 +477,14 @@ export async function verifyAccessToken(token: string, audience: string, readSco
   const profile = profileSchema.parse(payload);
   const scopes = z.string().parse(payload.scope).split(' ');
   const { clientId, adminRole } = oidcSettings();
+  const authorizedParty = payload.client_id ?? payload.azp;
+  if (
+    allowedClients &&
+    (typeof authorizedParty !== 'string' ||
+      !allowedClients.includes(authorizedParty) ||
+      (payload.azp !== undefined && payload.azp !== authorizedParty))
+  )
+    return null;
   if (payload.azp === clientId || payload.client_id === clientId) return null;
   if (
     introspection_endpoint &&
@@ -504,6 +517,7 @@ export async function verifyAccessToken(token: string, audience: string, readSco
     userId: profile.sub,
     orgId: OIDC_ORG_ID,
     orgSlug: null,
+    clientId: typeof authorizedParty === 'string' ? authorizedParty : undefined,
     isAdmin: tokenRoles(token, clientId).includes(adminRole),
     scopes,
   };

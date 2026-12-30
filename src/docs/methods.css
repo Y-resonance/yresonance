@@ -1,0 +1,21 @@
+@layer components {
+  [data-method='GET'],
+  .hljs-http-GET {
+    color: light-dark(#047857, #6ee7b7);
+  }
+  [data-method='POST'],
+  .hljs-http-POST {
+    color: light-dark(#1d4ed8, #93c5fd);
+  }
+  [data-method='PUT'],
+  .hljs-http-PUT {
+    color: light-dark(#92400e, #fcd34d);
+  }
+  [data-method='DELETE'],
+  .hljs-http-DELETE {
+    color: light-dark(#be123c, #fda4af);
+  }
+  .hljs {
+    color-scheme: dark;
+  }
+}

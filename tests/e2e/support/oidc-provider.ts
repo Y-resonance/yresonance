@@ -1,9 +1,11 @@
 // A stand-in OpenID Connect provider for the full-stack browser suite (playwright.config.ts).
 // It signs one admin user in without a prompt, so the app's real oidc() adapter, session
-// cookie, API and query execution run without Clerk or any secret. Tokens are unsigned: the
+// cookie, API and query execution run without Clerk or any secret. Browser tokens are unsigned: the
 // adapter reads the ID token straight from the token endpoint and does not verify signatures.
 //
 // Run with `bun tests/e2e/support/oidc-provider.ts`; OIDC_PROVIDER_PORT selects the port.
+
+import { SignJWT, exportJWK, generateKeyPair } from 'jose';
 
 export const E2E_OIDC_CLIENT_ID = 'yresonance-e2e';
 
@@ -13,6 +15,7 @@ const jwt = (claims: object) =>
   [encode({ alg: 'RS256', typ: 'JWT' }), encode(claims), 'e2e'].join('.');
 
 export function startOidcProvider(port: number) {
+  const keys = generateKeyPair('RS256');
   const issuer = `http://localhost:${port}`;
   // The nonce of each login, handed out again with the code's tokens.
   const codes = new Map<string, string>();
@@ -30,7 +33,22 @@ export function startOidcProvider(port: number) {
             jwks_uri: `${issuer}/jwks`,
           });
         case '/jwks':
-          return Response.json({ keys: [] });
+          return Response.json({ keys: [await exportJWK((await keys).publicKey)] });
+        case '/test-access-token': {
+          const token = await new SignJWT({
+            typ: 'Bearer',
+            azp: 'reports',
+            scope: 'yresonance:read yresonance:write',
+            realm_access: { roles: ['yresonance-admin'] },
+          })
+            .setProtectedHeader({ alg: 'RS256' })
+            .setIssuer(issuer)
+            .setSubject('e2e-user')
+            .setAudience('http://localhost:' + (port - 1) + '/v1')
+            .setExpirationTime('5m')
+            .sign((await keys).privateKey);
+          return new Response(token);
+        }
         case '/authorize': {
           const redirect = new URL(url.searchParams.get('redirect_uri') ?? '');
           const code = crypto.randomUUID();

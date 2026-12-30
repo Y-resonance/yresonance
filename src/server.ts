@@ -1,3 +1,4 @@
+import { handleRest } from './rest/http.server';
 import { handleMcp } from './mcp/http.server';
 import { settings } from '#/platform/settings';
 import { platform } from '#/platform/index.server';
@@ -15,6 +16,8 @@ export default createServerEntry({
     const maintenance = maintenanceResponse(request, settings().MAINTENANCE_MODE);
     if (maintenance) return maintenance;
     return withDatabaseScope(platform.database, async () => {
+      const rest = await handleRest(request);
+      if (rest) return rest;
       const mcp = await handleMcp(request);
       if (mcp) return mcp;
       const discoveryResponse = searchDiscoveryResponse(request, settings().APP_ENV);

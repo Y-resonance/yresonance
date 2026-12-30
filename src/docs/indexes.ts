@@ -1,3 +1,4 @@
+import { endpoints } from './endpoints.ts';
 import { articles, sections } from './articles.ts';
 
 // Keep the navigation small and the search text out of the initial page payload.
@@ -26,5 +27,14 @@ export function buildIndexes(read: (file: string) => string) {
         .toLowerCase(),
     })),
   ]);
+  search.push(
+    ...endpoints.map(({ slug, title, group, method, path, id, description }) => ({
+      slug,
+      name: title,
+      hash: '',
+      context: 'REST API · ' + group,
+      text: [title, method, '/v1' + path, id, description].join(' ').toLowerCase(),
+    })),
+  );
   return { navigation, search };
 }

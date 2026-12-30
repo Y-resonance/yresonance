@@ -121,6 +121,7 @@
     "drizzle-orm": "^0.45.2",
     "fast-xml-parser": "^5.11.2",
     "fflate": "0.8.4",
+    "highlight.js": "^11.13.0",
     "jose": "^6.3.0",
     "lucide-react": "^1.37.0",
     "matter-js": "^0.20.0",

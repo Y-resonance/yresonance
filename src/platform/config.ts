@@ -70,11 +70,18 @@ export interface McpIdentity {
   orgSlug: string | null;
   isAdmin: boolean;
   scopes: string[];
+  clientId?: string;
+  resource?: string;
 }
 
 export interface PlatformConfig {
   /** Defaults to a bounded set of worker threads on Node and Bun. */
   excelExporter?: import('../excel/types').ExcelExporter;
+  rest?: {
+    enabled: boolean;
+    resourceUrl: string;
+    clientIds: readonly string[];
+  };
   mcp?: { resourceUrl(): string; scopes?: { read?: string; write?: string } };
   database: Database;
   storage: Storage;
@@ -91,10 +98,15 @@ export interface PlatformConfig {
   auth: {
     issuer?(): string;
     requiredScopes?: string[];
+    personalTokenRole?(
+      userId: string,
+      orgId: string,
+    ): Promise<{ isAdmin: boolean; orgSlug?: string | null } | null>;
     verifyAccessToken?(
       token: string,
       audience: string,
       readScope: string,
+      allowedClients?: readonly string[],
     ): Promise<McpIdentity | null>;
     // A signed-out request has no userId. A signed-in user without a workspace has no orgId.
     requestIdentity(): Promise<{

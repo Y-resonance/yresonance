@@ -106,6 +106,7 @@ export async function listDashboards() {
   return favoritesFirst(
     rows.map((row) => ({
       ...summary(row),
+      restId: row.restId,
       collaborators: collaborators.get(row.id) ?? [],
       favorite: favorites.has(row.id),
     })),
@@ -286,17 +287,28 @@ export async function createDashboard(request: Extract<ApiRequest, { action: 'cr
 
 // Stores a new dashboard, grants its creator editor access and starts its version history in one
 // transaction.
-async function insertDashboard(document: DashboardDocument) {
+export async function insertDashboard(document: DashboardDocument, restId?: string) {
   await database().transaction(async (tx) => {
-    await tx.insert(dashboards).values({
-      id: document.id,
-      workspaceId: document.workspaceId,
-      name: document.name,
-      document,
-      createdBy: document.createdBy,
-      createdAt: document.createdAt,
-      updatedAt: document.updatedAt,
-    });
+    const [inserted] = await tx
+      .insert(dashboards)
+      .values({
+        id: document.id,
+        restId,
+        workspaceId: document.workspaceId,
+        name: document.name,
+        document,
+        createdBy: document.createdBy,
+        createdAt: document.createdAt,
+        updatedAt: document.updatedAt,
+      })
+      .onConflictDoNothing({ target: [dashboards.workspaceId, dashboards.restId] })
+      .returning({ id: dashboards.id });
+    if (!inserted)
+      throw new ApiError(
+        428,
+        'revision_required',
+        'Dashboard already exists. Send its current ETag in If-Match.',
+      );
     await tx.insert(dashboardGrants).values({
       dashboardId: document.id,
       clerkUserId: document.createdBy,
@@ -981,7 +993,7 @@ function assertSingleDateControl(
     );
 }
 
-function withDateControlDefault(definition: WidgetDefinition): WidgetDefinition {
+export function withDateControlDefault(definition: WidgetDefinition): WidgetDefinition {
   return definition.type === 'dateControl' && !definition.defaultDateRange
     ? { ...definition, defaultDateRange: yearToDateRange }
     : definition;

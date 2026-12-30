@@ -145,7 +145,7 @@ function randomToken() {
 
 function shareUrl(token: string) {
   const path = '/share/' + token;
-  return mcpIdentity.getStore() && platform.mcp
-    ? new URL(path, platform.mcp.resourceUrl()).href
-    : path;
+  const actor = mcpIdentity.getStore();
+  const resource = actor && (actor.resource ?? platform.mcp?.resourceUrl());
+  return resource ? new URL(path, resource).href : path;
 }
